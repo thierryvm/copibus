@@ -304,14 +304,14 @@ function askNotif() {
 }
 
 async function localNotif() {
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   await reg.showNotification("Copibus banc", { body: "Notification locale de test.", tag: "bench-local" });
   setResult("push", true, "notification locale affichée (vérifie qu'elle est apparue)");
 }
 
 async function subscribePush() {
   if (!VAPID_PUBLIC_KEY) throw new Error("clé publique VAPID pas encore configurée dans le banc");
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   if (!reg.pushManager) throw new Error("Push absent (ouvre l'app installée, pas Safari)");
   pushSub = await reg.pushManager.getSubscription() ||
     await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(VAPID_PUBLIC_KEY) });
@@ -320,7 +320,7 @@ async function subscribePush() {
 }
 
 async function shareSub() {
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   const sub = pushSub || (reg.pushManager && await reg.pushManager.getSubscription());
   if (!sub) throw new Error("pas encore abonné");
   const json = JSON.stringify(sub);
@@ -339,13 +339,30 @@ async function lastPush() {
   const r = await c.match(PUSH_LOG_KEY);
   if (!r) { setResult("push", false, "aucune notification push reçue pour l'instant"); return; }
   const log = await r.json();
-  const delay = log.sentAt ? Math.round((log.receivedAt - log.sentAt) / 1000) : null;
-  setResult("push", true, `${log.count} reçue(s). Dernière : envoyée ${fmtTime(log.sentAt)}, reçue ${fmtTime(log.receivedAt)}` +
-    (delay === null ? "" : `, délai ${delay} s`) + (log.label ? ` (${log.label})` : ""));
+  const items = Array.isArray(log.items) ? log.items : [];
+  // sentAt comes from the PC clock and receivedAt from the iPhone clock, so the
+  // delay is only as good as both clocks (both normally set by the network).
+  const lines = items.map((it) => {
+    const d = it.sentAt ? Math.round((it.receivedAt - it.sentAt) / 1000) : null;
+    const delay = d === null ? "" : d < 0 ? ", horloges décalées" : `, délai ≈ ${d} s`;
+    return `envoyée ${fmtTime(it.sentAt)}, reçue ${fmtTime(it.receivedAt)}${delay}${it.label ? ` (${it.label})` : ""}`;
+  });
+  setResult("push", true, `${log.count} reçue(s). ${lines.length ? "Dernières : " + lines.join(" ; ") : ""}`);
 }
 function fmtTime(t) { return t ? new Date(t).toLocaleTimeString("fr-BE") : "?"; }
 // Same names as in sw.js, which writes the log when a push arrives.
-const PUSH_LOG = "pushlog-v1", PUSH_LOG_KEY = "push-log.json";
+const PUSH_LOG = "pushlog-v1", PUSH_LOG_KEY = "push-log-v2.json";
+
+// navigator.serviceWorker.ready never settles if the worker failed to install,
+// so the push buttons give up after 10 s with a visible error.
+let swRegistration = null;
+function swReady() {
+  if (!("serviceWorker" in navigator)) return Promise.reject(new Error("service worker absent"));
+  return Promise.race([
+    swRegistration ? swRegistration.then(() => navigator.serviceWorker.ready) : navigator.serviceWorker.ready,
+    new Promise((_, rej) => setTimeout(() => rej(new Error("service worker pas prêt après 10 s (recharge l'app)")), 10_000)),
+  ]);
+}
 
 // --- Report --------------------------------------------------------------------------
 function renderReport() {
@@ -369,4 +386,7 @@ document.getElementById("copy").addEventListener("click", async () => {
 });
 renderReport();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  swRegistration = navigator.serviceWorker.register("sw.js");
+  swRegistration.catch(() => {});
+}

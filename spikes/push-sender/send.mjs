@@ -30,14 +30,23 @@ if (!/(^|\.)push\.apple\.com$/.test(new URL(sub.endpoint).hostname)) {
   process.exit(2);
 }
 
+// The label names the test condition ("concentration on") and is stored on the
+// phone and copied into the report: only short plain words, no personal data.
+if (!/^[A-Za-z0-9 -]{0,40}$/.test(label)) {
+  console.error("label: 40 characters max, letters, digits, spaces and dashes only");
+  process.exit(2);
+}
+
 function delayMs(w) {
   if (!w) return 0;
   const rel = /^\+(\d{1,3})$/.exec(w);
   if (rel) return Number(rel[1]) * 60_000;
   const abs = /^(\d{1,2}):(\d{2})$/.exec(w);
   if (!abs) throw new Error("time must be HH:MM or +minutes");
+  const h = Number(abs[1]), m = Number(abs[2]);
+  if (h > 23 || m > 59) throw new Error("time must be a real HH:MM (00:00 to 23:59)");
   const t = new Date();
-  t.setHours(Number(abs[1]), Number(abs[2]), 0, 0);
+  t.setHours(h, m, 0, 0);
   if (t <= new Date()) t.setDate(t.getDate() + 1);
   return t - Date.now();
 }
@@ -52,7 +61,9 @@ webpush.setVapidDetails(SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 const payload = JSON.stringify({
   title: "Copibus banc",
   body: label ? `Test push : ${label}` : "Test push programmé.",
-  label: label.slice(0, 40),
+  label,
+  // PC clock; the bench compares it with the iPhone clock, so the delay it shows
+  // is approximate.
   sentAt: Date.now(),
 });
 try {

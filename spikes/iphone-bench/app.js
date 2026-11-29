@@ -243,7 +243,7 @@ async function writeStorage() {
   if (!navigator.storage || !navigator.storage.getDirectory) return setResult("storage", false, "OPFS absent.");
   const persisted = navigator.storage.persist ? await navigator.storage.persist() : false;
   const data = new Uint8Array(SIZE);
-  for (let i = 0; i < SIZE; i += 4096) data[i] = i % 251;
+  for (let i = 0; i < SIZE; i++) data[i] = i % 251; // every byte, so the read can check them all
   const t0 = performance.now();
   const h = await opfsFile(true);
   const w = await h.createWritable();
@@ -273,7 +273,7 @@ async function readStorage() {
   const f = await (await opfsFile(false)).getFile();
   const buf = new Uint8Array(await f.arrayBuffer());
   let ok = buf.length === SIZE;
-  for (let i = 0; ok && i < SIZE; i += 4096) ok = buf[i] === i % 251;
+  for (let i = 0; ok && i < SIZE; i++) ok = buf[i] === i % 251;
   const ms = Math.round(performance.now() - t0);
   // Read storageInfo only after the await: a write that finished meanwhile wins.
   const fallback = storageInfo ? "" : await persistInfo();

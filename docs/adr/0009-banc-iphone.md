@@ -43,6 +43,6 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 ## Conséquences
 
 - Plus simple : pas besoin d'app native pour le MVP sur iPhone. Le stockage OPFS suffit pour les tuiles PMTiles du couloir (chantier B).
-- Plus difficile : aucune alerte quand l'app est fermée ou l'écran verrouillé. Les rappels avant une reprise devront passer par Web Push (vérification 11, à tester).
+- Plus difficile : app fermée ou écran verrouillé, plus de GPS ni de voix. Les rappels avant une reprise devront passer par Web Push (vérification 11, à tester).
 - Risque restant : comportement avec l'interrupteur silencieux et le Bluetooth du bus, chaleur sur support en été. À tester avant le pilote.
 - À faire : un second essai avec la nouvelle version du banc (trous écran visible / caché, mode avion), puis la vérification 11. Ensuite, désactiver GitHub Pages (Settings → Pages → Source : None).

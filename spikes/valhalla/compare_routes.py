@@ -7,7 +7,9 @@ Usage: python -I compare_routes.py <valhalla-url> <out.json> <package.json>:<pat
 """
 import json
 import math
+import os
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -109,9 +111,13 @@ def route(url, stops):
 
 def main():
     url, out = sys.argv[1], Path(sys.argv[2])
-    inputs = {Path(a.rsplit(":", 1)[0]).resolve() for a in sys.argv[3:]}
-    if out.resolve() in inputs:
-        raise SystemExit("output path must differ from every input package")
+    if out.is_symlink():
+        raise SystemExit("output path must not be a symbolic link")
+    for a in sys.argv[3:]:
+        src = Path(a.rsplit(":", 1)[0])
+        # samefile() also catches hard links and symlinks to an input package
+        if out.resolve() == src.resolve() or (out.exists() and src.exists() and os.path.samefile(out, src)):
+            raise SystemExit("output path must differ from every input package")
     results = []
     for arg in sys.argv[3:]:
         path, idx = arg.rsplit(":", 1)
@@ -140,8 +146,24 @@ def main():
         }
         results.append(res)
         print(json.dumps(res, ensure_ascii=False))
+    write_atomic(out, json.dumps(results, indent=2, ensure_ascii=False))
+
+
+def write_atomic(out: Path, text: str) -> None:
+    """Write to a fresh temp file, then rename it over `out`.
+
+    os.replace() swaps the directory entry itself, so a symlink or hard link planted at
+    `out` after the checks above is replaced, never written through.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=out.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, out)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":

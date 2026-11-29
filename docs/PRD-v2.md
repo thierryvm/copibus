@@ -129,7 +129,7 @@ ADN des planches d'inspiration (bleu nuit, accent cyan électrique, assistante c
   3. le terminus.
 
   Les boutons « C'est mon service » et « Corriger » laissent le dernier mot au chauffeur.
-- **Quais de chargement et de dépose :** l'app indique toujours le quai où l'on charge et celui où l'on dépose. Le GTFS TEC donne un arrêt par quai (`platform_code`). Vérifié le 25/11/2026 à Liège-Guillemins : les 64, 65, 58, 63, E20, E69 et 30 **partent du quai D** ; les 64, 65, E20, E69, 32, 58, 60, 61 et 62 **déposent au quai C** ; les quais B et F servent aux 6, 59, B2 et 57. EVE l'annonce avant d'arriver (« Terminus Guillemins, dépose au quai C ») et l'affiche à la pause et dans la course proposée.
+- **Quais de chargement et de dépose :** l'app indique le quai où l'on charge et celui où l'on dépose **quand la donnée existe**. Le GTFS TEC donne un arrêt par quai : le quai vient de `platform_code`, sinon du suffixe « - Quai X » du nom d'arrêt (ADR 0003). Sans l'un ni l'autre, l'app n'affiche aucun quai et n'en invente jamais. Vérifié le 25/11/2026 à Liège-Guillemins : les 64, 65, 58, 63, E20, E69 et 30 **partent du quai D** ; les 64, 65, E20, E69, 32, 58, 60, 61 et 62 **déposent au quai C** ; les quais B et F servent aux 6, 59, B2 et 57. EVE l'annonce avant d'arriver (« Terminus Guillemins, dépose au quai C ») et l'affiche à la pause et dans la course proposée.
 - **Navettes de remplacement (bus SNCB quand les trains ne roulent pas) :** module à part (M11), après le MVP. Ce qui peut être automatique :
   - les horaires, les gares desservies et le numéro du train remplacé, lus dans le GTFS SNCB environ 5 semaines à l'avance (vérifié, ADR 0008) ;
   - plus tard, l'annonce des grands chantiers de l'année suivante, depuis le plan Infrabel (il ne voit pas les travaux à court terme, ADR 0008) ;
@@ -345,7 +345,7 @@ Chaque point se conclut par un ADR écrit.
 
 1. **Supabase :** environnement local (CLI + Docker) pour tout le développement ; projet cloud `copibus` déjà créé (D11), branché au moment du pilote avec un jeton dédié dans le coffre DevContext.
 2. **E-mails :** en attente du nom de domaine (SMTP gratuit avec SPF, DKIM, DMARC le moment venu).
-3. **Belgian Mobility :** licence de réutilisation, quotas, conditions du compte développeur.
+3. **Belgian Mobility :** licence de réutilisation, quotas, conditions du compte développeur. **Fait** (ADR 0002) ; compte et clé créés le 25/11/2026.
 4. **PWA sur iPhone 14 :** GPS au premier plan 30 min, Wake Lock en mode installé (repris après retour au premier plan), voix françaises disponibles, déblocage du son par un toucher, comportement avec l'interrupteur silencieux, une sortie Bluetooth et l'écran verrouillé ; batterie et chaleur en charge sur support.
 5. **Traces GPS :** les tracés des lignes viennent déjà du GTFS TEC, la même source que l'app Letec et Google Maps (dont les conditions interdisent d'extraire les itinéraires). Le rejeu commence avec des traces simulées et bruitées. Des traces réelles (application GPX lancée avant le départ, sans toucher pendant la conduite) sont un plus pour valider le comportement dans la vallée, et elles restent **indispensables pour les trajets haut-le-pied**, absents de toutes les sources publiques.
 6. **Pipeline sur la ligne 65 :** paquet de ligne, calendrier réel, calage OSM et consignes de carrefour, rejeu des traces. Paquet et calendrier validés le 25/11/2026 (ADR 0003, 13 à 27 Ko gzip par ligne ; calendrier encore à tester sur un jour précis) ; calage OSM, consignes et rejeu restent à faire.
@@ -360,6 +360,8 @@ Chaque point se conclut par un ADR écrit.
 Recherche comparative (applis voyageurs, applis chauffeurs, faisabilité, navettes) : `docs/recherche/benchmark-2026-11-25.md`.
 
 Retirés de la phase 0 (plus tard) : temps réel (M5/M6), passkeys, mot d'activation (avec l'app Android).
+
+Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille intelligente**. L'écran s'éteint quand rien n'est à dire, et EVE réveille l'app pour une raison précise : approche d'un arrêt ou d'un quai, bouchon ou accident signalé sur le parcours, ou toute autre situation qui demande une annonce.
 
 ## 10. Feuille de route
 

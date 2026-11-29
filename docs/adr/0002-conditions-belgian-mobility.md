@@ -20,6 +20,8 @@ Lecture le 25/11/2026 des pages publiques :
 
 Pas de clé développeur au moment du test (rien sous `devctx/perso/bmc-key` dans le coffre). Tout a donc été fait en **accès anonyme**.
 
+> **Mise à jour du 25/11/2026 :** le compte développeur et la clé « Standard » existent maintenant. La clé est dans le coffre DevContext sous `devctx/perso/bmc-key`, et elle a servi aux tests de l'ADR 0005.
+
 ## Résultats
 
 ### Licence (vérifié dans les conditions, §3 et §4)
@@ -77,7 +79,7 @@ Pas de clé développeur au moment du test (rien sous `devctx/perso/bmc-key` dan
 
 ## Conséquences
 
-- **À faire par Thierry avant M1** : créer le compte développeur gratuit sur le portail BMC, puis la clé « Standard ». La clé va dans le coffre DevContext `perso` sous le nom `devctx/perso/bmc-key`. `docs/phase-0/PLAN.md` disait `BMC_API_KEY` : le nom y est aligné dans cette même PR.
+- **Fait le 25/11/2026** (était « à faire par Thierry avant M1 ») : créer le compte développeur gratuit sur le portail BMC, puis la clé « Standard ». La clé va dans le coffre DevContext `perso` sous le nom `devctx/perso/bmc-key`. `docs/phase-0/PLAN.md` disait `BMC_API_KEY` : le nom y est aligné dans cette même PR.
 - **PRD §9, point 3** : la vérification passe à « faite ». La section des risques note qu'il n'y a **aucune garantie de service** sur le niveau gratuit, d'où l'importance du mode dégradé « horaire théorique ».
 - **À revérifier** quand la clé existera :
   - quota par clé ou par IP ;

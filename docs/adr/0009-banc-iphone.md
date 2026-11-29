@@ -10,8 +10,8 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 
 ## Ce qui a été testé
 
-- Une page de test statique, `spikes/iphone-bench/` (PR #9, #10, #11), installée sur l'écran d'accueil de l'iPhone 14 de Thierry (iOS 18.7, mode installé).
-- Une balade à pied de 46 minutes le 29/11/2026, écran allumé la plupart du temps, puis le rapport copié par le bouton de la page. Le rapport ne contient que des chiffres (précision, nombres, durées), aucune position.
+- Une page de test statique, `spikes/iphone-bench/` (PR #9, #10, #11), installée sur l'écran d'accueil d'un iPhone 14 (iOS 18.7, mode installé).
+- Une balade à pied de 46 minutes le 29/11/2026, écran allumé la plupart du temps, puis le rapport copié par le bouton de la page. Le rapport contient : la date et l'heure, le mode (installée ou Safari), l'état en ligne, la version d'iOS, et pour chaque test son statut, l'heure et un court texte (précision, nombres, durées, noms des voix). Il ne contient aucune position ni coordonnée.
 - Hébergement de la page : un site GitHub Pages **temporaire**, servi depuis `main`, pour ce test seulement.
 
 ## Résultats
@@ -24,7 +24,7 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 | Écran allumé (Wake Lock) | **marche** | relâché une fois par iOS, repris une fois au retour dans l'app |
 | Voix française | **marche** | 3 voix françaises : Amélie (fr-CA) ×2 et Thomas (fr-FR). Pas de voix fr-BE. Les événements de mot (`boundary`) arrivent (10) |
 | Son débloqué par un toucher | **marche** | 7 bips joués |
-| Stockage OPFS de 14 Mo | **marche** | relu en 29 ms, contenu intact |
+| Stockage OPFS de 14 Mo | **marche** | écrit puis relu en 29 ms. Cette version ne vérifiait qu'un octet sur 4 096 : « contenu intact » vaut pour cet échantillon. La version suivante du banc écrit et vérifie chaque octet |
 
 ### Supposé, non vérifié
 
@@ -38,7 +38,7 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 2. En conduite, l'app **doit rester au premier plan, écran allumé**. Elle demande le Wake Lock au démarrage d'une course et le redemande à chaque retour au premier plan. Le GPS en arrière-plan n'existe pas pour une app web sur iOS : il viendra avec l'app Android native, puis iOS native (ce que dit déjà le PRD).
 3. Si le GPS se tait plus de 30 s, l'app le montre clairement au chauffeur (« position perdue ») au lieu de continuer comme si de rien n'était.
 4. Voix : prendre fr-BE si elle existe, sinon fr-FR, sinon la première voix française. L'accent canadien ou français est acceptable pour le MVP.
-5. **Hébergement :** GitHub Pages n'a servi qu'à ce test et sera désactivé après le dernier essai. L'hébergement définitif reste ouvert (Cloudflare, Supabase ou Vercel) et sera tranché par un ADR séparé, avant le pilote.
+5. **Hébergement :** GitHub Pages n'a servi qu'à ce test et sera désactivé après le dernier essai. Cet ADR ne change pas l'hébergement de l'app : le PRD (§ hébergement) prévoit Vercel Hobby. Tout autre choix (Cloudflare R2, évoqué dans l'ADR 0007, ou Supabase Storage) passera par un nouvel ADR et une mise à jour du PRD, avant le pilote.
 
 ## Conséquences
 
@@ -46,3 +46,7 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 - Plus difficile : app fermée ou écran verrouillé, plus de GPS ni de voix. Les rappels avant une reprise devront passer par Web Push (vérification 11, à tester).
 - Risque restant : comportement avec l'interrupteur silencieux et le Bluetooth du bus, chaleur sur support en été. À tester avant le pilote.
 - À faire : un second essai avec la nouvelle version du banc (trous écran visible / caché, mode avion), puis la vérification 11. Ensuite, désactiver GitHub Pages (Settings → Pages → Source : None).
+
+## Annexe : d'où viennent les chiffres
+
+Les valeurs du tableau sont recopiées à la main depuis le rapport texte de la balade du 29/11/2026 (bouton « Copier le rapport »). Ce rapport n'est pas versionné : il reste chez Thierry. Il ne contient aucune position. Le rapport du second essai sera joint tel quel à la PR qui mettra cet ADR à jour, pour que chacun puisse vérifier.

@@ -2,8 +2,10 @@
 
 Static PWA that checks, on a real iPhone 14, what the PRD needs from the browser:
 GPS in the foreground, Wake Lock (and its return after the app comes back), French
-voices and `boundary` events, sound unlock by a tap, and OPFS storage of 14 MB
-(the size of the corridor PMTiles), read back in airplane mode.
+voices and `boundary` events, sound unlock by a tap, OPFS storage of 14 MB
+(the size of the corridor PMTiles), read back in airplane mode, and Web Push
+notifications sent at a set time from the PC (test 6, check 11, see
+`../push-sender/`).
 
 The report button copies results only: accuracy, counts, durations. No position,
 no personal data.

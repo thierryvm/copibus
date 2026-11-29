@@ -1,5 +1,5 @@
 // Cache-first service worker so the bench opens offline (airplane mode test).
-const CACHE = "bench-v1";
+const CACHE = "bench-v2";
 const FILES = ["./", "index.html", "app.js", "manifest.webmanifest", "icon-180.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

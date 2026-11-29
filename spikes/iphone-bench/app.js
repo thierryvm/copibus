@@ -77,7 +77,10 @@ async function stopGps() {
   navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch = null;
   const min = (Date.now() - gps.start) / 60000;
-  showGps(gps.fixes > 0 && gps.maxGap < 30000 && min >= 1);
+  const ok = gps.fixes > 0 && gps.maxGap < 30000 && min >= 1;
+  const why = ok ? null : gps.fixes === 0 ? "aucune position" : min < 1 ? "moins d'une minute"
+    : "un trou de plus de 30 s (normal à l'intérieur, à refaire dehors)";
+  showGps(ok, why);
 }
 
 // --- 2. Wake Lock --------------------------------------------------------------
@@ -114,22 +117,27 @@ async function speak() {
     await new Promise((r) => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1500); });
     voices = frVoices();
   }
-  const u = new SpeechSynthesisUtterance("Prochain arrêt : Guillemins, quai D. Départ dans trois minutes.");
-  u.lang = "fr-BE";
-  const be = voices.find((v) => v.lang === "fr-BE");
-  u.voice = be || voices[0] || null;
+  // Short separate sentences, a slower rate and the quay letter spelled as a word
+  // keep the voice from rushing through "quai D, départ dans 3 minutes".
+  const parts = ["Prochain arrêt : Guillemins.", "Quai, D, comme Denise.", "Départ dans trois minutes."];
+  const voice = voices.find((v) => v.lang === "fr-BE") || voices[0] || null;
   let boundaries = 0;
   const t0 = performance.now();
-  u.onboundary = () => { boundaries++; };
-  await new Promise((resolve) => {
-    u.onend = resolve; u.onerror = (e) => { boundaries = -1; resolve(e); };
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  });
+  speechSynthesis.cancel();
+  for (const text of parts) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "fr-BE"; u.voice = voice; u.rate = 0.9;
+    u.onboundary = () => { if (boundaries >= 0) boundaries++; };
+    await new Promise((resolve) => {
+      u.onend = resolve; u.onerror = (e) => { boundaries = -1; resolve(e); };
+      speechSynthesis.speak(u);
+    });
+    await new Promise((r) => setTimeout(r, 350));
+  }
   const ms = Math.round(performance.now() - t0);
   const names = voices.map((v) => `${v.name} (${v.lang})`).join(", ") || "aucune";
   setResult("voice", voices.length > 0 && boundaries > 0,
-    `${voices.length} voix FR : ${names}. Voix utilisée : ${u.voice ? u.voice.name : "défaut"}. Événements « mot » : ${boundaries}. Durée ${ms} ms.`);
+    `${voices.length} voix FR : ${names}. Voix utilisée : ${voice ? voice.name : "défaut"}. Événements « mot » : ${boundaries}. Durée ${ms} ms.`);
 }
 
 // --- 4. Sound unlock -------------------------------------------------------------
@@ -148,6 +156,7 @@ async function beep() {
 
 // --- 5. OPFS storage ----------------------------------------------------------------
 const SIZE = 14 * 1024 * 1024;
+let storageInfo = "";
 async function opfsFile(create) {
   const dir = await navigator.storage.getDirectory();
   return dir.getFileHandle("corridor-test.bin", { create });
@@ -164,7 +173,13 @@ async function writeStorage() {
   const ms = Math.round(performance.now() - t0);
   const est = navigator.storage.estimate ? await navigator.storage.estimate() : {};
   const quota = est.quota ? Math.round(est.quota / 1048576) + " Mo" : "inconnu";
-  setResult("storage", true, `14 Mo écrits en ${ms} ms. Stockage persistant : ${persisted ? "oui" : "non"}. Quota : ${quota}.`);
+  storageInfo = `Stockage persistant : ${persisted ? "oui" : "non"}. Quota : ${quota}.`;
+  setResult("storage", true, `14 Mo écrits en ${ms} ms. ${storageInfo}`);
+}
+// Re-read the persistence state so the "Relire" result keeps it (it used to overwrite it).
+async function persistInfo() {
+  const persisted = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+  return `Stockage persistant : ${persisted ? "oui" : "non"}.`;
 }
 async function readStorage() {
   const t0 = performance.now();
@@ -173,7 +188,7 @@ async function readStorage() {
   let ok = buf.length === SIZE;
   for (let i = 0; ok && i < SIZE; i += 4096) ok = buf[i] === i % 251;
   const ms = Math.round(performance.now() - t0);
-  setResult("storage", ok, `relu ${Math.round(f.size / 1048576)} Mo en ${ms} ms, contenu ${ok ? "intact" : "abîmé"}, en ligne : ${navigator.onLine ? "oui" : "non"}.`);
+  setResult("storage", ok, `relu ${Math.round(f.size / 1048576)} Mo en ${ms} ms, contenu ${ok ? "intact" : "abîmé"}, en ligne : ${navigator.onLine ? "oui" : "non"}. ${storageInfo || await persistInfo()}`);
 }
 
 // --- Report --------------------------------------------------------------------------

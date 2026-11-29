@@ -12,7 +12,7 @@ document.getElementById("mode").textContent = standalone
 function setResult(id, ok, text) {
   results[id] = { ok, text, at: new Date().toLocaleTimeString("fr-BE") };
   const el = document.getElementById("st-" + id);
-  el.textContent = ok === null ? text : (ok ? "OK" : "Échec");
+  el.textContent = ok === null ? "en cours" : (ok ? "OK" : "Échec");
   el.className = "st " + (ok === null ? "" : ok ? "ok" : "ko");
   document.getElementById("out-" + id).textContent = text;
   renderReport();
@@ -31,6 +31,13 @@ const TESTS = [
     buttons: [["Écrire 14 Mo", writeStorage], ["Relire", readStorage, true]] },
 ];
 
+const taps = {};
+function restoreStatus(id) {
+  const r = results[id], el = document.getElementById("st-" + id);
+  el.textContent = !r ? "—" : r.ok === null ? "en cours" : r.ok ? "OK" : "Échec";
+  el.className = "st " + (!r || r.ok === null ? "" : r.ok ? "ok" : "ko");
+}
+
 const root = document.getElementById("tests");
 for (const t of TESTS) {
   const card = document.createElement("div");
@@ -40,7 +47,26 @@ for (const t of TESTS) {
     const b = document.createElement("button");
     b.textContent = label;
     if (sec) b.className = "sec";
-    b.addEventListener("click", () => fn().catch((e) => setResult(t.id, false, String(e && e.message || e))));
+    // fn() is called synchronously inside the tap: iOS only unlocks speech and audio
+    // from code that runs in the gesture itself. The button stays disabled while the
+    // action runs, so a second tap cannot start it twice, and the status shows at once
+    // that the tap was received.
+    b.addEventListener("click", () => {
+      if (b.disabled) return;
+      taps[t.id] = (taps[t.id] || 0) + 1;
+      b.disabled = true;
+      const st = document.getElementById("st-" + t.id);
+      const before = results[t.id];
+      st.textContent = "…"; st.className = "st";
+      let run;
+      try { run = Promise.resolve(fn()); } catch (e) { run = Promise.reject(e); }
+      run.catch((e) => setResult(t.id, false, String(e && e.message || e)))
+        .finally(() => {
+          b.disabled = false;
+          if (results[t.id] === before) restoreStatus(t.id);
+          renderReport();
+        });
+    });
     card.appendChild(b);
   }
   const pre = document.createElement("pre");
@@ -53,7 +79,7 @@ for (const t of TESTS) {
 let gpsWatch = null, gps = null;
 async function startGps() {
   if (!("geolocation" in navigator)) return setResult("gps", false, "Pas de géolocalisation.");
-  if (gpsWatch !== null) return;
+  if (gpsWatch !== null) return setResult("gps", null, "déjà en cours. " + (results.gps ? results.gps.text : ""));
   gps = { start: Date.now(), fixes: 0, best: Infinity, worst: 0, sumAcc: 0, maxGap: 0, last: Date.now(), errors: 0 };
   gpsWatch = navigator.geolocation.watchPosition((p) => {
     const now = Date.now();
@@ -73,7 +99,7 @@ function showGps(ok, err) {
   setResult("gps", ok === null ? (gps.fixes > 0 ? null : null) : ok, text);
 }
 async function stopGps() {
-  if (gpsWatch === null) return;
+  if (gpsWatch === null) return setResult("gps", results.gps ? results.gps.ok : null, "pas démarré. Appuie d'abord sur « Démarrer ».");
   navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch = null;
   const min = (Date.now() - gps.start) / 60000;
@@ -112,6 +138,12 @@ function frVoices() {
 }
 async function speak() {
   if (!("speechSynthesis" in window)) return setResult("voice", false, "Synthèse vocale absente.");
+  // Speak a silent utterance before any await, while still inside the tap: without it
+  // iOS may refuse the real sentences, which start after the voices have loaded.
+  speechSynthesis.cancel();
+  const unlock = new SpeechSynthesisUtterance(" ");
+  unlock.volume = 0;
+  speechSynthesis.speak(unlock);
   let voices = frVoices();
   if (!voices.length) {
     await new Promise((r) => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1500); });
@@ -123,7 +155,6 @@ async function speak() {
   const voice = voices.find((v) => v.lang === "fr-BE") || voices[0] || null;
   let boundaries = 0;
   const t0 = performance.now();
-  speechSynthesis.cancel();
   for (const text of parts) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "fr-BE"; u.voice = voice; u.rate = 0.9;
@@ -199,6 +230,7 @@ function renderReport() {
     `mode ${standalone ? "installée" : "Safari"}, en ligne ${navigator.onLine ? "oui" : "non"}`,
     `appareil ${navigator.userAgent.match(/OS [\d_]+/)?.[0]?.replace(/_/g, ".") || navigator.platform}`,
   ];
+  lines.push("appuis " + (TESTS.map((t) => `${t.id} ${taps[t.id] || 0}`).join(", ")));
   for (const t of TESTS) {
     const r = results[t.id];
     lines.push(`${t.title} : ${r ? (r.ok === null ? "en cours" : r.ok ? "OK" : "ÉCHEC") + " (" + r.at + ") " + r.text : "pas fait"}`);

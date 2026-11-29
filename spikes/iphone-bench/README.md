@@ -15,4 +15,4 @@ or Vercel).
 Local run: `python -I -m http.server 8080` from this folder (GPS and install need
 HTTPS, so the real test runs on the Pages URL).
 
-Result and decision: `docs/adr/0009-banc-iphone.md` (after the test).
+Result and decision: `docs/adr/0009-banc-iphone.md`.

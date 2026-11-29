@@ -193,6 +193,17 @@ def build(gtfs: Path, route_ids: list[str]):
     return routes, trips, stop_times, stops, all_stops, shapes, calendar, cal_dates, feed
 
 
+QUAI_SUFFIX = re.compile(r"\s-\s*Quai\s+([A-Za-z0-9]{1,3})\s*$")
+
+
+def quai_of(stop: dict) -> str | None:
+    """Platform from platform_code, else from a trailing "- Quai X" in the stop name, else None."""
+    if stop["platform_code"]:
+        return stop["platform_code"]
+    m = QUAI_SUFFIX.search(stop["stop_name"])
+    return m.group(1) if m else None
+
+
 def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, calendar, cal_dates, feed):
     r = routes[route_id]
     rtrips = [t for t in trips.values() if t["route_id"] == route_id]
@@ -259,7 +270,7 @@ def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, 
             "name": s["stop_name"],
             "lat": round(float(s["stop_lat"]), 6),
             "lon": round(float(s["stop_lon"]), 6),
-            "quai": s["platform_code"] or None,
+            "quai": quai_of(s),
             "parent": s["parent_station"] or None,
             "parent_name": parent.get("stop_name") or None,
         })

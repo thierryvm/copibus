@@ -7,7 +7,9 @@ Usage: python -I compare_routes.py <valhalla-url> <out.json> <package.json>:<pat
 """
 import json
 import math
+import os
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -84,6 +86,14 @@ def stats(v):
             "share_over_30m": round(sum(1 for x in s if x > 30) / len(s), 4)}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError(f"refusing redirect to {newurl}")
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def route(url, stops):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "http" or parts.hostname not in ("127.0.0.1", "localhost"):
@@ -94,13 +104,20 @@ def route(url, stops):
                        "directions_options": {"language": "fr-FR"}}).encode()
     req = urllib.request.Request(url + "/route", data=body, headers={"Content-Type": "application/json"})
     t0 = time.perf_counter()
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with _OPENER.open(req, timeout=120) as r:
         data = json.loads(r.read())
     return data, time.perf_counter() - t0
 
 
 def main():
     url, out = sys.argv[1], Path(sys.argv[2])
+    if out.is_symlink():
+        raise SystemExit("output path must not be a symbolic link")
+    for a in sys.argv[3:]:
+        src = Path(a.rsplit(":", 1)[0])
+        # samefile() also catches hard links and symlinks to an input package
+        if out.resolve() == src.resolve() or (out.exists() and src.exists() and os.path.samefile(out, src)):
+            raise SystemExit("output path must differ from every input package")
     results = []
     for arg in sys.argv[3:]:
         path, idx = arg.rsplit(":", 1)
@@ -129,8 +146,24 @@ def main():
         }
         results.append(res)
         print(json.dumps(res, ensure_ascii=False))
+    write_atomic(out, json.dumps(results, indent=2, ensure_ascii=False))
+
+
+def write_atomic(out: Path, text: str) -> None:
+    """Write to a fresh temp file, then rename it over `out`.
+
+    os.replace() swaps the directory entry itself, so a symlink or hard link planted at
+    `out` after the checks above is replaced, never written through.
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=out.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, out)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":

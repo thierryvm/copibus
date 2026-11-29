@@ -20,6 +20,7 @@ USER_AGENT = "copibus-phase0-spike/0.1"
 
 MAX_FETCH = 16 * 1024 * 1024
 MAX_DIR = 64 * 1024 * 1024
+MAX_ENTRIES = 4_000_000  # far above any real leaf directory
 
 
 def fetch(url: str, offset: int, length: int) -> bytes:
@@ -43,8 +44,14 @@ def fetch(url: str, offset: int, length: int) -> bytes:
 def read_varint(buf: bytes, pos: int) -> tuple[int, int]:
     result, shift = 0, 0
     while True:
+        if pos >= len(buf):
+            raise RuntimeError("truncated varint")
+        if shift > 63:
+            raise RuntimeError("varint longer than 64 bits")
         b = buf[pos]
         pos += 1
+        if shift == 63 and (b & 0x7F) > 1:
+            raise RuntimeError("varint overflows 64 bits")
         result |= (b & 0x7F) << shift
         if b < 0x80:
             return result, pos
@@ -55,6 +62,9 @@ def parse_directory(raw: bytes) -> list[tuple[int, int, int, int]]:
     """Return entries as (tile_id, offset, length, run_length)."""
     pos = 0
     n, pos = read_varint(raw, pos)
+    # every entry has 4 fields of at least one byte each
+    if n > MAX_ENTRIES or n * 4 > len(raw) - pos:
+        raise RuntimeError(f"directory claims {n} entries for {len(raw)} bytes")
     ids, runs, lens, offs = [], [], [], []
     last = 0
     for _ in range(n):

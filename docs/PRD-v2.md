@@ -129,13 +129,13 @@ ADN des planches d'inspiration (bleu nuit, accent cyan électrique, assistante c
   3. le terminus.
 
   Les boutons « C'est mon service » et « Corriger » laissent le dernier mot au chauffeur.
-- **Quais de chargement et de dépose :** l'app indique toujours le quai où l'on charge et celui où l'on dépose. Le GTFS TEC donne un arrêt par quai (`platform_code`). Vérifié le 25/11/2026 à Liège-Guillemins : les 64, 65, 58, 63, E20, E69 et 30 **partent du quai D** ; les 64, 65, E20, E69, 32, 58, 60, 61 et 62 **déposent au quai C** ; les quais B et F servent aux 6, 59, B2 et 57. EVE l'annonce avant d'arriver (« Terminus Guillemins, dépose au quai C ») et l'affiche à la pause et dans la course proposée.
+- **Quais de chargement et de dépose :** l'app indique le quai où l'on charge et celui où l'on dépose **quand la donnée existe**. Le GTFS TEC donne un arrêt par quai : le quai vient de `platform_code`, sinon du suffixe « - Quai X » du nom d'arrêt (ADR 0003). Sans l'un ni l'autre, l'app n'affiche aucun quai et n'en invente jamais. Vérifié le 25/11/2026 à Liège-Guillemins : les 64, 65, 58, 63, E20, E69 et 30 **partent du quai D** ; les 64, 65, E20, E69, 32, 58, 60, 61 et 62 **déposent au quai C** ; les quais B et F servent aux 6, 59, B2 et 57. EVE l'annonce avant d'arriver (« Terminus Guillemins, dépose au quai C ») et l'affiche à la pause et dans la course proposée.
 - **Navettes de remplacement (bus SNCB quand les trains ne roulent pas) :** module à part (M11), après le MVP. Ce qui peut être automatique :
   - les horaires, les gares desservies et le numéro du train remplacé, lus dans le GTFS SNCB environ 5 semaines à l'avance (vérifié, ADR 0008) ;
   - plus tard, l'annonce des grands chantiers de l'année suivante, depuis le plan Infrabel (il ne voit pas les travaux à court terme, ADR 0008) ;
   - un itinéraire adapté au gabarit du véhicule entre deux points, avec Valhalla en mode « bus ».
 
-  Ce qui doit être saisi ou importé par le chauffeur ou le dépôt : l'arrêt exact devant chaque gare (photo + point sur la carte), la feuille de route et le trajet validé. Partagés entre collègues, ces arrêts servent ensuite à tous. Les limites de hauteur et de poids d'OpenStreetMap sont incomplètes en Wallonie : la route calculée est une proposition signalée comme telle, jamais une consigne sûre, et le chauffeur reste maître de l'itinéraire.
+  Les arrêts candidats devant chaque gare sont proposés à partir du GTFS TEC et d'OpenStreetMap (ADR 0008) ; leur confirmation par les chauffeurs est prévue mais pas encore faite. Ce qui doit être saisi ou importé par le chauffeur ou le dépôt : la confirmation ou la correction de l'arrêt (photo + point sur la carte), la feuille de route et le trajet validé. Partagés entre collègues, ces arrêts servent ensuite à tous. Les limites de hauteur et de poids d'OpenStreetMap sont incomplètes en Wallonie : la route calculée est une proposition signalée comme telle, jamais une consigne sûre, et le chauffeur reste maître de l'itinéraire.
 - **Maquettes complètes (25/11/2026), direction A :** accueil, guidage, hors parcours, mode économie, pause, fin de partie / de service, carte, lignes, détail de ligne, check-list, signaler, support, connexion par code e-mail, premiers pas (5 étapes), prochains passages à un arrêt, parler à EVE, EVE prend les devants, « Moi », planning de la semaine, import du planning (photo puis vérification des champs douteux), personnalisation, expressions de EVE ; admin sur ordinateur et sur téléphone (le téléphone sert à consulter et traiter vite, la gestion complète reste sur ordinateur).
 
 ## 5. Modules
@@ -263,7 +263,7 @@ copibus/
 - SIRI Vehicle Monitoring : positions âgées de ~10 s, 100 % reliables aux courses GTFS après normalisation des identifiants (`:`/`-` → `_`). Pour M6.
 - SIRI Situation Exchange : 2 293 perturbations, beaucoup « permanentes » (fin en 2200) : filtrage obligatoire. Pour M5.
 - URL GTFS-RT du PRD v1 : obsolètes.
-- Licence de réutilisation et quotas de Belgian Mobility : **à lire avant M1** (phase 0). Compte développeur gratuit créé par Thierry ; clé dans le coffre DevContext et les secrets Supabase.
+- Licence de réutilisation et quotas de Belgian Mobility : **fait** (ADR 0002). Compte développeur gratuit créé par Thierry ; clé dans le coffre DevContext et les secrets Supabase.
 
 **Paquet de ligne** (un par variante) : arrêts ordonnés, tracé simplifié (~2 m), distances cumulées, courses avec leurs `service_id` et le calendrier réel embarqué, date d'expiration, consignes de carrefour, version du GTFS. Objectif : < 150 Ko compressé.
 
@@ -345,7 +345,7 @@ Chaque point se conclut par un ADR écrit.
 
 1. **Supabase :** environnement local (CLI + Docker) pour tout le développement ; projet cloud `copibus` déjà créé (D11), branché au moment du pilote avec un jeton dédié dans le coffre DevContext.
 2. **E-mails :** en attente du nom de domaine (SMTP gratuit avec SPF, DKIM, DMARC le moment venu).
-3. **Belgian Mobility :** licence de réutilisation, quotas, conditions du compte développeur.
+3. **Belgian Mobility :** licence de réutilisation, quotas, conditions du compte développeur. **Fait** (ADR 0002) ; compte et clé créés le 25/11/2026.
 4. **PWA sur iPhone 14 :** GPS au premier plan 30 min, Wake Lock en mode installé (repris après retour au premier plan), voix françaises disponibles, déblocage du son par un toucher, comportement avec l'interrupteur silencieux, une sortie Bluetooth et l'écran verrouillé ; batterie et chaleur en charge sur support.
 5. **Traces GPS :** les tracés des lignes viennent déjà du GTFS TEC, la même source que l'app Letec et Google Maps (dont les conditions interdisent d'extraire les itinéraires). Le rejeu commence avec des traces simulées et bruitées. Des traces réelles (application GPX lancée avant le départ, sans toucher pendant la conduite) sont un plus pour valider le comportement dans la vallée, et elles restent **indispensables pour les trajets haut-le-pied**, absents de toutes les sources publiques.
 6. **Pipeline sur la ligne 65 :** paquet de ligne, calendrier réel, calage OSM et consignes de carrefour, rejeu des traces. Paquet et calendrier validés le 25/11/2026 (ADR 0003, 13 à 27 Ko gzip par ligne ; calendrier encore à tester sur un jour précis) ; calage OSM, consignes et rejeu restent à faire.
@@ -355,11 +355,13 @@ Chaque point se conclut par un ADR écrit.
 10. **Temps réel aux arrêts :** SIRI Estimated Timetable (environ 13 Mo par appel, ADR 0005) filtré et mis en cache côté serveur, comparé à un retard calculé à partir des positions SIRI. Avec la clé, sur la passerelle Azure de Belgian Mobility, GTFS-RT TripUpdates répond 200 (25/11/2026), mais peu de courses portent une vraie prévision : le retard sera calculé d'abord à partir des positions SIRI VM (ADR 0005). Relevé en heure de pointe et test de quota à refaire avant M5.
 11. **Proactivité sur iPhone 14 :** Web Push envoyé à l'heure prévue (pg_cron + Edge Function), délai réel de réception, mode Concentration ; Raccourcis iOS (« En arrivant à… », CarPlay, Bluetooth) qui ouvrent l'app via `webapp://` : avec ou sans confirmation ?
 
-12. **Navettes de remplacement SNCB :** lire le GTFS SNCB (accès anonyme vérifié le 25/11/2026). Il contient 75 lignes `BUS` (`route_type` 700), publiées environ 5 semaines à l'avance, mais leurs arrêts sont les gares elles-mêmes, sans position d'arrêt de bus ni tracé. Croisement avec Infrabel **fait** (ADR 0008) : le numéro de course du bus est celui du train remplacé, et le plan Infrabel ne commence qu'en 2027 sur les lignes 42 et 43, donc inutile comme alerte. Prototyper le routage **Valhalla** en mode « bus » (**fait**, ADR 0007 : suit le tracé TEC à 1-2 m près, consignes en français, mais un tronçon de la 65 part en détour de 16 km ; gabarit du véhicule pas encore testé). Pas de contact avec la SNCB ni Keolis (décision de Thierry, 25/11/2026) : les arrêts réels viennent du croisement GTFS TEC et OpenStreetMap, confirmé par les chauffeurs (ADR 0008).
+12. **Navettes de remplacement SNCB :** lire le GTFS SNCB (accès anonyme vérifié le 25/11/2026). Il contient 75 lignes `BUS` (`route_type` 700), publiées environ 5 semaines à l'avance, mais leurs arrêts sont les gares elles-mêmes, sans position d'arrêt de bus ni tracé. Croisement avec Infrabel **fait** (ADR 0008) : le numéro de course du bus est celui du train remplacé, et le plan Infrabel ne commence qu'en 2027 sur les lignes 42 et 43, donc inutile comme alerte. Prototyper le routage **Valhalla** en mode « bus » (**fait**, ADR 0007 : suit le tracé TEC à 1-2 m près, consignes en français, mais un tronçon de la 65 part en détour de 16 km ; gabarit du véhicule pas encore testé). Pas de contact avec la SNCB ni Keolis (décision de Thierry, 25/11/2026) : les arrêts candidats viennent du croisement GTFS TEC et OpenStreetMap ; la confirmation par les chauffeurs est prévue, pas encore faite (ADR 0008).
 
 Recherche comparative (applis voyageurs, applis chauffeurs, faisabilité, navettes) : `docs/recherche/benchmark-2026-11-25.md`.
 
 Retirés de la phase 0 (plus tard) : temps réel (M5/M6), passkeys, mot d'activation (avec l'app Android).
+
+Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille intelligente**. L'écran s'éteint quand rien n'est à dire, et EVE réveille l'app pour une raison précise : approche d'un arrêt ou d'un quai, bouchon ou accident signalé sur le parcours, ou toute autre situation qui demande une annonce.
 
 ## 10. Feuille de route
 

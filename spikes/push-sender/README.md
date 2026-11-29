@@ -20,6 +20,7 @@ cd spikes/push-sender; npm ci
 $env:COPIBUS_VAPID_PUBLIC  = Get-Secret -Vault DevContext -Name devctx/perso/copibus-vapid-public -AsPlainText
 $env:COPIBUS_VAPID_PRIVATE = Get-Secret -Vault DevContext -Name devctx/perso/copibus-vapid-private -AsPlainText
 node send.mjs "$HOME\iCloudDrive\copibus-abonnement.json" +5 "concentration on"
+Remove-Item Env:COPIBUS_VAPID_PRIVATE
 ```
 
 The second argument is `HH:MM` or `+minutes` (empty sends now); the third is a

@@ -29,6 +29,7 @@ async function logPush(data) {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = {}; }
+  if (!data || typeof data !== "object") data = {};
   const title = typeof data.title === "string" ? data.title.slice(0, 60) : "Copibus banc";
   const body = typeof data.body === "string" ? data.body.slice(0, 200) : "Notification push de test.";
   // iOS revokes the subscription if a push does not show a notification, so the

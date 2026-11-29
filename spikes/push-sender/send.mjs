@@ -24,6 +24,11 @@ if (typeof sub.endpoint !== "string" || !sub.endpoint.startsWith("https://") || 
   console.error("not a push subscription file");
   process.exit(2);
 }
+// Only Apple's push service is expected (iPhone bench): refuse any other host.
+if (!/(^|\.)push\.apple\.com$/.test(new URL(sub.endpoint).hostname)) {
+  console.error("endpoint is not an Apple push service host");
+  process.exit(2);
+}
 
 function delayMs(w) {
   if (!w) return 0;

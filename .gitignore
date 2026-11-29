@@ -34,3 +34,6 @@ __pycache__/
 
 # Visuels d'inspiration (logos de tiers) : gardés en local
 docs/cadrage/inspirations/
+
+# Push subscription files (a capability to notify the phone)
+*abonnement*.json

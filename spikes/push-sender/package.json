@@ -1,0 +1,11 @@
+{
+  "name": "copibus-push-sender",
+  "private": true,
+  "description": "Phase 0 spike: sends one Web Push message to the iPhone bench (check 11).",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}

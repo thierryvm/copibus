@@ -29,6 +29,8 @@ const TESTS = [
     buttons: [["Jouer un bip", beep]] },
   { id: "storage", title: "5. Carte hors ligne", help: "Écrit 14 Mo dans le stockage de l'app (taille de la carte du corridor), puis les relit. Refais « Relire » en mode avion.",
     buttons: [["Écrire 14 Mo", writeStorage], ["Relire", readStorage, true]] },
+  { id: "push", title: "6. Notifications", help: "Seulement dans l'app installée. Autorise, teste une notif locale, abonne-toi puis partage l'abonnement (enregistre-le dans iCloud Drive). Après l'envoi depuis le PC, « Dernière reçue » donne le délai.",
+    buttons: [["Autoriser", askNotif], ["Notif locale", localNotif, true], ["S'abonner", subscribePush], ["Partager l'abonnement", shareSub, true], ["Dernière reçue", lastPush, true]] },
 ];
 
 const taps = {};
@@ -281,6 +283,87 @@ async function readStorage() {
   setResult("storage", ok, `relu ${Math.round(f.size / 1048576)} Mo en ${ms} ms, contenu ${ok ? "intact" : "abîmé"}, en ligne : ${navigator.onLine ? "oui" : "non"}. ${info}`);
 }
 
+// --- 6. Notifications -----------------------------------------------------------
+// Public VAPID key of the PC sender (spikes/push-sender). Public by design: the
+// private half stays in the DevContext vault and never reaches this repository.
+const VAPID_PUBLIC_KEY = "BOAkOX6HBiSBXZC1tspFaIFgvL2aMU5VApA4g7k25Axt07GwfFJ9DNUA15oM5QMWw7qbyd6s6fWiBToG0P7gLrg";
+let pushSub = null;
+
+function b64urlToBytes(s) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+function askNotif() {
+  if (!("Notification" in window)) {
+    setResult("push", false, "Notifications absentes. Sur iPhone, elles n'existent que dans l'app installée (écran d'accueil).");
+    return;
+  }
+  // requestPermission() must start inside the tap, so it is the first call here.
+  return Notification.requestPermission().then((p) => setResult("push", p === "granted", `autorisation : ${p}`));
+}
+
+async function localNotif() {
+  const reg = await swReady();
+  await reg.showNotification("Copibus banc", { body: "Notification locale de test.", tag: "bench-local" });
+  setResult("push", true, "notification locale affichée (vérifie qu'elle est apparue)");
+}
+
+async function subscribePush() {
+  if (!VAPID_PUBLIC_KEY) throw new Error("clé publique VAPID pas encore configurée dans le banc");
+  const reg = await swReady();
+  if (!reg.pushManager) throw new Error("Push absent (ouvre l'app installée, pas Safari)");
+  pushSub = await reg.pushManager.getSubscription() ||
+    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(VAPID_PUBLIC_KEY) });
+  // Only the push service host is shown: the full endpoint is a capability, not for the report.
+  setResult("push", true, `abonné via ${new URL(pushSub.endpoint).host}. Appuie sur « Partager l'abonnement ».`);
+}
+
+async function shareSub() {
+  const reg = await swReady();
+  const sub = pushSub || (reg.pushManager && await reg.pushManager.getSubscription());
+  if (!sub) throw new Error("pas encore abonné");
+  const json = JSON.stringify(sub);
+  const file = new File([json], "copibus-abonnement.json", { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    setResult("push", true, "abonnement partagé (fichier). Enregistre-le dans iCloud Drive.");
+  } else {
+    await navigator.clipboard.writeText(json);
+    setResult("push", true, "abonnement copié dans le presse-papiers.");
+  }
+}
+
+async function lastPush() {
+  const c = await caches.open(PUSH_LOG);
+  const r = await c.match(PUSH_LOG_KEY);
+  if (!r) { setResult("push", false, "aucune notification push reçue pour l'instant"); return; }
+  const log = await r.json();
+  const items = Array.isArray(log.items) ? log.items : [];
+  // sentAt comes from the PC clock and receivedAt from the iPhone clock, so the
+  // delay is only as good as both clocks (both normally set by the network).
+  const lines = items.map((it) => {
+    const d = it.sentAt ? Math.round((it.receivedAt - it.sentAt) / 1000) : null;
+    const delay = d === null ? "" : d < 0 ? ", horloges décalées" : `, délai ≈ ${d} s`;
+    return `envoyée ${fmtTime(it.sentAt)}, reçue ${fmtTime(it.receivedAt)}${delay}${it.label ? ` (${it.label})` : ""}`;
+  });
+  setResult("push", true, `${log.count} reçue(s). ${lines.length ? "Dernières : " + lines.join(" ; ") : ""}`);
+}
+function fmtTime(t) { return t ? new Date(t).toLocaleTimeString("fr-BE") : "?"; }
+// Same names as in sw.js, which writes the log when a push arrives.
+const PUSH_LOG = "pushlog-v1", PUSH_LOG_KEY = "push-log-v2.json";
+
+// navigator.serviceWorker.ready never settles if the worker failed to install,
+// so the push buttons give up after 10 s with a visible error.
+let swRegistration = null;
+function swReady() {
+  if (!("serviceWorker" in navigator)) return Promise.reject(new Error("service worker absent"));
+  return Promise.race([
+    swRegistration ? swRegistration.then(() => navigator.serviceWorker.ready) : navigator.serviceWorker.ready,
+    new Promise((_, rej) => setTimeout(() => rej(new Error("service worker pas prêt après 10 s (recharge l'app)")), 10_000)),
+  ]);
+}
+
 // --- Report --------------------------------------------------------------------------
 function renderReport() {
   const lines = [
@@ -303,4 +386,7 @@ document.getElementById("copy").addEventListener("click", async () => {
 });
 renderReport();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  swRegistration = navigator.serviceWorker.register("sw.js");
+  swRegistration.catch(() => {});
+}

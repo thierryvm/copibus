@@ -12,7 +12,7 @@ document.getElementById("mode").textContent = standalone
 function setResult(id, ok, text) {
   results[id] = { ok, text, at: new Date().toLocaleTimeString("fr-BE") };
   const el = document.getElementById("st-" + id);
-  el.textContent = ok === null ? text : (ok ? "OK" : "Échec");
+  el.textContent = ok === null ? "en cours" : (ok ? "OK" : "Échec");
   el.className = "st " + (ok === null ? "" : ok ? "ok" : "ko");
   document.getElementById("out-" + id).textContent = text;
   renderReport();
@@ -31,6 +31,13 @@ const TESTS = [
     buttons: [["Écrire 14 Mo", writeStorage], ["Relire", readStorage, true]] },
 ];
 
+const taps = {};
+function restoreStatus(id) {
+  const r = results[id], el = document.getElementById("st-" + id);
+  el.textContent = !r ? "—" : r.ok === null ? "en cours" : r.ok ? "OK" : "Échec";
+  el.className = "st " + (!r || r.ok === null ? "" : r.ok ? "ok" : "ko");
+}
+
 const root = document.getElementById("tests");
 for (const t of TESTS) {
   const card = document.createElement("div");
@@ -40,7 +47,26 @@ for (const t of TESTS) {
     const b = document.createElement("button");
     b.textContent = label;
     if (sec) b.className = "sec";
-    b.addEventListener("click", () => fn().catch((e) => setResult(t.id, false, String(e && e.message || e))));
+    // fn() is called synchronously inside the tap: iOS only unlocks speech and audio
+    // from code that runs in the gesture itself. The button stays disabled while the
+    // action runs, so a second tap cannot start it twice, and the status shows at once
+    // that the tap was received.
+    b.addEventListener("click", () => {
+      if (b.disabled) return;
+      taps[t.id] = (taps[t.id] || 0) + 1;
+      b.disabled = true;
+      const st = document.getElementById("st-" + t.id);
+      const before = results[t.id];
+      st.textContent = "…"; st.className = "st";
+      let run;
+      try { run = Promise.resolve(fn()); } catch (e) { run = Promise.reject(e); }
+      run.catch((e) => setResult(t.id, false, String(e && e.message || e)))
+        .finally(() => {
+          b.disabled = false;
+          if (results[t.id] === before) restoreStatus(t.id);
+          renderReport();
+        });
+    });
     card.appendChild(b);
   }
   const pre = document.createElement("pre");
@@ -53,31 +79,71 @@ for (const t of TESTS) {
 let gpsWatch = null, gps = null;
 async function startGps() {
   if (!("geolocation" in navigator)) return setResult("gps", false, "Pas de géolocalisation.");
-  if (gpsWatch !== null) return;
-  gps = { start: Date.now(), fixes: 0, best: Infinity, worst: 0, sumAcc: 0, maxGap: 0, last: Date.now(), errors: 0 };
+  if (gpsWatch !== null) return setResult("gps", null, "déjà en cours. " + (results.gps ? results.gps.text : ""));
+  gps = { start: Date.now(), fixes: 0, best: Infinity, worst: 0, sumAcc: 0, maxGap: 0, last: Date.now(), errors: 0,
+    lastError: null, bigGaps: 0, bigGapsHidden: 0, maxGapVisible: 0, hiddenMs: 0, hiddenSince: null, hiddenInGap: false };
+  if (document.visibilityState === "hidden") gps.hiddenSince = Date.now();
   gpsWatch = navigator.geolocation.watchPosition((p) => {
     const now = Date.now();
-    gps.maxGap = Math.max(gps.maxGap, now - gps.last);
+    recordGap(now - gps.last);
     gps.last = now;
+    gps.hiddenInGap = document.visibilityState === "hidden";
     gps.fixes++;
     const a = p.coords.accuracy;
     gps.best = Math.min(gps.best, a); gps.worst = Math.max(gps.worst, a); gps.sumAcc += a;
     showGps(null);
-  }, (e) => { gps.errors++; showGps(false, e.message); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, (e) => { gps.errors++; gps.lastError = e.message; showGps(null, e.message); },
+  { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   showGps(null);
 }
+// A gap counts as "hidden" when the screen was locked or the app left at some point
+// during it: iOS suspends geolocation for web apps then, so those gaps are expected.
+function recordGap(gap) {
+  gps.maxGap = Math.max(gps.maxGap, gap);
+  if (gps.hiddenInGap) {
+    if (gap >= 30000) gps.bigGapsHidden++;
+  } else {
+    gps.maxGapVisible = Math.max(gps.maxGapVisible, gap);
+    if (gap >= 30000) gps.bigGaps++;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (!gps || gpsWatch === null) return;
+  if (document.visibilityState === "hidden") {
+    gps.hiddenSince = Date.now();
+    gps.hiddenInGap = true;
+  } else if (gps.hiddenSince !== null) {
+    gps.hiddenMs += Date.now() - gps.hiddenSince;
+    gps.hiddenSince = null;
+  }
+});
 function showGps(ok, err) {
-  const min = ((Date.now() - gps.start) / 60000).toFixed(1);
+  const now = Date.now();
+  const min = ((now - gps.start) / 60000).toFixed(1);
+  const hidden = gps.hiddenMs + (gps.hiddenSince !== null ? now - gps.hiddenSince : 0);
   const avg = gps.fixes ? Math.round(gps.sumAcc / gps.fixes) : "-";
-  const text = `durée ${min} min, ${gps.fixes} positions, précision moy. ${avg} m (meilleure ${Math.round(gps.best)} m, pire ${Math.round(gps.worst)} m), plus long trou ${Math.round(gps.maxGap / 1000)} s, erreurs ${gps.errors}${err ? " (" + err + ")" : ""}`;
-  setResult("gps", ok === null ? (gps.fixes > 0 ? null : null) : ok, text);
+  const text = `durée ${min} min, ${gps.fixes} positions, précision moy. ${avg} m (meilleure ${Math.round(gps.best)} m, pire ${Math.round(gps.worst)} m), `
+    + `plus long trou ${Math.round(gps.maxGap / 1000)} s (écran visible : ${Math.round(gps.maxGapVisible / 1000)} s), `
+    + `trous de 30 s ou plus : ${gps.bigGaps} écran visible, ${gps.bigGapsHidden} écran caché, `
+    + `temps écran caché ${Math.round(hidden / 1000)} s, erreurs ${gps.errors}${err ? " (" + err + ")" : ""}`;
+  setResult("gps", ok, text);
 }
 async function stopGps() {
-  if (gpsWatch === null) return;
+  if (gpsWatch === null) return setResult("gps", results.gps ? results.gps.ok : null, "pas démarré. Appuie d'abord sur « Démarrer ».");
   navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch = null;
-  const min = (Date.now() - gps.start) / 60000;
-  showGps(gps.fixes > 0 && gps.maxGap < 30000 && min >= 1);
+  const now = Date.now();
+  // The time since the last fix is a gap too: a watch that went silent must fail.
+  if (gps.fixes > 0) recordGap(now - gps.last);
+  if (gps.hiddenSince !== null) { gps.hiddenMs += now - gps.hiddenSince; gps.hiddenSince = null; }
+  const min = (now - gps.start) / 60000;
+  // Only gaps while the screen was visible decide: hidden gaps are an iOS limit, shown apart.
+  const ok = gps.fixes > 0 && gps.maxGapVisible < 30000 && min >= 1;
+  const why = ok ? null
+    : gps.fixes === 0 ? "aucune position" + (gps.lastError ? ", dernière erreur : " + gps.lastError : "")
+    : min < 1 ? "moins d'une minute"
+    : "un trou de plus de 30 s écran visible (normal à l'intérieur, à refaire dehors)";
+  showGps(ok, why);
 }
 
 // --- 2. Wake Lock --------------------------------------------------------------
@@ -107,29 +173,49 @@ document.addEventListener("visibilitychange", async () => {
 function frVoices() {
   return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("fr"));
 }
+let speakRun = 0;
 async function speak() {
   if (!("speechSynthesis" in window)) return setResult("voice", false, "Synthèse vocale absente.");
+  // Each run takes a token; cancel() below ends an older run's current sentence, and the
+  // token check stops that older loop from speaking its next sentences over this one.
+  const run = ++speakRun;
+  // Speak a silent utterance before any await, while still inside the tap: without it
+  // iOS may refuse the real sentences, which start after the voices have loaded.
+  speechSynthesis.cancel();
+  const unlock = new SpeechSynthesisUtterance(" ");
+  unlock.volume = 0;
+  speechSynthesis.speak(unlock);
   let voices = frVoices();
   if (!voices.length) {
     await new Promise((r) => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1500); });
     voices = frVoices();
   }
-  const u = new SpeechSynthesisUtterance("Prochain arrêt : Guillemins, quai D. Départ dans trois minutes.");
-  u.lang = "fr-BE";
-  const be = voices.find((v) => v.lang === "fr-BE");
-  u.voice = be || voices[0] || null;
+  if (run !== speakRun) return;
+  // Fixed sample sentence, announced as an example: it carries no real stop or quay data.
+  // Short separate sentences, a slower rate and the letter spelled as a word keep the
+  // voice from rushing through it.
+  const parts = ["Exemple de test.", "Prochain arrêt : Guillemins.", "Quai, D, comme Denise.", "Départ dans trois minutes."];
+  // Belgian voice first, then France (closer to Belgian French than the Canadian voices).
+  const voice = voices.find((v) => v.lang === "fr-BE") || voices.find((v) => v.lang === "fr-FR")
+    || voices[0] || null;
   let boundaries = 0;
   const t0 = performance.now();
-  u.onboundary = () => { boundaries++; };
-  await new Promise((resolve) => {
-    u.onend = resolve; u.onerror = (e) => { boundaries = -1; resolve(e); };
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  });
+  for (const text of parts) {
+    if (run !== speakRun) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "fr-BE"; u.voice = voice; u.rate = 0.9;
+    u.onboundary = () => { if (boundaries >= 0) boundaries++; };
+    await new Promise((resolve) => {
+      u.onend = resolve; u.onerror = (e) => { boundaries = -1; resolve(e); };
+      speechSynthesis.speak(u);
+    });
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  if (run !== speakRun) return;
   const ms = Math.round(performance.now() - t0);
   const names = voices.map((v) => `${v.name} (${v.lang})`).join(", ") || "aucune";
   setResult("voice", voices.length > 0 && boundaries > 0,
-    `${voices.length} voix FR : ${names}. Voix utilisée : ${u.voice ? u.voice.name : "défaut"}. Événements « mot » : ${boundaries}. Durée ${ms} ms.`);
+    `${voices.length} voix FR : ${names}. Voix utilisée : ${voice ? voice.name : "défaut"}. Événements « mot » : ${boundaries}. Durée ${ms} ms.`);
 }
 
 // --- 4. Sound unlock -------------------------------------------------------------
@@ -148,6 +234,7 @@ async function beep() {
 
 // --- 5. OPFS storage ----------------------------------------------------------------
 const SIZE = 14 * 1024 * 1024;
+let storageInfo = "";
 async function opfsFile(create) {
   const dir = await navigator.storage.getDirectory();
   return dir.getFileHandle("corridor-test.bin", { create });
@@ -164,7 +251,22 @@ async function writeStorage() {
   const ms = Math.round(performance.now() - t0);
   const est = navigator.storage.estimate ? await navigator.storage.estimate() : {};
   const quota = est.quota ? Math.round(est.quota / 1048576) + " Mo" : "inconnu";
-  setResult("storage", true, `14 Mo écrits en ${ms} ms. Stockage persistant : ${persisted ? "oui" : "non"}. Quota : ${quota}.`);
+  storageInfo = `Stockage persistant : ${persisted ? "oui" : "non"}. Quota : ${quota}.`;
+  setResult("storage", true, `14 Mo écrits en ${ms} ms. ${storageInfo}`);
+}
+// Re-read the persistence state and quota so the "Relire" result keeps them, also after
+// the app was reopened (storageInfo is then empty). A failing API is reported, not thrown:
+// it must not hide a successful read.
+async function persistInfo() {
+  let persisted = "non";
+  try { persisted = navigator.storage.persisted ? ((await navigator.storage.persisted()) ? "oui" : "non") : "non"; }
+  catch { persisted = "indisponible"; }
+  let quota = "inconnu";
+  try {
+    const est = navigator.storage.estimate ? await navigator.storage.estimate() : {};
+    if (est.quota) quota = Math.round(est.quota / 1048576) + " Mo";
+  } catch { quota = "indisponible"; }
+  return `Stockage persistant : ${persisted}. Quota : ${quota}.`;
 }
 async function readStorage() {
   const t0 = performance.now();
@@ -173,7 +275,10 @@ async function readStorage() {
   let ok = buf.length === SIZE;
   for (let i = 0; ok && i < SIZE; i += 4096) ok = buf[i] === i % 251;
   const ms = Math.round(performance.now() - t0);
-  setResult("storage", ok, `relu ${Math.round(f.size / 1048576)} Mo en ${ms} ms, contenu ${ok ? "intact" : "abîmé"}, en ligne : ${navigator.onLine ? "oui" : "non"}.`);
+  // Read storageInfo only after the await: a write that finished meanwhile wins.
+  const fallback = storageInfo ? "" : await persistInfo();
+  const info = storageInfo || fallback;
+  setResult("storage", ok, `relu ${Math.round(f.size / 1048576)} Mo en ${ms} ms, contenu ${ok ? "intact" : "abîmé"}, en ligne : ${navigator.onLine ? "oui" : "non"}. ${info}`);
 }
 
 // --- Report --------------------------------------------------------------------------
@@ -184,6 +289,7 @@ function renderReport() {
     `mode ${standalone ? "installée" : "Safari"}, en ligne ${navigator.onLine ? "oui" : "non"}`,
     `appareil ${navigator.userAgent.match(/OS [\d_]+/)?.[0]?.replace(/_/g, ".") || navigator.platform}`,
   ];
+  lines.push("appuis " + (TESTS.map((t) => `${t.id} ${taps[t.id] || 0}`).join(", ")));
   for (const t of TESTS) {
     const r = results[t.id];
     lines.push(`${t.title} : ${r ? (r.ok === null ? "en cours" : r.ok ? "OK" : "ÉCHEC") + " (" + r.at + ") " + r.text : "pas fait"}`);

@@ -2,7 +2,7 @@
 
 - **Date :** 2026-11-29
 - **Statut :** acceptée (avec des points encore à tester, listés plus bas)
-- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) reste à faire (voir `docs/PRD-v2.md` §9)
+- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) : voir ADR 0010
 
 ## Question
 

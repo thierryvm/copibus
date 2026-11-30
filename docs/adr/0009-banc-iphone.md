@@ -2,7 +2,7 @@
 
 - **Date :** 2026-11-29
 - **Statut :** acceptée (avec des points encore à tester, listés plus bas)
-- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) reste à faire (voir `docs/PRD-v2.md` §9)
+- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) : testée en partie, voir ADR 0010
 
 ## Question
 
@@ -30,7 +30,7 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 
 - Le trou de 225 s vient sans doute d'un écran verrouillé ou d'un passage dans une autre app : iOS coupe la géolocalisation web dans ces deux cas. La nouvelle version du banc (PR #11) sépare les trous « écran visible » et « écran caché » ; le prochain essai le confirmera.
 - Lecture de la carte en mode avion, interrupteur silencieux, sortie Bluetooth, batterie et chaleur sur support : pas encore testés.
-- Vérification 11 (Web Push à l'heure prévue, mode Concentration, Raccourcis iOS) : pas encore testée.
+- Vérification 11 (Web Push, mode Concentration, Raccourcis iOS) : testée en partie depuis, voir ADR 0010.
 
 ## Décision
 
@@ -43,10 +43,10 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 ## Conséquences
 
 - Plus simple : pas besoin d'app native pour le MVP sur iPhone. Le stockage OPFS suffit pour les tuiles PMTiles du couloir (chantier B).
-- Plus difficile : app fermée ou écran verrouillé, plus de GPS ni de voix. Les rappels avant une reprise devront passer par Web Push (vérification 11, à tester).
+- Plus difficile : app fermée ou écran verrouillé, plus de GPS ni de voix. Les rappels avant une reprise passeront par Web Push (vérification 11, ADR 0010).
 - Risque restant : comportement avec l'interrupteur silencieux et le Bluetooth du bus, chaleur sur support en été. À tester avant le pilote.
-- À faire : un second essai avec la nouvelle version du banc (trous écran visible / caché, mode avion), puis la vérification 11. Ensuite, désactiver GitHub Pages (Settings → Pages → Source : None).
+- À faire : un second essai avec la nouvelle version du banc (trous écran visible / caché, mode avion), puis ce qui reste de la vérification 11 (ADR 0010). Ensuite, désactiver GitHub Pages (Settings → Pages → Source : None).
 
 ## Annexe : d'où viennent les chiffres
 
-Les valeurs du tableau sont recopiées à la main depuis le rapport texte de la balade du 29/11/2026 (bouton « Copier le rapport »). Ce rapport n'est pas versionné : il reste chez Thierry. Il ne contient aucune position. Le rapport du second essai sera joint tel quel à la PR qui mettra cet ADR à jour, pour que chacun puisse vérifier.
+Les valeurs du tableau sont recopiées à la main depuis le rapport texte de la balade du 29/11/2026 (bouton « Copier le rapport »). Ce rapport n'est pas versionné : il reste chez le testeur. Il ne contient aucune position. Le rapport du second essai sera joint tel quel à la PR qui mettra cet ADR à jour, pour que chacun puisse vérifier.

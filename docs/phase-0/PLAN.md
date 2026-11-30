@@ -10,7 +10,7 @@ Démarrée le 25 novembre 2026. But : lever les inconnues techniques avant d'éc
 | **B. Carte et itinéraires** | 7 tuiles hors ligne (PMTiles du couloir), 12 routage Valhalla en mode bus | Claude, seul | fait (ADR 0006, 0007 ; stockage OPFS et lecture hors ligne sur l'iPhone passent au chantier E) |
 | **C. Socle** | 1 Supabase local, 3 conditions Belgian Mobility (licence, quotas) | Claude, seul (Docker démarré) | fait (ADR 0001, 0002) |
 | **D. Navettes SNCB** | 12 GTFS SNCB (lignes `BUS`), travaux Infrabel | Claude, seul | fait (ADR 0008 ; pas de contact SNCB / Keolis) |
-| **E. Banc d'essai iPhone** | 4 PWA sur iPhone 14, 11 notifications et Raccourcis | Claude prépare une page de test ; Thierry l'ouvre sur son iPhone (environ 15 min) | 4 fait en partie (ADR 0009 ; second essai à faire : écran caché, mode avion) ; 11 fait (ADR 0010) |
+| **E. Banc d'essai iPhone** | 4 PWA sur iPhone 14, 11 notifications et Raccourcis | Claude prépare une page de test ; Thierry l'ouvre sur son iPhone (environ 15 min) | 4 fait en partie (ADR 0009 ; second essai à faire : écran caché, mode avion) ; 11 fait en partie (ADR 0010 : push envoyé depuis le PC, « Ne pas déranger », « Ouvrir l'app » ; reste : envoi par pg_cron + Edge Function, autres modes Concentration, Raccourci « Ouvrir les URL ») |
 | **F. OCR des feuilles de service** | 8 | Claude, avec les exemples du lundi 30/11 | 30/11/2026 |
 | **G. E-mails** | 2 | en attente du nom de l'app | bloqué |
 

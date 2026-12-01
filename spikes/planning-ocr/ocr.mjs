@@ -6,6 +6,11 @@
 // The screenshots and the OCR text are personal data: <out_dir> must be a
 // git-ignored folder (data/raw/ or docs/cadrage/exemples/).
 // The text is never printed to the console, only line counts.
+//
+// Network: on first run tesseract.js downloads the "fra" model from its
+// default CDN (jsDelivr) and caches it as fra.traineddata in the current
+// folder (git-ignored). Only the model comes down; no image goes up. The
+// app will serve a pinned, checksummed model itself (ADR 0011, decision 4).
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";

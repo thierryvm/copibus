@@ -97,8 +97,8 @@ Durée
 00:05
 06:17 Q
 Coupure
-6h 51 mn
-13:08 O  Villeneuve.DBépôt
+5h 40 mn
+11:57 O  Villeneuve.DBépôt
 —
 [=
 à eu
@@ -128,7 +128,7 @@ test("parseScreen ignores the orphan fragment at the top", () => {
   const s = parseScreen(SCREEN_3);
   assert.deepEqual(
     s.entries.map((e) => e.start),
-    ["06:12", "06:17", "13:08"],
+    ["06:12", "06:17", "11:57"],
   );
 });
 
@@ -156,8 +156,8 @@ test("mergeScreens rebuilds the whole day", () => {
       ["05:45", "Bourg.Bourg, Grand Place Quai A", "break", null, 7, null, null, null],
       ["05:52", "Bourg.Bourg, Grand Place Quai A", "task", "COM", 20, null, null, null],
       ["06:12", "Villeneuve.Dépôt", "task", "COM", 5, null, null, null],
-      ["06:17", null, "break", null, 411, null, null, null],
-      ["13:08", "Villeneuve.Dépôt", "end", null, null, null, null, null],
+      ["06:17", null, "break", null, 340, null, null, null],
+      ["11:57", "Villeneuve.Dépôt", "end", null, null, null, null, null],
     ],
   );
 });
@@ -172,4 +172,31 @@ test("mergeScreens flags a misread duration", () => {
 test("mergeScreens flags a missing screenshot", () => {
   const day = mergeScreens([SCREEN_1, SCREEN_3].map(parseScreen));
   assert.ok(day.checks.some((c) => c.startsWith("05:15 + 30 min")));
+});
+
+test("parseScreen skips a time with no place and no card after it", () => {
+  // A cut-off "Durée" leaves its "00:19" alone right after the header.
+  const cut = SCREEN_1.replace("SYNTHÉSE\n999 XX\n", "SYNTHÉSE\n999 XX\n00:19\nVéhicule\n900001\n");
+  assert.deepEqual(parseScreen(cut).entries.map((e) => e.start), ["05:00", "05:10", "05:15"]);
+  // Header missed by the OCR: the status bar clock must not become an entry.
+  const noHeader = SCREEN_2.replace("MON PLANNING\n", "");
+  assert.equal(parseScreen(noHeader).entries[0].start, "05:15");
+});
+
+test("mergeScreens counts past midnight like GTFS", () => {
+  const late = `MON PLANNING
+998 XX
+23:50 © Villeneuve.Place
+Type
+Ligne
+COM
+T900Z
+Durée
+00:30
+00:20 O Villeneuve.DBépôt
+—
+`;
+  const day = mergeScreens([parseScreen(late)]);
+  assert.deepEqual(day.tasks.map((t) => [t.start, t.kind]), [["23:50", "task"], ["24:20", "end"]]);
+  assert.deepEqual(day.checks, []);
 });

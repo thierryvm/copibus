@@ -10,11 +10,11 @@ L'app peut-elle lire le planning d'un chauffeur à partir de captures d'écran, 
 
 ## Ce qui a été testé
 
-- **Source :** 8 captures d'écran de l'écran « Mon planning » de l'app Keolis, pour un service d'un mercredi (le 02/12/2026), prises sur un iPhone en faisant défiler la journée. Ce sont des **captures d'écran**, pas des photos d'une feuille papier : le texte est net et droit.
+- **Source :** 8 captures d'écran de l'écran « Mon planning » de l'app Keolis, pour un service d'un mercredi de décembre 2026, prises sur un iPhone en faisant défiler la journée. Ce sont des **captures d'écran**, pas des photos d'une feuille papier : le texte est net et droit.
 - Les captures, le texte reconnu et le planning extrait sont des données personnelles. Ils restent hors de git (`docs/cadrage/exemples/` et `data/raw/` sont ignorés) et ne sont jamais affichés par les scripts.
 - **OCR :** `spikes/planning-ocr/ocr.mjs`, Tesseract.js 7.0.0 en local (WASM), langue `fra`, mode de découpe **PSM 11** (texte épars).
 - **Lecture :** `spikes/planning-ocr/parse.mjs` transforme le texte de chaque capture en tâches, puis fusionne les captures qui se chevauchent.
-- **Lien GTFS :** `spikes/planning-ocr/link_gtfs.py` (Python, bibliothèque standard) retrouve chaque course dans le GTFS TEC du 02/12/2026.
+- **Lien GTFS :** `spikes/planning-ocr/link_gtfs.py` (Python, bibliothèque standard) retrouve chaque course dans le GTFS TEC du même jour.
 - **Tests :** 7 tests Node (`npm test`) et 5 tests Python (`python -I -m unittest discover -s spikes/planning-ocr/test`), sur des données **inventées** (service, lieux, véhicule et courses fictifs) qui reproduisent le bruit réel de l'OCR.
 
 ## Résultats

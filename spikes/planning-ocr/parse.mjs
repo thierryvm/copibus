@@ -155,7 +155,7 @@ export function parseScreen(text) {
     }
 
     const t = line.match(TIME_RE);
-    if (t && Number(t[1]) < 30) {
+    if (t && Number(t[1]) < 30 && startsEntry(t[3], queue[0])) {
       cur = {
         start: fmt(Number(t[1]) * 60 + Number(t[2])),
         place: cleanPlace(t[3]),
@@ -206,6 +206,20 @@ export function parseScreen(text) {
   return { service, entries };
 }
 
+/**
+ * A time starts an entry only when a place follows it (on the same line or
+ * the next one) or when a card opens right after it ("Type", "Coupure").
+ * Otherwise it is a stray time: the status bar clock when the header was
+ * missed, or a duration whose "Durée" label was cut off by the screenshot.
+ */
+function startsEntry(rest, next) {
+  if (cleanPlace(rest)) return true;
+  if (next === undefined) return false;
+  const label = labelOf(next);
+  if (label) return label === "type" || label === "break";
+  return !TIME_RE.test(next) && cleanPlace(next) !== null;
+}
+
 // "COM" / "HLP" and the line code "T900Z" can come alone or together.
 function readValues(entry, line) {
   let hit = false;
@@ -244,9 +258,20 @@ const FIELDS = ["kind", "type", "line", "durationMin", "vehicle", "course", "obs
  * Returns { service, tasks, checks }.
  */
 export function mergeScreens(screens) {
+  // The app shows clock times ("00:15") while GTFS counts past midnight
+  // ("24:15"). The first entry of the first screenshot is the start of
+  // service: any earlier time belongs to the next calendar day.
+  const first = screens.find((s) => s.entries.length)?.entries[0];
+  const dayStart = first ? toMinutes(first.start) : 0;
+  const serviceTime = (hhmm) => {
+    const m = toMinutes(hhmm);
+    return fmt(m < dayStart ? m + 24 * 60 : m);
+  };
+
   const byStart = new Map();
   for (const s of screens) {
-    for (const e of s.entries) {
+    for (const raw of s.entries) {
+      const e = { ...raw, start: serviceTime(raw.start) };
       if (!byStart.has(e.start)) byStart.set(e.start, []);
       byStart.get(e.start).push(e);
     }
@@ -311,8 +336,8 @@ async function main() {
   await writeFile(out, `${JSON.stringify(planning, null, 2)}\n`, "utf8");
   const kinds = {};
   for (const t of planning.tasks) kinds[t.kind] = (kinds[t.kind] ?? 0) + 1;
-  console.log(`${planning.tasks.length} entries ${JSON.stringify(kinds)}, ${planning.checks.length} check(s) failed`);
-  for (const c of planning.checks) console.log(`  check: ${c}`);
+  // The checks hold times of the real day: they stay in <out.json>.
+  console.log(`${planning.tasks.length} entries ${JSON.stringify(kinds)}, ${planning.checks.length} check(s) failed (details in ${out})`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

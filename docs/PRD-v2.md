@@ -149,6 +149,7 @@ Vision cible complète = les deux planches. Développement module par module, ch
 | **M3a Service du jour** | composer son service (courses + trajets haut-le-pied), enchaînement | **MVP** |
 | **M2 Guidage** | carte, position, suivi du tracé, prochain arrêt, consignes aux carrefours, annonces, déviation, haut-le-pied | **MVP** |
 | M3b Planning OCR | photo du planning → services → correction → versions | juste après le MVP |
+| M3c Correspondances | à partir du service du jour : les correspondances de chaque arrêt sont mises en évidence. Sources : les autres lignes TEC au même arrêt ou au même pôle (`parent_station` du GTFS TEC, qui n'a pas de `transfers.txt`), et les trains en gare (GTFS SNCB, ADR 0008). Un rappel avertit à l'approche de l'arrêt. Quand le bus attendu est suivi, l'app montre où il est et s'il est en retard : position SIRI VM projetée sur son tracé (ADR 0005), appel serveur partagé (ADR 0002). Sans position, elle affiche l'horaire théorique, clairement signalé | partie horaire après M3b ; temps réel avec M5 (D15) |
 | Android natif | Capacitor + APK : GPS en arrière-plan, base pour M7a | après M3b |
 | M7a Voix | « Hé EVE » (nom choisi), commandes simples sans IA | Android d'abord |
 | M4 Véhicule | fiches du parc, check-list, avaries avec photos, brouillon d'e-mail | test Timon |
@@ -368,10 +369,10 @@ Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille in
 1. **Phase 0** — vérifications ci-dessus ; création du dépôt privé et du projet Supabase dédié (avec l'accord de Thierry).
 2. **Design** — 3 directions avec Claude Design, choix de Thierry, design system.
 3. **MVP** — M0 → M1 → M3a → M2. Version pilote v0.1 sur les deux téléphones.
-4. **M3b** Planning OCR.
+4. **M3b** Planning OCR, puis la partie horaire de **M3c** Correspondances.
 5. **Android natif** (Capacitor, APK) puis **M7a** voix « Hé EVE » sur Android.
 6. **M4** Véhicule (développé dans Timon, comparaison).
-7. **M5** Alertes → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
+7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
 8. **iOS natif** quand le compte Apple Developer est financé.
 
 ## 11. Hors périmètre (rappel)
@@ -401,5 +402,6 @@ Remplacer les outils officiels de Keolis ou du TEC ; valider officiellement un �
 - Déviations poids lourd (M5b) : Valhalla retenu (ADR 0007) ; il faut un petit serveur permanent, hébergeur et coût à choisir par Thierry.
 - ~~Méthode OCR~~ : Tesseract.js sur l'appareil (ADR 0011). Reste à valider sur d'autres jours et sur l'iPhone.
 - Correspondance entre un service conducteur et les blocs TEC (`block_id`), et entre numéros de parc et références véhicule SIRI (ex. `V5220_3197`).
+- Correspondances (M3c) : comment trier celles qui comptent (attente garantie notée sur le planning, ou simple croisement au même arrêt) ? Quel rayon autour d'un arrêt sans pôle ? Les « 6 courses sur 7 à 8 » suivies en SIRI VM (ADR 0005) sont à confirmer en heure de pointe. Sur l'iPhone, le GPS ne marche qu'app ouverte : le rappel à l'approche suppose le mode conduite au premier plan, ou un rappel horaire par Web Push (ADR 0010).
 - Exploitant réel de chaque dépôt pilote (référentiel à construire et vérifier).
 - Accès machine aux données de trafic SPW/PEREX (pour M5).

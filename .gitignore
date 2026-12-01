@@ -28,6 +28,8 @@ target/
 Thumbs.db
 __pycache__/
 .venv/
+# Tesseract language model cache (downloaded by tesseract.js)
+*.traineddata
 
 # Notes locales (identifiants d'infrastructure)
 *.local.md

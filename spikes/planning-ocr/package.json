@@ -1,0 +1,14 @@
+{
+  "name": "copibus-planning-ocr",
+  "private": true,
+  "description": "Phase 0 spike: read a Keolis 'Mon planning' screenshot into a list of tasks (chantier F).",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "tesseract.js": "7.0.0"
+  }
+}

@@ -148,7 +148,8 @@ Vision cible complète = les deux planches. Développement module par module, ch
 | **M1 Réseau** | lignes, arrêts, tracés et horaires TEC de la zone pilote, fiche de ligne, notes terrain | **MVP** |
 | **M3a Service du jour** | composer son service (courses + trajets haut-le-pied), enchaînement | **MVP** |
 | **M2 Guidage** | carte, position, suivi du tracé, prochain arrêt, consignes aux carrefours, annonces, déviation, haut-le-pied | **MVP** |
-| M3b Planning OCR | photo du planning → services → correction → versions | juste après le MVP |
+| M3b Planning OCR | captures du planning (ADR 0011) → services → correction → versions | juste après le MVP |
+| M3c Correspondances | seules les correspondances **notées dans le planning du service** (captures « Mon planning », ADR 0011, lues par M3b) sont mises en évidence, pas tous les bus qui croisent le même arrêt. La case « Obs » est le candidat, mais son contenu et son format ne sont pas encore connus (§13). Chaque correspondance est vérifiée service par service : le chauffeur la confirme à la correction du planning, puis l'app retrouve la course citée dans le GTFS TEC par numéro de ligne et de course, calendrier du jour et heure (méthode ADR 0011, numéros ambigus ADR 0004), et l'enregistre par `route_id` + `trip_id`. Zéro ou plusieurs résultats : la remarque est signalée comme non reliée, l'app ne devine jamais. Une remarque qui cite un train ou un bus de remplacement SNCB est signalée comme non reliée pour l'instant (GTFS SNCB plus tard, ADR 0008). Le GTFS TEC n'a pas de `transfers.txt` (flux du 25/11/2026). Partie horaire : rappel à l'approche de l'arrêt en mode conduite (app ouverte), sinon rappel horaire par Web Push (ADR 0010). Partie temps réel : quand la course citée est suivie, l'app montre où elle est et son retard, position SIRI VM projetée sur son tracé (ADR 0005), appel serveur partagé (ADR 0002). Sans position, en cas d'erreur ou de quota du flux, ou si la course est annoncée supprimée, elle affiche l'horaire théorique, clairement signalé | partie horaire après M3b ; temps réel avec M5 (D15) |
 | Android natif | Capacitor + APK : GPS en arrière-plan, base pour M7a | après M3b |
 | M7a Voix | « Hé EVE » (nom choisi), commandes simples sans IA | Android d'abord |
 | M4 Véhicule | fiches du parc, check-list, avaries avec photos, brouillon d'e-mail | test Timon |
@@ -260,7 +261,7 @@ copibus/
 ### 6.3 Données TEC (faits vérifiés le 24/11/2026)
 
 - GTFS statique : zip de 97 Mo, valable ~2,5 mois, tracés denses (point tous les 10-16 m), `block_id` sur 99,96 % des courses.
-- SIRI Vehicle Monitoring : positions âgées de ~10 s, 100 % reliables aux courses GTFS après normalisation des identifiants (`:`/`-` → `_`). Pour M6.
+- SIRI Vehicle Monitoring : positions âgées de ~10 s, 100 % reliables aux courses GTFS après normalisation des identifiants (`:`/`-` → `_`). Pour M5 (correspondances M3c) et M6.
 - SIRI Situation Exchange : 2 293 perturbations, beaucoup « permanentes » (fin en 2200) : filtrage obligatoire. Pour M5.
 - URL GTFS-RT du PRD v1 : obsolètes.
 - Licence de réutilisation et quotas de Belgian Mobility : **fait** (ADR 0002). Compte développeur gratuit créé par Thierry ; clé dans le coffre DevContext et les secrets Supabase.
@@ -288,7 +289,7 @@ Toutes les tables liées à une organisation portent `org_id` ; RLS partout ; id
 
 - **Identité :** `profiles` (prénom, préférences, assistante : nom, voix, débit, couleur), `organizations`, `depots`, `memberships` (user × org × rôle), `user_depots`, `invitations` (usage unique, expiration, e-mail lié).
 - **Réseau :** `gtfs_versions`, `lines`, `line_variants`, `stops` (catalogue ; les paquets vivent en fichiers).
-- **Service :** `duties`, `duty_items` (course identifiée de façon stable, ou trajet haut-le-pied).
+- **Service :** `duties`, `duty_items` (course identifiée de façon stable, ou trajet haut-le-pied), `duty_connections` (M3c : remarque, course reliée, arrêt, statut confirmé ou non relié).
 - **Terrain :** `route_notes`, `route_note_reviews`, `deadhead_routes` (trajets haut-le-pied : trace, auteur, statut, validateur).
 - **Support et qualité :** `support_messages`, `bug_reports`, `audit_events`, `rate_limits`.
 
@@ -368,10 +369,10 @@ Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille in
 1. **Phase 0** — vérifications ci-dessus ; création du dépôt privé et du projet Supabase dédié (avec l'accord de Thierry).
 2. **Design** — 3 directions avec Claude Design, choix de Thierry, design system.
 3. **MVP** — M0 → M1 → M3a → M2. Version pilote v0.1 sur les deux téléphones.
-4. **M3b** Planning OCR.
+4. **M3b** Planning OCR, puis la partie horaire de **M3c** Correspondances.
 5. **Android natif** (Capacitor, APK) puis **M7a** voix « Hé EVE » sur Android.
 6. **M4** Véhicule (développé dans Timon, comparaison).
-7. **M5** Alertes → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
+7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
 8. **iOS natif** quand le compte Apple Developer est financé.
 
 ## 11. Hors périmètre (rappel)
@@ -400,6 +401,7 @@ Remplacer les outils officiels de Keolis ou du TEC ; valider officiellement un �
 - Domaine d'envoi des e-mails (en attente du nom de l'app) et connexion provisoire des testeurs (Google ou e-mail + mot de passe).
 - Déviations poids lourd (M5b) : Valhalla retenu (ADR 0007) ; il faut un petit serveur permanent, hébergeur et coût à choisir par Thierry.
 - ~~Méthode OCR~~ : Tesseract.js sur l'appareil (ADR 0011). Reste à valider sur d'autres jours et sur l'iPhone.
-- Correspondance entre un service conducteur et les blocs TEC (`block_id`), et entre numéros de parc et références véhicule SIRI (ex. `V5220_3197`).
+- Correspondance entre un service conducteur et les blocs TEC (`block_id`), et entre numéros de parc et références véhicule SIRI (format `V<parc>_<n>`, exemple fictif `V1234_5678`).
+- Correspondances (M3c) : la source est le planning du service (décision de Thierry du 01/12/2026). Vérifier ce que contient la case « Obs » (code, renvoi à une légende, course citée) : vue sous la forme « N|12*45 », sens inconnu ; le parseur M3b devra garder la valeur entière. Préciser le sens de la correspondance (le chauffeur attend un bus qui arrive, ou protège des voyageurs vers un bus qui part), car l'affichage en dépend. Il reste à mesurer, sur plusieurs services, si l'OCR lit bien ces remarques et si les courses citées se retrouvent toutes dans le GTFS. Les « 6 courses sur 7 à 8 » suivies en SIRI VM (ADR 0005) sont à confirmer en heure de pointe. Sur l'iPhone, le GPS ne marche qu'app ouverte : le rappel à l'approche suppose le mode conduite au premier plan, ou un rappel horaire par Web Push (ADR 0010).
 - Exploitant réel de chaque dépôt pilote (référentiel à construire et vérifier).
 - Accès machine aux données de trafic SPW/PEREX (pour M5).

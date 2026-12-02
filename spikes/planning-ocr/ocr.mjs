@@ -10,7 +10,7 @@
 // Network: on first run tesseract.js downloads the "fra" model from its
 // default CDN (jsDelivr) and caches it as fra.traineddata in the current
 // folder (git-ignored). Only the model comes down; no image goes up. The
-// app will serve a pinned, checksummed model itself (ADR 0011, decision 4).
+// app will serve a pinned, checksummed model itself (ADR 0011, decision 5).
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";

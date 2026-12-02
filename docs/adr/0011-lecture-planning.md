@@ -2,7 +2,7 @@
 
 - **Date :** 2026-12-01
 - **Statut :** acceptée
-- **Vérification de phase 0 :** 8 (OCR, voir `docs/PRD-v2.md` §9), **testée en partie** : trois journées lues (deux services), un seul téléphone. Voir « Reste à tester ».
+- **Vérification de phase 0 :** 8 (OCR, voir `docs/PRD-v2.md` §9), **testée en partie** : trois journées lues (trois services), un seul téléphone. Voir « Reste à tester ».
 
 ## Question
 
@@ -31,7 +31,7 @@ Chaque entrée de la journée est une heure de début, un lieu, puis une carte :
 | Durée | `00:30` | |
 | Véhicule | `900001` | absent sur certaines tâches |
 | Numéro de course | `12-3` | **ligne TEC - numéro de course** |
-| Obs | `15\|12*45**` | numéro, puis masque de validité des jours (voir plus bas) ; l'OCR lit souvent `\|` comme `/` |
+| Obs | `99\|12*45**` | numéro, puis masque de validité des jours (voir plus bas) ; l'OCR lit souvent `\|` comme `/` |
 | Coupure | `7 mn`, `6h 51 mn` | une pause à la place d'une carte |
 
 La dernière entrée (heure et lieu sans carte) est la fin de service.
@@ -64,7 +64,7 @@ Points appris :
 
 ### Deuxième essai : deux autres services (2 décembre 2026)
 
-Captures de deux autres services du même dépôt, pour la semaine du 7 décembre 2026 (un service du matin et un service coupé matin / après-midi).
+Captures de deux autres services du même dépôt, pour une semaine de décembre 2026 (un service du matin, d'une seule traite, et un service coupé matin / après-midi). Le service du matin couvre le cas « jour sans coupure longue » : ses « coupures » sont de courtes attentes entre deux courses.
 
 | Mesure | Service coupé | Service du matin |
 |---|---|---|

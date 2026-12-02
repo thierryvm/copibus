@@ -9,8 +9,8 @@ Application indépendante, non affiliée au TEC, à la SNCB ni à Keolis.
 ## État (décembre 2026)
 
 - **Cadrage et design terminés** (novembre 2026) : voir [docs/PRD-v2.md](docs/PRD-v2.md) et le canevas de design (privé).
-- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste quelques tests sur iPhone (modes de concentration, Raccourcis).
-- **Étape suivante** : une première version web minimale, utilisable au quotidien (lecture du planning, service du jour, rappels).
+- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : un second essai sur l'iPhone (modes de concentration, Raccourcis, écran masqué, mode avion), la lecture du planning sur d'autres jours, la vérification des e-mails (en attente du nom de l'app) et la validation de l'ADR 0004.
+- **Étape suivante** : une première version web minimale, telle que définie dans le PRD (socle, réseau, service du jour, guidage).
 
 Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dans [spikes/](spikes/).
 
@@ -26,7 +26,7 @@ Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dan
 | [0006](docs/adr/0006-tuiles-hors-ligne.md) | Tuiles de carte hors ligne |
 | [0007](docs/adr/0007-routage-valhalla-bus.md) | Routage Valhalla en mode bus, et où l'héberger |
 | [0008](docs/adr/0008-navettes-sncb.md) | Navettes de remplacement SNCB |
-| [0009](docs/adr/0009-banc-iphone.md) | L'app web sur iPhone : ce qui marche, ce qui ne marche pas |
+| [0009](docs/adr/0009-banc-iphone.md) | L'app web sur iPhone : ce qui marche, ce qui ne marche pas (points à tester) |
 | [0010](docs/adr/0010-notifications-iphone.md) | Notifications et Raccourcis sur iPhone |
 | [0011](docs/adr/0011-lecture-planning.md) | Lecture du planning par OCR et lien avec les horaires TEC |
 | [0012](docs/adr/0012-envoi-push-serveur.md) | Envoi des rappels par le serveur |
@@ -44,7 +44,7 @@ Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dan
 | [spikes/iphone-bench](spikes/iphone-bench/) | capacités de l'app web sur iPhone |
 | [spikes/push-sender](spikes/push-sender/) | notifications Web Push |
 | [spikes/push-server](spikes/push-server/) | rappels envoyés par le serveur |
-| [spikes/planning-ocr](spikes/planning-ocr/) | lecture d'une photo de planning |
+| [spikes/planning-ocr](spikes/planning-ocr/) | lecture des captures d'écran du planning et lien avec les horaires TEC |
 
 ## Documents
 

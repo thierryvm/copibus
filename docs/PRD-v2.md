@@ -98,7 +98,7 @@ Contrastes vérifiés le 25/11/2026 par un script sur les 24 maquettes, avec les
 
 ### 4.4 Personnalisation
 
-Nom de l'assistante, voix (parmi les voix du téléphone, homme/femme ; sur l'iPhone, l'app web ne voit que les voix de base, Thomas fr-FR et Amélie fr-CA, voir ADR 0009 ; une voix plus agréable passe par la voix premium de la clé API, D7, ou par l'app native), débit, couleur d'accent (refusée si le contraste calculé n'atteint pas WCAG 2.2 AA), taille du texte, thème sombre par défaut.
+Nom de l'assistante, voix (parmi les voix du téléphone, homme/femme ; sur l'iPhone, l'app web ne voit que les voix de base, Thomas fr-FR et Amélie fr-CA, constaté sur un seul iPhone, iOS 18.7, voir ADR 0009 ; une voix plus agréable pourra passer par la voix premium de la clé API, D7, ou par l'app native, à décider au plan de la première version), débit, couleur d'accent (refusée si le contraste calculé n'atteint pas WCAG 2.2 AA), taille du texte, thème sombre par défaut.
 
 ### 4.5 Accessibilité
 

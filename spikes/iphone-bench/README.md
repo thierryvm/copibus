@@ -12,7 +12,7 @@ l'envoi : `../push-sender/README.md`.
 The report button copies results only: accuracy, counts, durations. No position,
 no personal data.
 
-Hosting: temporary GitHub Pages site served from the root of `main`, for this test only.
+Hosting: temporary GitHub Pages site served from the root of `main`, for this test only. Disabled on 2026-12-02 after the second run.
 It is turned off after the test. Final hosting is still open (Cloudflare, Supabase
 or Vercel).
 

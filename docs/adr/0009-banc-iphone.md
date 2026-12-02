@@ -3,7 +3,7 @@
 - **Date :** 2026-11-29
 - **Statut :** acceptée
 - **Mise à jour :** 2026-12-02, second essai (écran caché, mode avion, voix améliorée).
-- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) : testée en partie, voir ADR 0010
+- **Vérification de phase 0 :** 4 (PWA sur iPhone 14) ; 11 (notifications et Raccourcis) : testée sur l'iPhone, voir ADR 0010
 
 ## Question
 
@@ -27,16 +27,17 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 | Voix française | **marche** | 3 voix françaises : Amélie (fr-CA) ×2 et Thomas (fr-FR). Pas de voix fr-BE. Les événements de mot (`boundary`) arrivent (10) |
 | Son débloqué par un toucher | **marche** | 7 bips joués |
 | Stockage OPFS de 14 Mo | **marche** | écrit puis relu en 29 ms. Cette version ne vérifiait qu'un octet sur 4 096 : « contenu intact » vaut pour cet échantillon. La version suivante du banc écrit et vérifie chaque octet |
-| GPS, écran verrouillé (02/12) | **s'arrête, puis reprend** | 3,9 min, 17 positions, précision 5 m, 0 erreur. Écran caché pendant 208 s : un seul trou de 198 s, pendant ce temps-là. Écran visible : plus long trou 9 s. Le GPS reprend tout seul au retour dans l'app |
+| GPS, écran verrouillé (02/12) | **s'arrête écran caché** | 3,9 min, 17 positions, précision 5 m, 0 erreur. Écran caché pendant 208 s : un seul trou de 198 s, pendant ce temps-là. Écran visible : plus long trou 9 s. Le rapport ne prouve pas que le GPS reprend au retour dans l'app : le dernier trou peut courir jusqu'à « Arrêter » |
 | Carte en mode avion (02/12) | **marche** | 14 Mo relus en 87 ms, hors ligne (« en ligne : non »), chaque octet vérifié. Stockage persistant accordé, quota annoncé 39 322 Mo |
-| Voix améliorée (02/12) | **pas accessible** | Aude premium (fr-BE) téléchargée et choisie dans Réglages → Accessibilité → Contenu énoncé. L'app installée, relancée, ne voit toujours que Thomas (fr-FR) et Amélie (fr-CA). Thomas lit la phrase de test en 10,3 s, 15 événements de mot |
+| Voix améliorée (02/12) | **pas accessible** | Aude premium (fr-BE) téléchargée et choisie dans les Réglages d'iOS. L'app installée, relancée, ne voit toujours que Thomas (fr-FR) et Amélie (fr-CA). Thomas lit la phrase de test en 10,3 s, 15 événements de mot |
 
 ### Supposé, non vérifié
 
 - Le trou de 225 s du 29/11 venait sans doute d'un écran verrouillé : le second essai le confirme pour l'écran verrouillé (trou de 198 s pendant 208 s d'écran caché, 9 s au plus écran visible). Le passage dans une autre app n'a pas été testé, on suppose le même effet.
-- Les voix améliorées ne sont pas proposées aux apps web sur iOS 18.7 (constaté sur un seul iPhone). Une app native (Capacitor) y aurait sans doute accès ; non vérifié.
+- Généralisé à partir d'un seul iPhone : les voix améliorées ne seraient proposées à aucune app web sur iOS 18.7. Une app native (Capacitor) y aurait sans doute accès ; non vérifié.
 - Interrupteur silencieux, sortie Bluetooth, batterie et chaleur sur support : pas encore testés.
-- Vérification 11 (Web Push, mode Concentration, Raccourcis iOS) : testée en partie depuis, voir ADR 0010.
+- Vérification 11 (Web Push, mode Concentration, Raccourcis iOS) : testée depuis sur l'iPhone, voir ADR 0010.
+- La reprise du GPS au retour dans l'app n'est pas démontrée par le rapport du 02/12 (voir le tableau). À revérifier pendant le pilote.
 
 ## Décision
 
@@ -51,7 +52,7 @@ Une app web installée sur l'écran d'accueil de l'iPhone 14 peut-elle faire ce 
 - Plus simple : pas besoin d'app native pour le MVP sur iPhone. Le stockage OPFS suffit pour les tuiles PMTiles du couloir (chantier B).
 - Plus difficile : app fermée ou écran verrouillé, plus de GPS ni de voix. Les rappels avant une reprise passeront par Web Push (vérification 11, ADR 0010).
 - Risque restant : comportement avec l'interrupteur silencieux et le Bluetooth du bus, chaleur sur support en été. À tester avant le pilote.
-- Confirmé le 02/12/2026 : écran verrouillé, le GPS s'arrête ; il reprend seul au retour. La règle « position perdue » (décision 3) est donc nécessaire.
+- Confirmé le 02/12/2026 : écran verrouillé, le GPS s'arrête (sa reprise au retour n'est pas démontrée). La règle « position perdue » (décision 3) est donc nécessaire.
 - La carte hors ligne se relit en mode avion : le couloir téléchargé suffit sans réseau.
 - La voix reste celle de base sur l'iPhone tant que l'app est une app web.
 

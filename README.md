@@ -9,7 +9,7 @@ Application indépendante, non affiliée au TEC, à la SNCB ni à Keolis.
 ## État (décembre 2026)
 
 - **Cadrage et design terminés** (novembre 2026) : voir [docs/PRD-v2.md](docs/PRD-v2.md) et le canevas de design (privé).
-- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : la lecture du planning sur d'autres jours, la vérification des e-mails (nom Copibus décidé le 02/12/2026 ; en attente du domaine) et la validation de l'ADR 0004.
+- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : la lecture du planning un samedi ou un dimanche, et la vérification des e-mails (nom Copibus décidé le 02/12/2026 ; en attente du domaine).
 - **Étape suivante** : une première version web minimale, telle que définie dans le PRD (socle, réseau, service du jour, guidage).
 
 Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dans [spikes/](spikes/).
@@ -21,7 +21,7 @@ Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dan
 | [0001](docs/adr/0001-supabase-local.md) | Supabase en local pour tout le développement |
 | [0002](docs/adr/0002-conditions-belgian-mobility.md) | Conditions de Belgian Mobility : licence, quotas, clé |
 | [0003](docs/adr/0003-paquet-de-ligne.md) | Paquet de ligne : calendrier, tracés, quais |
-| [0004](docs/adr/0004-lignes-meme-numero.md) | Lignes qui portent le même numéro (proposée) |
+| [0004](docs/adr/0004-lignes-meme-numero.md) | Lignes qui portent le même numéro |
 | [0005](docs/adr/0005-temps-reel-arrets.md) | Temps réel aux arrêts |
 | [0006](docs/adr/0006-tuiles-hors-ligne.md) | Tuiles de carte hors ligne |
 | [0007](docs/adr/0007-routage-valhalla-bus.md) | Routage Valhalla en mode bus, et où l'héberger |

@@ -187,7 +187,7 @@ Vision cible complète = les deux planches. Développement module par module, ch
 2. Un service peut commencer **en cours de course** (relève à un arrêt) et contenir des **trajets haut-le-pied** (dépôt → terminus, terminus → terminus, retour au dépôt).
 3. Une course enregistrée est identifiée de façon stable (ligne, sens, arrêt de départ, heure de départ, date), pas par l'identifiant GTFS qui change à chaque version.
 4. Heure de départ conseillée de chez soi : présence requise − trajet estimé − marges (préparation, hiver). Paramétrable, présentée comme indicative.
-5. **Changement de véhicule** : le service note le numéro de bus de chaque étape. À chaque changement, l'app affiche et envoie un rappel « reprends ta carte verte et relance le service sur la PFE », quelques minutes avant (réglable). La carte verte ouvre le service sur la PFE, l'ordinateur de bord (tickets, alertes TEC, lignes du service). Un service peut changer plusieurs fois de bus dans la journée (exemple réel : trois changements sur un service, le 3 décembre 2026).
+5. **Changement de véhicule** : le service note le numéro de bus de chaque course. À chaque changement, l'app affiche le rappel « reprends ta carte verte et relance le service sur la PFE » et l'envoie par Web Push quelques minutes avant le changement (délai réglable, ADR 0010). La carte verte ouvre le service sur la PFE, l'ordinateur de bord (tickets, alertes TEC, lignes du service). Un service peut changer plusieurs fois de bus dans la journée (exemple réel : planning du 3 décembre 2026, trois changements).
 
 ### 5.4 M2 Guidage — critères d'acceptation
 

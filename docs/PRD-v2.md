@@ -22,7 +22,7 @@ Une application gratuite pour les chauffeurs de bus de la région liégeoise, av
 | # | Décision | Raison |
 |---|---|---|
 | D1 | « EVE » = nom par défaut de l'assistante ; chaque utilisateur choisit son nom, sa voix (homme/femme) et sa couleur | personnalisation ; le nom de l'app reste distinct |
-| D2 | Nom de l'app non décidé ; dossier provisoire `copibus`. Aucune référence à Keolis ni au TEC dans le nom | marques déposées, risque de passer pour un outil officiel |
+| D2 | Nom de l'app : **Copibus** (décidé le 02/12/2026). Aucune référence à Keolis ni au TEC dans le nom ; marques BOIP/EUIPO encore à vérifier | marques déposées, risque de passer pour un outil officiel |
 | D3 | En conduite : zéro contact avec le téléphone, fixé sur support. Voix et affichage passif, comme Waze. Le reste à l'arrêt. Usage confirmé comme admis par Thierry (24/11/2026) | sécurité et règlement de l'employeur |
 | D4 | Le guidage GPS sur l'itinéraire fait partie du MVP, **y compris les trajets dépôt ↔ terminus (haut-le-pied)** | besoin n°1 : retrouver les trajets qu'on ne connaît plus ou pas encore |
 | D5 | Pilote limité à la région liégeoise, 2 testeurs | valider l'usage réel avant d'élargir |
@@ -160,7 +160,7 @@ Vision cible complète = les deux planches. Développement module par module, ch
 | M7b IA | conversation libre, recherche documentaire, via la clé API de l'utilisateur | |
 | M8 Apprendre | voyants, PFE, réflexes professionnels, astuces | |
 | M9 Tachygraphe | suivi indicatif, après validation juridique | |
-| M10 Site vitrine | présentation, référencement, dons, nom définitif | avant toute ouverture au-delà du pilote |
+| M10 Site vitrine | présentation, référencement, dons | avant toute ouverture au-delà du pilote |
 
 ### 5.1 M0 Socle — critères d'acceptation
 
@@ -374,7 +374,7 @@ Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille in
 4. **M3b** Planning OCR, puis la partie horaire de **M3c** Correspondances.
 5. **Android natif** (Capacitor, APK) puis **M7a** voix « Hé EVE » sur Android.
 6. **M4** Véhicule (développé dans Timon, comparaison).
-7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
+7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine.
 8. **iOS natif** quand le compte Apple Developer est financé.
 
 ## 11. Hors périmètre (rappel)
@@ -399,8 +399,8 @@ Remplacer les outils officiels de Keolis ou du TEC ; valider officiellement un �
 
 ## 13. Questions encore ouvertes
 
-- Nom de l'app (session dédiée : candidats, domaines, marques BOIP/EUIPO).
-- Domaine d'envoi des e-mails (en attente du nom de l'app) et connexion provisoire des testeurs (Google ou e-mail + mot de passe).
+- Nom de l'app : Copibus, décidé le 02/12/2026. Reste à vérifier les marques BOIP/EUIPO et le domaine.
+- Domaine d'envoi des e-mails (débloqué par le nom ; l'achat d'un domaine attend l'accord de Thierry) et connexion provisoire des testeurs (Google ou e-mail + mot de passe).
 - Déviations poids lourd (M5b) : Valhalla retenu (ADR 0007) ; il faut un petit serveur permanent, hébergeur et coût à choisir par Thierry.
 - ~~Méthode OCR~~ : Tesseract.js sur l'appareil (ADR 0011). Reste à valider sur d'autres jours et sur l'iPhone.
 - Correspondance entre un service conducteur et les blocs TEC (`block_id`), et entre numéros de parc et références véhicule SIRI (format `V<parc>_<n>`, exemple fictif `V1234_5678`).

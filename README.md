@@ -1,4 +1,4 @@
-# Copibus (nom provisoire)
+# Copibus
 
 Copilote pour les chauffeurs de bus du réseau TEC en Wallonie. L'assistante, EVE par défaut (renommable), guide le chauffeur sur le vrai tracé de la ligne, l'aide à préparer son service et le prévient de ce qu'il doit savoir.
 
@@ -9,7 +9,7 @@ Application indépendante, non affiliée au TEC, à la SNCB ni à Keolis.
 ## État (décembre 2026)
 
 - **Cadrage et design terminés** (novembre 2026) : voir [docs/PRD-v2.md](docs/PRD-v2.md) et le canevas de design (privé).
-- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : la lecture du planning sur d'autres jours, la vérification des e-mails (en attente du nom de l'app) et la validation de l'ADR 0004.
+- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : la lecture du planning sur d'autres jours, la vérification des e-mails (débloquée : le nom Copibus est décidé le 02/12/2026) et la validation de l'ADR 0004.
 - **Étape suivante** : une première version web minimale, telle que définie dans le PRD (socle, réseau, service du jour, guidage).
 
 Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dans [spikes/](spikes/).

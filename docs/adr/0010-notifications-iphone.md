@@ -69,7 +69,7 @@ Côté iPhone, les heures de réception viennent de l'écran « Dernière reçue
 
 ### Reste à tester (vérification 11)
 
-- L'envoi par le chemin prévu : pg_cron + Edge Function sur Supabase local, avec horloge synchronisée.
+- ~~L'envoi par le chemin prévu : pg_cron + Edge Function sur Supabase local.~~ Fait le 01/12/2026 : voir ADR 0012.
 - Les autres modes Concentration (Conduite, Travail).
 - L'action Raccourcis « Ouvrir les URL » vers l'app (avec ou sans confirmation).
 - Les rappels dans l'app Android (Capacitor), le moment venu.

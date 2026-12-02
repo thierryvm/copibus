@@ -1,7 +1,7 @@
 # 0004 — Lignes qui portent le même numéro
 
 - **Date :** 2026-11-25
-- **Statut :** proposée
+- **Statut :** acceptée (validée par Thierry le 2026-12-02)
 - **Vérification de phase 0 :** 9 (voir `docs/PRD-v2.md` §9)
 
 ## Question
@@ -35,7 +35,7 @@ Supposé :
 
 ## Conséquences
 
-- Portée de la décision : L'inventaire de la zone pilote attend la validation de Thierry.
-- PRD §9 point 9 : inventaire fait ; il reste la validation de Thierry sur le terrain, en particulier le « 10 » et les lignes en double version.
+- Validation de Thierry (2026-12-02) : les deux « 10 » de l'inventaire sont bien deux lignes TEC différentes (aucune n'est exploitée par le sous-traitant). La règle « une ligne = son `route_id`, affichée avec ses terminus » est donc confirmée sur le terrain.
+- PRD §9 point 9 : fait (inventaire du 25/11/2026, validé le 02/12/2026).
 - Le générateur de paquets (ADR 0003) doit enregistrer le code stable et la version séparément.
 - À revérifier à la prochaine publication TEC : est-ce que les suffixes ont bougé ?

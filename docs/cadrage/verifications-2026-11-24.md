@@ -41,4 +41,4 @@ Captures dans `docs/cadrage/exemples/` (dossier à exclure de git : données per
 
 ## Nom
 
-- Copibus : aucun produit ni société homonyme trouvé par recherche web ; nom proche dans le secteur : Cobus Industries (bus d'aéroport, Allemagne). Marques BOIP/EUIPO non vérifiées. Le nom n'est pas encore décidé ; `copibus` est un nom de dossier provisoire.
+- Copibus : aucun produit ni société homonyme trouvé par recherche web ; nom proche dans le secteur : Cobus Industries (bus d'aéroport, Allemagne). Marques BOIP/EUIPO non vérifiées. Nom retenu par Thierry le 02/12/2026.

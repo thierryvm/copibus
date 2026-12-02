@@ -22,14 +22,14 @@ Une application gratuite pour les chauffeurs de bus de la région liégeoise, av
 | # | Décision | Raison |
 |---|---|---|
 | D1 | « EVE » = nom par défaut de l'assistante ; chaque utilisateur choisit son nom, sa voix (homme/femme) et sa couleur | personnalisation ; le nom de l'app reste distinct |
-| D2 | Nom de l'app non décidé ; dossier provisoire `copibus`. Aucune référence à Keolis ni au TEC dans le nom | marques déposées, risque de passer pour un outil officiel |
+| D2 | Nom de l'app : **Copibus** (décidé le 02/12/2026). Aucune référence à Keolis ni au TEC dans le nom ; marques BOIP/EUIPO encore à vérifier | marques déposées, risque de passer pour un outil officiel |
 | D3 | En conduite : zéro contact avec le téléphone, fixé sur support. Voix et affichage passif, comme Waze. Le reste à l'arrêt. Usage confirmé comme admis par Thierry (24/11/2026) | sécurité et règlement de l'employeur |
 | D4 | Le guidage GPS sur l'itinéraire fait partie du MVP, **y compris les trajets dépôt ↔ terminus (haut-le-pied)** | besoin n°1 : retrouver les trajets qu'on ne connaît plus ou pas encore |
 | D5 | Pilote limité à la région liégeoise, 2 testeurs | valider l'usage réel avant d'élargir |
 | D6 | Plannings visibles par tous les chauffeurs ; exemples réels utilisés pour développer, gardés hors de git | données personnelles des collègues |
 | D7 | Gratuit. IA et voix premium uniquement via la clé API de l'utilisateur (Anthropic, OpenAI ou OpenRouter), liste de modèles choisie par nous pour chaque tâche | aucun coût récurrent pour le projet |
 | D8 | Position des collègues = position de **leur bus** dans le flux TEC, déduite de leur service, avec leur accord révocable. Jamais de suivi de téléphone. Appel ou SMS seulement à l'arrêt | vie privée, batterie |
-| D9 | Connexion sans mot de passe : code par e-mail ; double authentification (TOTP) pour l'admin. Passkeys reportés (en bêta chez Supabase depuis mai 2026). Inscription sur invitation. **Domaine d'envoi en attente** : la fonction est construite et Thierry l'utilise (le SMTP intégré de Supabase envoie aux membres du projet) ; les autres testeurs se connectent en attendant par une solution sans envoi d'e-mail (Google ou e-mail + mot de passe, à trancher en M0) | simplicité et sûreté ; pas de dépense avant le choix du nom |
+| D9 | Connexion sans mot de passe : code par e-mail ; double authentification (TOTP) pour l'admin. Passkeys reportés (en bêta chez Supabase depuis mai 2026). Inscription sur invitation. **Domaine d'envoi en attente** : la fonction est construite et Thierry l'utilise (le SMTP intégré de Supabase envoie aux membres du projet) ; les autres testeurs se connectent en attendant par une solution sans envoi d'e-mail (Google ou e-mail + mot de passe, à trancher en M0) | simplicité et sûreté ; pas de dépense avant la vérification des marques et du domaine |
 | D10 | `/admin` dans l'app, réduit au pilote à : invitations, boîte de réception support, liste des bugs. Modération et santé des sources viennent avec les modules qui en ont besoin | Thierry gère les retours sans outil externe |
 | D11 | Projet Supabase dédié, jamais dans la base de Terminal Learning. Développement en **Supabase local** (CLI + Docker). Projet cloud **créé le 25/11/2026** : org gratuite `copibus` sur un compte séparé des autres projets ; projet `copibus` (identifiants dans `.claude/infra.local.md`, non versionné), région Francfort (eu-central-1), RLS automatique sur les nouvelles tables, exposition automatique à l'API désactivée. Mot de passe de la base généré par Supabase et non conservé : à réinitialiser par Thierry et à ranger dans le coffre DevContext le jour où la CLI en aura besoin. Le projet se met en pause après 7 jours d'inactivité tant que le développement est local (réactivation en un clic) | isolation des données ; aucun risque pour Terminal Learning en production |
 | D12 | Cadrage, design, socle et premiers modules dans Claude Code. M4 Véhicule confié à Timon comme test comparatif | quota Claude partagé ; fondations posées avec Thierry |
@@ -160,7 +160,7 @@ Vision cible complète = les deux planches. Développement module par module, ch
 | M7b IA | conversation libre, recherche documentaire, via la clé API de l'utilisateur | |
 | M8 Apprendre | voyants, PFE, réflexes professionnels, astuces | |
 | M9 Tachygraphe | suivi indicatif, après validation juridique | |
-| M10 Site vitrine | présentation, référencement, dons, nom définitif | avant toute ouverture au-delà du pilote |
+| M10 Site vitrine | présentation, référencement, dons | avant toute ouverture au-delà du pilote |
 
 ### 5.1 M0 Socle — critères d'acceptation
 
@@ -374,7 +374,7 @@ Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille in
 4. **M3b** Planning OCR, puis la partie horaire de **M3c** Correspondances.
 5. **Android natif** (Capacitor, APK) puis **M7a** voix « Hé EVE » sur Android.
 6. **M4** Véhicule (développé dans Timon, comparaison).
-7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine et nom définitif.
+7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine.
 8. **iOS natif** quand le compte Apple Developer est financé.
 
 ## 11. Hors périmètre (rappel)
@@ -399,8 +399,8 @@ Remplacer les outils officiels de Keolis ou du TEC ; valider officiellement un �
 
 ## 13. Questions encore ouvertes
 
-- Nom de l'app (session dédiée : candidats, domaines, marques BOIP/EUIPO).
-- Domaine d'envoi des e-mails (en attente du nom de l'app) et connexion provisoire des testeurs (Google ou e-mail + mot de passe).
+- Nom de l'app : Copibus, décidé le 02/12/2026. Reste à vérifier les marques BOIP/EUIPO et le domaine.
+- Domaine d'envoi des e-mails (débloqué par le nom ; l'achat d'un domaine attend l'accord de Thierry) et connexion provisoire des testeurs (Google ou e-mail + mot de passe).
 - Déviations poids lourd (M5b) : Valhalla retenu (ADR 0007) ; il faut un petit serveur permanent, hébergeur et coût à choisir par Thierry.
 - ~~Méthode OCR~~ : Tesseract.js sur l'appareil (ADR 0011). Reste à valider sur d'autres jours et sur l'iPhone.
 - Correspondance entre un service conducteur et les blocs TEC (`block_id`), et entre numéros de parc et références véhicule SIRI (format `V<parc>_<n>`, exemple fictif `V1234_5678`).

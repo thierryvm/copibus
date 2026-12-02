@@ -9,7 +9,7 @@ Application indépendante, non affiliée au TEC, à la SNCB ni à Keolis.
 ## État (décembre 2026)
 
 - **Cadrage et design terminés** (novembre 2026) : voir [docs/PRD-v2.md](docs/PRD-v2.md) et le canevas de design (privé).
-- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : un second essai sur l'iPhone (modes de concentration, Raccourcis, écran masqué, mode avion), la lecture du planning sur d'autres jours, la vérification des e-mails (en attente du nom de l'app) et la validation de l'ADR 0004.
+- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : un second essai du banc iPhone (écran masqué, mode avion, voix améliorée), la lecture du planning sur d'autres jours, la vérification des e-mails (en attente du nom de l'app) et la validation de l'ADR 0004.
 - **Étape suivante** : une première version web minimale, telle que définie dans le PRD (socle, réseau, service du jour, guidage).
 
 Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dans [spikes/](spikes/).

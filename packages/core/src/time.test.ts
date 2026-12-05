@@ -11,7 +11,7 @@ describe("parseServiceTime", () => {
   it("keeps times past midnight on the same service day", () => {
     expect(parseServiceTime("25:10:00")).toBe(25 * 3600 + 10 * 60);
   });
-  it.each(["", "6h51", "06:61", "06:51:75", "abc"])("rejects %j", (value) => {
+  it.each(["", "6h51", "06:61", "06:51:75", "abc", "100:00:00"])("rejects %j", (value) => {
     expect(() => parseServiceTime(value)).toThrow(RangeError);
   });
 });

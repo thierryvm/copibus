@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import {
+  dayCodeOn,
+  parseTecServiceId,
+  selectDutyVersion,
+  vehicleChanges,
+  type DutyEntry,
+  type DutyVersion,
+} from "./duty.ts";
+import type { Service } from "./network.ts";
+
+/** Service ids shaped like the TEC feed of 24 November 2026 (Liège-Verviers, Banneux lines). */
+const svc = (id: string, days: string | null, add: string[] = [], remove: string[] = []): Service => ({
+  id,
+  days,
+  start: days ? "20261124" : null,
+  end: days ? "20270209" : null,
+  add,
+  remove,
+});
+
+const SCHOOL = svc("gc:tec:L_PA_2026-26_LG_N3-Sem-N-3-12", "1101100", [], ["20261221", "20261222", "20261224", "20261225", "20261228", "20261229", "20261231", "20270101"]);
+const SCHOOL_BASE = svc("gc:tec:L_PA_2026-26_LG_N3-Sem-N-3", "1101100", [], ["20261221", "20261222", "20261224", "20261225", "20261228", "20261229", "20261231", "20270101"]);
+const WEDNESDAY = svc("gc:tec:L_PA_2026-26_LG_ME-Mercredi-12", "0010000", [], ["20261223", "20261230"]);
+const HOLIDAY = svc("gc:tec:L_PA_2026-26_LG_VA-Sem-Vac", null, ["20261221", "20261222", "20261223", "20261228", "20261229", "20261230"]);
+const SPECIAL = svc("gc:tec:L_PA_2026-26_SP_VA-Sem-Vac", null, ["20261224", "20261231"]);
+const SATURDAY = svc("gc:tec:L_PA_2026-26_LG_SA-Samedi", "0000010");
+const SUNDAY = svc("gc:tec:L_PA_2026-26_LG_DI-Dimanche", "0000001", ["20270101"]);
+const PUBLIC_HOLIDAY = svc("gc:tec:L_PA_2026-26_LG_FE-Dimanche", null, ["20261225"]);
+const FEED = [SCHOOL, SCHOOL_BASE, WEDNESDAY, HOLIDAY, SPECIAL, SATURDAY, SUNDAY, PUBLIC_HOLIDAY];
+
+describe("parseTecServiceId", () => {
+  it("reads the day code and the sub-network, ignoring the month variant", () => {
+    expect(parseTecServiceId(SCHOOL.id)).toEqual({ region: "L", network: "LG", code: "N3" });
+    expect(parseTecServiceId(SPECIAL.id)).toEqual({ region: "L", network: "SP", code: "VA" });
+    expect(parseTecServiceId(PUBLIC_HOLIDAY.id)).toEqual({ region: "L", network: "LG", code: "FE" });
+  });
+
+  it("returns null for an id that does not follow the convention", () => {
+    expect(parseTecServiceId("weekday")).toBeNull();
+    expect(parseTecServiceId("gc:tec:L_PA_2026-26_LG_Semaine")).toBeNull();
+  });
+});
+
+describe("dayCodeOn", () => {
+  it("gives the school weekday code on a normal Tuesday", () => {
+    expect(dayCodeOn(FEED, "20261208", "L")).toEqual({ status: "known", code: "N3", special: false });
+  });
+
+  it("gives Wednesday its own code in school weeks", () => {
+    expect(dayCodeOn(FEED, "20261209", "L")).toEqual({ status: "known", code: "ME", special: false });
+  });
+
+  it("gives the holiday code on every weekday of the Christmas holidays, Wednesday included", () => {
+    expect(dayCodeOn(FEED, "20261222", "L")).toEqual({ status: "known", code: "VA", special: false });
+    expect(dayCodeOn(FEED, "20261223", "L")).toEqual({ status: "known", code: "VA", special: false });
+  });
+
+  it("flags 24 and 31 December, which only run the special sub-network", () => {
+    expect(dayCodeOn(FEED, "20261224", "L")).toEqual({ status: "known", code: "VA", special: true });
+    expect(dayCodeOn(FEED, "20261231", "L")).toEqual({ status: "known", code: "VA", special: true });
+  });
+
+  it("keeps Christmas Day as a public holiday, distinct from an ordinary Sunday", () => {
+    expect(dayCodeOn(FEED, "20261225", "L")).toEqual({ status: "known", code: "FE", special: false });
+  });
+
+  it("gives Saturday and Sunday their codes", () => {
+    expect(dayCodeOn(FEED, "20261212", "L")).toEqual({ status: "known", code: "SA", special: false });
+    expect(dayCodeOn(FEED, "20270101", "L")).toEqual({ status: "known", code: "DI", special: false });
+  });
+
+  it("is unknown outside the published timetable", () => {
+    expect(dayCodeOn(FEED, "20270301", "L")).toEqual({ status: "unknown", reason: "no-service" });
+  });
+
+  it("is unknown when the active services disagree, instead of picking one", () => {
+    const clash = svc("gc:tec:L_PA_2026-26_LG_VA-Sem-Vac-9", "0100000");
+    expect(dayCodeOn([...FEED, clash], "20261208", "L")).toEqual({ status: "unknown", reason: "conflict" });
+  });
+
+  it("is unknown when an active service of the region has an unrecognised name", () => {
+    const odd = svc("gc:tec:L_PA_2026-26_LG_Semaine", "0100000");
+    expect(dayCodeOn([...FEED, odd], "20261208", "L")).toEqual({ status: "unknown", reason: "unrecognised" });
+  });
+
+  it("ignores services of another TEC region", () => {
+    const charleroi = svc("gc:tec:C_PA_2026-26_CH_VA-Sem-Cong", "0100000");
+    expect(dayCodeOn([...FEED, charleroi], "20261208", "L")).toEqual({ status: "known", code: "N3", special: false });
+  });
+
+  it("rejects an invalid date", () => {
+    expect(() => dayCodeOn(FEED, "20261332", "L")).toThrow(RangeError);
+  });
+});
+
+const entry = (start: string, kind: DutyEntry["kind"], vehicle: string | null = null): DutyEntry => ({
+  start,
+  kind,
+  place: "Dépôt",
+  vehicle,
+});
+
+/** Service 203 in two versions, as on a real sheet: Mon/Tue/Thu/Fri in school weeks, and Wednesday. */
+const V203_WEEK: DutyVersion = {
+  id: "203-week",
+  service: "203",
+  days: [1, 2, 4, 5],
+  dayCode: "N3",
+  entries: [entry("05:15", "HLP", "900001"), entry("17:57", "end")],
+};
+const V203_WED: DutyVersion = {
+  id: "203-wed",
+  service: "203",
+  days: [3],
+  dayCode: "ME",
+  entries: [entry("05:40", "HLP", "900002"), entry("18:07", "end")],
+};
+const V207_WEEK: DutyVersion = { ...V203_WEEK, id: "207-week", service: "207" };
+const VERSIONS = [V203_WEEK, V203_WED, V207_WEEK];
+
+describe("selectDutyVersion", () => {
+  it("picks the weekday version on a school Tuesday", () => {
+    const r = selectDutyVersion(VERSIONS, "203", "20261208", dayCodeOn(FEED, "20261208", "L"));
+    expect(r).toEqual({ status: "found", version: V203_WEEK });
+  });
+
+  it("picks the Wednesday version on a school Wednesday, never the Tuesday one", () => {
+    const r = selectDutyVersion(VERSIONS, "203", "20261209", dayCodeOn(FEED, "20261209", "L"));
+    expect(r).toEqual({ status: "found", version: V203_WED });
+  });
+
+  it("finds nothing on a holiday Tuesday when only school versions are known", () => {
+    const r = selectDutyVersion(VERSIONS, "203", "20261222", dayCodeOn(FEED, "20261222", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "no-match", dayCode: "VA" });
+  });
+
+  it("finds nothing on a Saturday when no version runs that day", () => {
+    const r = selectDutyVersion(VERSIONS, "203", "20261212", dayCodeOn(FEED, "20261212", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "no-match", dayCode: "SA" });
+  });
+
+  it("finds nothing for an unknown service number", () => {
+    const r = selectDutyVersion(VERSIONS, "999", "20261208", dayCodeOn(FEED, "20261208", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "unknown-service", dayCode: "N3" });
+  });
+
+  it("refuses to choose when the day code is unknown", () => {
+    const r = selectDutyVersion(VERSIONS, "203", "20270301", dayCodeOn(FEED, "20270301", "L"));
+    expect(r).toEqual({ status: "day-unknown", reason: "no-service" });
+  });
+
+  it("does not reuse a holiday version on 24 December, which runs a special timetable", () => {
+    const holiday: DutyVersion = { ...V203_WEEK, id: "203-vac", days: [1, 2, 3, 4, 5], dayCode: "VA" };
+    const r = selectDutyVersion([holiday], "203", "20261224", dayCodeOn(FEED, "20261224", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "special-day", dayCode: "VA" });
+  });
+
+  it("uses a version read for that exact date, even on a special day", () => {
+    const xmasEve: DutyVersion = { ...V203_WEEK, id: "203-2412", days: [4], dayCode: "VA", date: "20261224" };
+    const r = selectDutyVersion([xmasEve], "203", "20261224", dayCodeOn(FEED, "20261224", "L"));
+    expect(r).toEqual({ status: "found", version: xmasEve });
+  });
+
+  it("does not use a version read for another exact date", () => {
+    const xmasEve: DutyVersion = { ...V203_WEEK, id: "203-2412", days: [4], dayCode: "VA", date: "20261224" };
+    const r = selectDutyVersion([xmasEve], "203", "20261231", dayCodeOn(FEED, "20261231", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "special-day", dayCode: "VA" });
+  });
+
+  it("does not use a Sunday version on Christmas Day", () => {
+    const sunday: DutyVersion = { ...V203_WEEK, id: "203-di", days: [5, 7], dayCode: "DI" };
+    const r = selectDutyVersion([sunday], "203", "20261225", dayCodeOn(FEED, "20261225", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "no-match", dayCode: "FE" });
+  });
+
+  it("reports two matching versions instead of picking one", () => {
+    const twin: DutyVersion = { ...V203_WEEK, id: "203-week-bis" };
+    const r = selectDutyVersion([V203_WEEK, twin], "203", "20261208", dayCodeOn(FEED, "20261208", "L"));
+    expect(r).toEqual({ status: "ambiguous", candidates: [V203_WEEK, twin] });
+  });
+
+  it("does not match a version whose day mask leaves out the weekday", () => {
+    const monOnly: DutyVersion = { ...V203_WEEK, days: [1] };
+    const r = selectDutyVersion([monOnly], "203", "20261208", dayCodeOn(FEED, "20261208", "L"));
+    expect(r).toEqual({ status: "no-version", reason: "no-match", dayCode: "N3" });
+  });
+});
+
+describe("vehicleChanges", () => {
+  it("flags the first bus and each later change of bus, ignoring cards without a vehicle", () => {
+    const entries: DutyEntry[] = [
+      entry("05:15", "HLP", "900001"),
+      entry("05:45", "COM", "900001"),
+      entry("07:00", "break"),
+      entry("07:10", "COM"),
+      entry("08:00", "COM", "900002"),
+      entry("09:00", "COM", "900002"),
+      entry("10:00", "end"),
+    ];
+    expect(vehicleChanges(entries)).toEqual([
+      { index: 0, start: "05:15", vehicle: "900001", previous: null },
+      { index: 4, start: "08:00", vehicle: "900002", previous: "900001" },
+    ]);
+  });
+
+  it("returns nothing when no card names a vehicle", () => {
+    expect(vehicleChanges([entry("05:15", "HLP"), entry("06:00", "end")])).toEqual([]);
+  });
+});

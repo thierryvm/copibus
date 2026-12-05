@@ -78,6 +78,36 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 }
 .eve:disabled { opacity: 0.75; }
 
+.small { font-size: 0.85rem; }
+.alert { border-color: var(--danger); margin-bottom: 16px; }
+.alert strong { color: var(--danger); }
+.line-picker { display: grid; gap: 8px; margin-bottom: 20px; }
+.line-chip {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text); font: inherit; text-align: left;
+}
+.line-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
+.line-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 32px;
+  padding: 0 8px; border-radius: 8px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.line-title { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; margin: 0 0 12px; }
+.direction h3 { font-size: 1rem; margin: 20px 0 8px; }
+.trips, .stops { list-style: none; margin: 0; padding: 0; }
+.trips > li { border-bottom: 1px solid var(--line); }
+.trip summary {
+  display: flex; gap: 14px; align-items: baseline; padding: 12px 4px; min-height: 52px;
+  cursor: pointer; list-style: none;
+}
+.trip summary::-webkit-details-marker { display: none; }
+.trip[open] summary { color: var(--accent); }
+.trip-main { display: flex; flex-direction: column; gap: 2px; }
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; }
+.stops { padding: 0 4px 12px; }
+.stops li { display: flex; gap: 14px; padding: 6px 0; }
+.attribution { margin-top: 24px; }
+
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

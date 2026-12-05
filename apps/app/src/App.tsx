@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
+import { Lines } from "./Lines.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
+import { useToday } from "./useToday.ts";
 
 type Tab = "today" | "map" | "lines" | "me";
 
@@ -39,31 +42,6 @@ function storeTab(tab: Tab): void {
 function initialTab(): Tab {
   const id = window.location.hash.replace("#/", "");
   return isTab(id) ? id : (readStoredTab() ?? "today");
-}
-
-/** Milliseconds until the next local midnight (plus a small margin). */
-function msUntilMidnight(now: Date): number {
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return next.getTime() - now.getTime() + 1000;
-}
-
-/** Current date, refreshed at local midnight so a PWA left open shows the right day. */
-function useToday(): Date {
-  const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setTimeout(() => setToday(new Date()), msUntilMidnight(today));
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && new Date().toDateString() !== today.toDateString()) {
-        setToday(new Date());
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [today]);
-  return today;
 }
 
 function Icon({ d }: { d: string }) {
@@ -138,7 +116,11 @@ export function App() {
       <main className="content">
         {tab === "today" && <Today />}
         {tab === "map" && <Placeholder title="Carte" text="La carte hors ligne du réseau de Banneux arrive bientôt." />}
-        {tab === "lines" && <Placeholder title="Lignes" text="Les lignes 64, 65, 362 et 465 arrivent dans la prochaine version." />}
+        {tab === "lines" && (
+          <ErrorBoundary>
+            <Lines />
+          </ErrorBoundary>
+        )}
         {tab === "me" && <Me />}
       </main>
       <nav className="tabbar" aria-label="Navigation principale">

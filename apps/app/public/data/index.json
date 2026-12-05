@@ -1,0 +1,48 @@
+{
+ "format": "copibus-line-package/1",
+ "source": {
+  "operator": "TEC",
+  "attribution": "Source : TEC – Open Data, via Belgian Mobility Company",
+  "portal_url": "https://data.belgianmobility.io",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+  "modified": "Contient des données publiées à l'origine par le TEC, modifiées par Copibus.",
+  "feed_version": "20261124",
+  "feed_start": "20261124",
+  "feed_end": "20270209"
+ },
+ "lines": [
+  {
+   "route_id": "gr:tec:L0064-24183",
+   "short_name": "64",
+   "long_name": "Liège - Banneux - Aywaille",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0064-24183.json"
+  },
+  {
+   "route_id": "gr:tec:L0065-24185",
+   "short_name": "65",
+   "long_name": "Liège - Aywaille - Remouchamps",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0065-24185.json"
+  },
+  {
+   "route_id": "gr:tec:L0362-24188",
+   "short_name": "362",
+   "long_name": "Aywaille - Banneux - Theux - Spa",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0362-24188.json"
+  },
+  {
+   "route_id": "gr:tec:L0465-24189",
+   "short_name": "465",
+   "long_name": "Barvaux - Bomal - Aywaille - La Reid",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0465-24189.json"
+  }
+ ]
+}

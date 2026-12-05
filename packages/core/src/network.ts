@@ -7,7 +7,7 @@
  */
 import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
-export const LINE_PACKAGE_FORMAT = "copibus-line-package/1";
+export const LINE_PACKAGE_FORMAT = "copibus-line-package/2";
 
 export interface Source {
   readonly operator: string;
@@ -60,8 +60,8 @@ export interface Service {
   readonly remove: readonly string[];
 }
 
-/** [pattern, profile, start_s, service, headsign, block_id, trip_id] */
-export type TripRow = readonly [number, number, number, number, number, string, string];
+/** [pattern, profile, start_s, service, headsign, block_id, trip_id, trip_short_name] */
+export type TripRow = readonly [number, number, number, number, number, string, string, string];
 
 export interface LinePackage {
   readonly format: typeof LINE_PACKAGE_FORMAT;
@@ -91,7 +91,16 @@ export interface NetworkIndex {
   readonly lines: readonly NetworkIndexEntry[];
 }
 
-const TRIP_COLUMNS = ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id"];
+const TRIP_COLUMNS = [
+  "pattern",
+  "profile",
+  "start_s",
+  "service",
+  "headsign",
+  "block_id",
+  "trip_id",
+  "trip_short_name",
+];
 const YMD = /^\d{8}$/;
 const DAYS = /^[01]{7}$/;
 
@@ -186,8 +195,8 @@ export function parseLinePackage(json: unknown): LinePackage {
   }
   for (const t of trips) {
     if (!Array.isArray(t) || t.length !== TRIP_COLUMNS.length) fail("trip row");
-    const [pattern, profile, start, service, headsign, block, id] = t as unknown[];
-    if (typeof block !== "string" || typeof id !== "string") fail("trip ids");
+    const [pattern, profile, start, service, headsign, block, id, shortName] = t as unknown[];
+    if (typeof block !== "string" || typeof id !== "string" || typeof shortName !== "string") fail("trip ids");
     if (!isIndex(pattern) || !isIndex(profile) || !isIndex(service) || !isIndex(headsign)) {
       fail(`trip ${id} indexes`);
     }
@@ -263,6 +272,8 @@ export interface StopTime {
 
 export interface Trip {
   readonly id: string;
+  /** GTFS trip_short_name: the trip number a Keolis course "L-N" names as N. */
+  readonly shortName: string;
   readonly block: string;
   readonly direction: number;
   readonly headsign: string;
@@ -278,7 +289,7 @@ function must<T>(value: T | undefined, what: string): T {
 }
 
 function expandTrip(pkg: LinePackage, stopsById: ReadonlyMap<string, Stop>, row: TripRow): Trip {
-  const [patternIdx, profileIdx, start, serviceIdx, headsignIdx, block, id] = row;
+  const [patternIdx, profileIdx, start, serviceIdx, headsignIdx, block, id, shortName] = row;
   const pattern = must(pkg.patterns[patternIdx], `trip ${id} pattern`);
   const profile = must(pkg.time_profiles[profileIdx], `trip ${id} profile`);
   const times = pattern.stops.map((stopId, i): StopTime => {
@@ -293,6 +304,7 @@ function expandTrip(pkg: LinePackage, stopsById: ReadonlyMap<string, Stop>, row:
   });
   return {
     id,
+    shortName,
     block,
     direction: pattern.dir,
     headsign: must(pkg.headsigns[headsignIdx], `trip ${id} headsign`),

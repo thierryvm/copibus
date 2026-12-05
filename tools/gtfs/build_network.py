@@ -24,7 +24,7 @@ from pathlib import Path
 
 SIMPLIFY_TOLERANCE_M = 2.0
 MAX_STOP_OFFSET_M = 60.0
-FORMAT = "copibus-line-package/1"
+FORMAT = "copibus-line-package/2"
 EARTH_R = 6371008.8
 
 
@@ -264,6 +264,7 @@ def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, 
         out_trips.append([
             p_idx, profiles_idx[prof], t0, services.index(t["service_id"]),
             headsigns.index(t["trip_headsign"]), t["block_id"], t["trip_id"],
+            t.get("trip_short_name", ""),
         ])
 
     used = sorted({s for p in patterns for s in p["stops"]})
@@ -320,7 +321,9 @@ def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, 
         "time_profiles": profiles,
         "headsigns": headsigns,
         "services": cal,
-        "trips_columns": ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id"],
+        "trips_columns": [
+            "pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "trip_short_name",
+        ],
         "trips": out_trips,
     }
     return pkg

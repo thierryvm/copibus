@@ -39,3 +39,8 @@ export type {
   DutySelection,
   VehicleChange,
 } from "./duty.ts";
+export { DUTY_FILE_FORMAT, parseDutyFile, dutyServices } from "./dutyFile.ts";
+export { parseCourse, findCourseTrip } from "./course.ts";
+export type { CourseRef, CourseMatch } from "./course.ts";
+export { haversine, bearing, pointAlong, headingAlong, streetViewUrl, tripGpx } from "./geo.ts";
+export type { LatLon } from "./geo.ts";

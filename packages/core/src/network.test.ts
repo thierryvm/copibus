@@ -129,11 +129,11 @@ function samplePackage(): LinePackage {
     time_profiles: [[0, [900, 60]]],
     headsigns: ["AYWAILLE Gare SNCB"],
     services: [schoolWeek, holidayWeek, christmasDay],
-    trips_columns: ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id"],
+    trips_columns: ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "trip_short_name"],
     trips: [
-      [0, 0, 86_100, 0, 0, "B1", "late"], // 23:55, arrives past midnight
-      [0, 0, 25_920, 0, 0, "B1", "early"], // 07:12
-      [0, 0, 30_000, 2, 0, "B2", "christmas"],
+      [0, 0, 86_100, 0, 0, "B1", "late", "7"], // 23:55, arrives past midnight
+      [0, 0, 25_920, 0, 0, "B1", "early", "1"], // 07:12
+      [0, 0, 30_000, 2, 0, "B2", "christmas", "3"],
     ],
   };
 }
@@ -147,6 +147,7 @@ describe("tripsOn", () => {
     expect(lastStop?.departure).toBe(87_060);
     expect(trips[1]?.headsign).toBe("AYWAILLE Gare SNCB");
     expect(lastStop?.stop.quai).toBe("1");
+    expect(trips.map((t) => t.shortName)).toEqual(["1", "7"]);
   });
 
   it("switches to the holiday timetable on Christmas Day", () => {
@@ -201,7 +202,7 @@ describe("parseLinePackage", () => {
 
   it("rejects a trip pointing at a missing service", () => {
     const pkg = samplePackage();
-    const bad = { ...pkg, trips: [[0, 0, 100, 9, 0, "B", "t"]] };
+    const bad = { ...pkg, trips: [[0, 0, 100, 9, 0, "B", "t", "1"]] };
     expect(() => parseLinePackage(bad)).toThrow(/references/);
   });
 
@@ -229,8 +230,10 @@ describe("parseLinePackage", () => {
 
   it("rejects a trip index that is not a whole number", () => {
     const pkg = samplePackage();
-    expect(() => parseLinePackage({ ...pkg, trips: [["0", 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
-    expect(() => parseLinePackage({ ...pkg, trips: [[0.5, 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [["0", 0, 100, 0, 0, "B", "t", "1"]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [[0.5, 0, 100, 0, 0, "B", "t", "1"]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [[0, 0, 100, 0, 0, "B", "t", 1]] })).toThrow(/trip ids/);
+    expect(() => parseLinePackage({ ...pkg, trips: [[0, 0, 100, 0, 0, "B", "t"]] })).toThrow(/trip row/);
   });
 
   it("rejects a headsign that is not text", () => {

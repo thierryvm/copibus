@@ -10,3 +10,6 @@
 !/vercel.json
 **/node_modules
 **/dist
+**/.env*
+**/*.local.md
+**/.claude

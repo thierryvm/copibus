@@ -5,7 +5,7 @@
  * calendar day in Belgian local time; trips may run past midnight (times
  * above 24:00:00) and still belong to the day they started on.
  */
-import type { IsoWeekday } from "./serviceMask.ts";
+import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
 export const LINE_PACKAGE_FORMAT = "copibus-line-package/1";
 
@@ -229,11 +229,9 @@ export function toServiceDate(date: Date): string {
   return `${y}${m}${d}`;
 }
 
-/** ISO weekday of a "YYYYMMDD" date (calendar arithmetic, no time zone). */
+/** ISO weekday of a "YYYYMMDD" service date (calendar arithmetic, no time zone). */
 export function weekdayOf(ymd: string): IsoWeekday {
-  if (!YMD.test(ymd)) throw new RangeError(`Invalid service date: "${ymd}"`);
-  const day = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8))).getUTCDay();
-  return (day === 0 ? 7 : day) as IsoWeekday;
+  return isoWeekdayOfYmd(ymd);
 }
 
 /**

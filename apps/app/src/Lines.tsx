@@ -11,6 +11,7 @@ import {
   type NetworkIndexEntry,
   type Trip,
 } from "@copibus/core";
+import { useToday } from "./useToday.ts";
 
 type Load<T> = { state: "loading" } | { state: "error" } | { state: "ok"; value: T };
 
@@ -118,7 +119,7 @@ function LineDay({ entry, pkg, ymd }: { entry: NetworkIndexEntry; pkg: LinePacka
 }
 
 export function Lines() {
-  const ymd = toServiceDate(new Date());
+  const ymd = toServiceDate(useToday());
   const index = useLoad<NetworkIndex>("index.json", parseNetworkIndex);
   const [selected, setSelected] = useState<string | null>(null);
   const entry = index?.state === "ok" ? (index.value.lines.find((l) => l.route_id === selected) ?? null) : null;

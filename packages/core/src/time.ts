@@ -1,8 +1,8 @@
 /**
  * GTFS times are "HH:MM:SS" counted from noon minus 12h of the service day,
- * so they can exceed 24:00:00 for trips running past midnight.
+ * so they can exceed 24:00:00 for trips running past midnight (two-digit hours at most).
  */
-const GTFS_TIME = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/;
+const GTFS_TIME = /^(\d{1,2}):([0-5]\d)(?::([0-5]\d))?$/;
 
 /** Parse a GTFS (or "HH:MM") time into seconds since the start of the service day. */
 export function parseServiceTime(value: string): number {

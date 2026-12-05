@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Lines } from "./Lines.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
+import { useToday } from "./useToday.ts";
 
 type Tab = "today" | "map" | "lines" | "me";
 
@@ -12,9 +13,34 @@ const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: "me", label: "Moi", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" },
 ];
 
-function tabFromHash(): Tab {
+const TAB_KEY = "copibus.tab";
+
+function isTab(id: string | null): id is Tab {
+  return TABS.some((t) => t.id === id);
+}
+
+function readStoredTab(): Tab | null {
+  try {
+    const id = window.localStorage.getItem(TAB_KEY);
+    return isTab(id) ? id : null;
+  } catch {
+    // Storage can be unavailable (private mode): fall back to the default tab.
+    return null;
+  }
+}
+
+function storeTab(tab: Tab): void {
+  try {
+    window.localStorage.setItem(TAB_KEY, tab);
+  } catch {
+    // Not critical: the tab simply will not be restored next time.
+  }
+}
+
+/** Tab from the URL hash, else the last tab used, else "today". */
+function initialTab(): Tab {
   const id = window.location.hash.replace("#/", "");
-  return TABS.some((t) => t.id === id) ? (id as Tab) : "today";
+  return isTab(id) ? id : (readStoredTab() ?? "today");
 }
 
 function Icon({ d }: { d: string }) {
@@ -28,9 +54,10 @@ function Icon({ d }: { d: string }) {
 const dateFormat = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 
 function Today() {
+  const today = useToday();
   return (
     <section aria-labelledby="today-title">
-      <p className="eyebrow">{dateFormat.format(new Date())}</p>
+      <p className="eyebrow">{dateFormat.format(today)}</p>
       <h1 id="today-title">Mon service</h1>
       <div className="card">
         <p className="muted">Le service du jour arrive dans la prochaine version.</p>
@@ -64,14 +91,19 @@ function Me() {
 }
 
 export function App() {
-  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [tab, setTab] = useState<Tab>(initialTab);
   const online = useOnline();
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash());
+    const onHash = () => {
+      const id = window.location.hash.replace("#/", "");
+      setTab(isTab(id) ? id : "today");
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  useEffect(() => storeTab(tab), [tab]);
 
   return (
     <div className="shell">

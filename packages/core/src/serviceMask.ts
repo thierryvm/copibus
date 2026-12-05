@@ -24,16 +24,35 @@ export function parseDayMask(mask: string): IsoWeekday[] {
 }
 
 export function parseObs(obs: string): ServiceObs {
-  const parts = obs.split("|");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+  const parts = obs.split("|").map((part) => part.trim());
+  const [signCode, mask] = parts;
+  if (parts.length !== 2 || !signCode || !mask) {
     throw new RangeError(`Invalid Obs field: "${obs}"`);
   }
-  return { signCode: parts[0].trim(), days: parseDayMask(parts[1].trim()) };
+  return { signCode, days: parseDayMask(mask) };
 }
 
-/** ISO weekday of a calendar date, read in local time (1 = Monday ... 7 = Sunday). */
+/**
+ * ISO weekday of a Date, read in the device's local time zone (1 = Monday ... 7 = Sunday).
+ * Prefer isoWeekdayOfYmd when the calendar date is already known: it does not depend on the time zone.
+ */
 export function isoWeekday(date: Date): IsoWeekday {
   const day = date.getDay();
+  return (day === 0 ? 7 : day) as IsoWeekday;
+}
+
+const YMD = /^(\d{4})(\d{2})(\d{2})$/;
+
+/** ISO weekday of a "YYYYMMDD" calendar date, independent of the time zone. */
+export function isoWeekdayOfYmd(ymd: string): IsoWeekday {
+  const match = YMD.exec(ymd);
+  if (!match) throw new RangeError(`Invalid date: "${ymd}"`);
+  const [, y, m, d] = match;
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (date.getUTCDate() !== Number(d) || date.getUTCMonth() !== Number(m) - 1) {
+    throw new RangeError(`Invalid date: "${ymd}"`);
+  }
+  const day = date.getUTCDay();
   return (day === 0 ? 7 : day) as IsoWeekday;
 }
 

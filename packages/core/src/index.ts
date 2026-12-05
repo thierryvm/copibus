@@ -42,5 +42,5 @@ export type {
 export { DUTY_FILE_FORMAT, parseDutyFile, dutyServices } from "./dutyFile.ts";
 export { parseCourse, findCourseTrip } from "./course.ts";
 export type { CourseRef, CourseMatch } from "./course.ts";
-export { haversine, bearing, pointAlong, headingAlong, streetViewUrl, tripGpx } from "./geo.ts";
-export type { LatLon } from "./geo.ts";
+export { haversine, bearing, pointAlong, headingAlong, streetViewUrl, stopLabel, gpxDocument, tripGpx, gpxFileName } from "./geo.ts";
+export type { LatLon, GpxPoint } from "./geo.ts";

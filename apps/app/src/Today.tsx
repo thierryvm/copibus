@@ -6,6 +6,8 @@ import {
   feedCovers,
   findCourseTrip,
   formatClock,
+  gpxDocument,
+  gpxFileName,
   haversine,
   headingAlong,
   parseDutyFile,
@@ -14,6 +16,7 @@ import {
   parseServiceTime,
   previousServiceDate,
   selectDutyVersion,
+  stopLabel,
   streetViewUrl,
   toServiceDate,
   tripGpx,
@@ -173,11 +176,6 @@ function SelectionAlert({ selection, service, ymd }: { selection: Exclude<DutySe
 /** Two poles closer than this belong to the same place (a station, a square). */
 const SAME_PLACE_M = 400;
 
-function stopLabel(stop: Stop): string {
-  // TEC often already puts the platform in the stop name ("... - Quai C").
-  if (!stop.quai || stop.name.toLowerCase().includes(`quai ${stop.quai.toLowerCase()}`)) return stop.name;
-  return `${stop.name} · quai ${stop.quai}`;
-}
 
 function StreetViewLink({ stop, heading, label }: { stop: Stop; heading: number | null; label: string }) {
   return (
@@ -220,11 +218,11 @@ function RouteTrace({ line, label }: { line: readonly LatLon[]; label: string })
   );
 }
 
-function downloadGpx(name: string, content: string) {
+function downloadGpx(title: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/gpx+xml" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `copibus-${name.replace(/[^0-9A-Za-z-]/g, "_")}.gpx`;
+  a.download = gpxFileName(title);
   document.body.append(a);
   a.click();
   a.remove();
@@ -299,11 +297,17 @@ function CourseDetail({ course, match, start }: { course: string; match: FoundCo
         <details className="trip">
           <summary>Tracé de la course</summary>
           <RouteTrace line={shape} label={`Tracé de la course ${course}, de ${first.stop.name} (vert) à ${last.stop.name} (rouge)`} />
-          <p className="muted small">Vert : départ. Rouge : terminus. Le fichier GPX s'ouvre dans Organic Maps ou OsmAnd, hors ligne.</p>
+          <p className="muted small">
+            Vert : départ. Rouge : terminus. Le fichier GPX (tracé et arrêts nommés) s'ouvre hors ligne dans OsmAnd ou
+            Organic Maps.
+          </p>
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => downloadGpx(course, tripGpx(`Course ${course} → ${trip.headsign}`, shape, trip.times))}
+            onClick={() => {
+              const title = `${formatClock(first.departure)} ${course} ${first.stop.name} → ${last.stop.name}`;
+              downloadGpx(title, tripGpx(title, shape, trip.times));
+            }}
           >
             Télécharger le tracé (GPX)
           </button>
@@ -407,6 +411,8 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
     // An empty run toward a found course ends at that course's first stop.
     const nextMatch = matches[i + 1];
     const hlpTarget = entry.kind === "HLP" && nextMatch?.status === "found" ? (nextMatch.trip.times[0]?.stop ?? null) : null;
+    const prevMatch = i > 0 ? matches[i - 1] : undefined;
+    const hlpFrom = prevMatch?.status === "found" ? (prevMatch.trip.times[prevMatch.trip.times.length - 1]?.stop ?? null) : null;
     const badge = STEP_BADGES[entry.kind];
     const change = changes.get(i);
     return (
@@ -451,6 +457,27 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
               Place-toi à <strong>{stopLabel(hlpTarget)}</strong>.{" "}
               <StreetViewLink stop={hlpTarget} heading={null} label="Voir l'arrêt (Street View)" />
             </p>
+          )}
+          {hlpTarget && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                const title = `${clock(entry.start)} HLP ${hlpFrom?.name ?? entry.place} → ${hlpTarget.name}`;
+                const points = [
+                  ...(hlpFrom ? [{ lat: hlpFrom.lat, lon: hlpFrom.lon, name: `Début HLP ${clock(entry.start)} · ${stopLabel(hlpFrom)}` }] : []),
+                  {
+                    lat: hlpTarget.lat,
+                    lon: hlpTarget.lon,
+                    name: `Arrivée HLP · ${stopLabel(hlpTarget)}`,
+                    desc: "Trajet à vide : pas de tracé officiel. Lance l'itinéraire vers ce point dans ton appli de carte.",
+                  },
+                ];
+                downloadGpx(title, gpxDocument(title, points, null));
+              }}
+            >
+              Télécharger l'arrivée à vide (GPX)
+            </button>
           )}
           {entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
             <CourseDetail course={entry.course} match={match} start={entry.start} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bearing, haversine, headingAlong, pointAlong, streetViewUrl, tripGpx, type LatLon } from "./geo.ts";
+import { bearing, haversine, headingAlong, pointAlong, streetViewUrl, stopLabel, gpxDocument, tripGpx, gpxFileName, type LatLon } from "./geo.ts";
 import type { StopTime } from "./network.ts";
 
 describe("haversine", () => {
@@ -67,19 +67,51 @@ describe("streetViewUrl", () => {
   });
 });
 
+const stopAt = (name: string, quai: string | null, seconds: number): StopTime => ({
+  stop: { id: name, name, lat: 50.5, lon: 5.7, quai, parent: null, parent_name: null },
+  arrival: seconds,
+  departure: seconds,
+  dist_m: 0,
+});
+
+describe("stopLabel", () => {
+  it("adds the platform once", () => {
+    expect(stopLabel(stopAt("Gare", "D", 0).stop)).toBe("Gare · quai D");
+    expect(stopLabel(stopAt("Gare - Quai D", "D", 0).stop)).toBe("Gare - Quai D");
+    expect(stopLabel(stopAt("Place", null, 0).stop)).toBe("Place");
+  });
+});
+
 describe("tripGpx", () => {
-  it("writes the track and escaped stop names", () => {
-    const stop = (name: string, quai: string | null): StopTime => ({
-      stop: { id: name, name, lat: 50.5, lon: 5.7, quai, parent: null, parent_name: null },
-      arrival: 0,
-      departure: 0,
-      dist_m: 0,
-    });
-    const gpx = tripGpx("64 <Liège>", L, [stop("A & B", null), stop("Gare", "D")]);
-    expect(gpx).toContain("<name>64 &lt;Liège&gt;</name>");
-    expect(gpx).toContain("<name>A &amp; B</name>");
-    expect(gpx).toContain("<name>Gare (quai D)</name>");
+  it("names the departure, the stops and the terminus with their times", () => {
+    const gpx = tripGpx("12:45 64-18 <Sprimont> → Gare", L, [
+      stopAt("A & B", null, 12 * 3600 + 45 * 60),
+      stopAt("Mid", null, 12 * 3600 + 50 * 60),
+      stopAt("Gare - Quai D", "D", 13 * 3600 + 5 * 60),
+    ]);
+    expect(gpx).toContain("<metadata><name>12:45 64-18 &lt;Sprimont&gt; → Gare</name></metadata>");
+    expect(gpx).toContain("<name>Départ 12:45 · A &amp; B</name><desc>");
+    expect(gpx).toContain("<name>12:50 · Mid</name>");
+    expect(gpx).toContain("<name>Terminus 13:05 · Gare - Quai D</name>");
+    expect(gpx).not.toContain("quai D");
+    expect(gpx.match(/<wpt /g)).toHaveLength(3);
     expect(gpx.match(/<trkpt /g)).toHaveLength(3);
     expect(gpx.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+});
+
+describe("gpxDocument", () => {
+  it("writes only waypoints when no route is known", () => {
+    const gpx = gpxDocument("HLP", [{ lat: 50.5, lon: 5.7, name: "Arrivée" }], null);
+    expect(gpx).toContain("<name>Arrivée</name>");
+    expect(gpx).not.toContain("<trk>");
+  });
+});
+
+describe("gpxFileName", () => {
+  it("keeps the time, the course and the ends readable", () => {
+    expect(gpxFileName("12:45 64-18 Liège-Guillemins → Sprimont")).toBe("copibus_12h45_64-18_Liege-Guillemins_-_Sprimont.gpx");
+    expect(gpxFileName("→")).toBe("copibus_-.gpx");
+    expect(gpxFileName("")).toBe("copibus_trajet.gpx");
   });
 });

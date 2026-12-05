@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Lines } from "./Lines.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
 
@@ -82,7 +83,7 @@ export function App() {
       <main className="content">
         {tab === "today" && <Today />}
         {tab === "map" && <Placeholder title="Carte" text="La carte hors ligne du réseau de Banneux arrive bientôt." />}
-        {tab === "lines" && <Placeholder title="Lignes" text="Les lignes 64, 65, 362 et 465 arrivent dans la prochaine version." />}
+        {tab === "lines" && <Lines />}
         {tab === "me" && <Me />}
       </main>
       <nav className="tabbar" aria-label="Navigation principale">

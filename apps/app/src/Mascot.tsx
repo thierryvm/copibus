@@ -97,11 +97,20 @@ export function Mascot() {
       aria-pressed={state === "parle"}
       onClick={onClick}
     >
-      {STATES.map((s) => (
-        <img key={s} src={`/mascotte/${s}.jpg`} alt="" className={s === state ? undefined : "off"} draggable={false} />
-      ))}
-      <span className="mouth" aria-hidden="true">
-        <i ref={mouthRef} />
+      <span className="frame">
+        {STATES.map((s) => (
+          <img
+            key={s}
+            src={`/mascotte/${s}.jpg`}
+            alt=""
+            data-s={s}
+            className={s === state ? undefined : "off"}
+            draggable={false}
+          />
+        ))}
+        <span className="mouth" aria-hidden="true">
+          <i ref={mouthRef} />
+        </span>
       </span>
     </button>
   );

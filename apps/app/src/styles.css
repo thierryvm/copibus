@@ -79,13 +79,19 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
   background: #060a12; cursor: pointer; -webkit-tap-highlight-color: transparent;
   box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 35%, transparent);
 }
+.mascot .frame { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--r) - 1.5px); }
+/* The robot turns its face to the right: zoom a little and shift left so the face sits in the middle. */
 .mascot img {
+  --dx: -5%; --dy: -3%;
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  border-radius: calc(var(--r) - 1.5px); transition: opacity 0.25s ease; user-select: none;
+  transform: scale(1.12) translate(var(--dx), var(--dy));
+  transition: opacity 0.25s ease; user-select: none;
 }
+.mascot img[data-s="alerte"] { --dx: 0%; }
 .mascot img.off { opacity: 0; }
 .mascot .mouth {
-  position: absolute; left: 57.1%; top: 54.4%; width: 10.8%; height: 8.4%;
+  /* Mouth box of the parle picture, mapped through the same scale and shift as the picture. */
+  position: absolute; left: 52.35%; top: 51.57%; width: 12.1%; height: 9.41%;
   transform: rotate(-9deg); display: none; pointer-events: none;
 }
 .mascot.s-parle .mouth { display: block; }

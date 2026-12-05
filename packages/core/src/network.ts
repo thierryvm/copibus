@@ -169,6 +169,7 @@ export function parseLinePackage(json: unknown): LinePackage {
       fail("pattern");
     }
     if (!isIndex(p.dir)) fail("pattern direction");
+    if (p.stops.length === 0) fail("empty pattern");
     if (p.stops.length !== p.dist_m.length) fail("pattern stops and distances differ");
     for (const id of p.stops) if (typeof id !== "string" || !stopIds.has(id)) fail(`unknown stop ${String(id)}`);
     for (const d of p.dist_m) if (typeof d !== "number" || !Number.isFinite(d)) fail("pattern distance");
@@ -313,6 +314,30 @@ export function tripsOn(pkg: LinePackage, ymd: string): Trip[] {
     .filter((row) => running[row[3]])
     .map((row) => expandTrip(pkg, stopsById, row))
     .sort((a, b) => firstDeparture(a) - firstDeparture(b));
+}
+
+/** The service date before `ymd` (YYYYMMDD), across month and year ends. */
+export function previousServiceDate(ymd: string): string {
+  const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)) - 1));
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${d.getUTCFullYear()}${mm}${dd}`;
+}
+
+/** Seconds in a service day; GTFS times past this belong to the night after. */
+export const DAY_SECONDS = 86_400;
+
+function lastDeparture(trip: Trip): number {
+  return must(trip.times.at(-1), `trip ${trip.id} has no stops`).departure;
+}
+
+/**
+ * Trips of the previous service day that still run after midnight, in the
+ * early hours of `ymd`. Their times stay relative to the previous day
+ * (86 400 and above), as GTFS writes them.
+ */
+export function afterMidnightTrips(pkg: LinePackage, ymd: string): Trip[] {
+  return tripsOn(pkg, previousServiceDate(ymd)).filter((t) => lastDeparture(t) >= DAY_SECONDS);
 }
 
 /** Decodes a Google encoded polyline into [lat, lon] pairs. */

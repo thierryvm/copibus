@@ -211,6 +211,8 @@ def quai_of(stop: dict) -> str | None:
 def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, calendar, cal_dates, feed):
     r = routes[route_id]
     rtrips = [t for t in trips.values() if t["route_id"] == route_id]
+    if not rtrips:
+        sys.exit(f"{route_id}: no trips in this feed")
 
     # Patterns: (direction, shape, stop sequence) -> index
     pattern_key_to_idx, patterns = {}, []

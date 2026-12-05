@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
@@ -115,7 +116,11 @@ export function App() {
       <main className="content">
         {tab === "today" && <Today />}
         {tab === "map" && <Placeholder title="Carte" text="La carte hors ligne du réseau de Banneux arrive bientôt." />}
-        {tab === "lines" && <Lines />}
+        {tab === "lines" && (
+          <ErrorBoundary>
+            <Lines />
+          </ErrorBoundary>
+        )}
         {tab === "me" && <Me />}
       </main>
       <nav className="tabbar" aria-label="Navigation principale">

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   LINE_PACKAGE_FORMAT,
+  afterMidnightTrips,
   decodePolyline,
   feedCovers,
   parseLinePackage,
   parseNetworkIndex,
+  previousServiceDate,
   serviceRunsOn,
   toServiceDate,
   tripsOn,
@@ -156,6 +158,29 @@ describe("tripsOn", () => {
   });
 });
 
+describe("previousServiceDate", () => {
+  it("steps back across month and year ends", () => {
+    expect(previousServiceDate("20261208")).toBe("20261207");
+    expect(previousServiceDate("20261201")).toBe("20261130");
+    expect(previousServiceDate("20270101")).toBe("20261231");
+    expect(previousServiceDate("20280301")).toBe("20280229");
+  });
+});
+
+describe("afterMidnightTrips", () => {
+  it("at 00:30 keeps yesterday's trip still running past midnight", () => {
+    // 8 December, 00:30: the 23:55 trip of 7 December arrives at 24:10.
+    const trips = afterMidnightTrips(samplePackage(), "20261208");
+    expect(trips.map((t) => t.id)).toEqual(["late"]);
+    expect(trips[0]?.times[1]?.arrival).toBe(87_000);
+  });
+
+  it("returns nothing when yesterday had no night trip", () => {
+    // 13 December: 12 December (Saturday) has no service at all.
+    expect(afterMidnightTrips(samplePackage(), "20261213")).toEqual([]);
+  });
+});
+
 describe("feedCovers", () => {
   it("flags dates outside the published timetable", () => {
     const { source } = samplePackage();
@@ -183,6 +208,12 @@ describe("parseLinePackage", () => {
   it("rejects a profile that does not match its pattern", () => {
     const pkg = samplePackage();
     expect(() => parseLinePackage({ ...pkg, time_profiles: [[0]] })).toThrow(/profile/);
+  });
+
+  it("rejects a pattern without stops", () => {
+    const pkg = samplePackage();
+    const patterns = pkg.patterns.map((p) => ({ ...p, stops: [], dist_m: [] }));
+    expect(() => parseLinePackage({ ...pkg, patterns, trips: [] })).toThrow(/empty pattern/);
   });
 
   it("rejects a pattern with an unknown stop", () => {

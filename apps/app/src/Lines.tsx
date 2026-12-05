@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  afterMidnightTrips,
   feedCovers,
   formatClock,
   parseLinePackage,
   parseNetworkIndex,
+  previousServiceDate,
   toServiceDate,
   tripsOn,
   type LinePackage,
@@ -11,7 +13,7 @@ import {
   type NetworkIndexEntry,
   type Trip,
 } from "@copibus/core";
-import { useToday } from "./useToday.ts";
+import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 
 type Load<T> = { state: "loading" } | { state: "error" } | { state: "ok"; value: T };
 
@@ -83,6 +85,23 @@ function TripRow({ trip }: { trip: Trip }) {
   );
 }
 
+function NightTrips({ pkg, ymd }: { pkg: LinePackage; ymd: string }) {
+  const trips = useMemo(() => afterMidnightTrips(pkg, ymd), [pkg, ymd]);
+  if (trips.length === 0) return null;
+  return (
+    <section className="direction" aria-label="Service d'hier après minuit">
+      <h3>
+        Service d'hier (après minuit) <span className="muted small">· {trips.length} départs</span>
+      </h3>
+      <ul className="trips">
+        {trips.map((t) => (
+          <TripRow key={t.id} trip={t} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function LineDay({ entry, pkg, ymd }: { entry: NetworkIndexEntry; pkg: LinePackage; ymd: string }) {
   const trips = useMemo(() => tripsOn(pkg, ymd), [pkg, ymd]);
   const directions = useMemo(() => {
@@ -119,13 +138,21 @@ function LineDay({ entry, pkg, ymd }: { entry: NetworkIndexEntry; pkg: LinePacka
 }
 
 export function Lines() {
-  const ymd = toServiceDate(useToday());
+  const now = useToday();
+  const ymd = toServiceDate(now);
+  const night = now.getHours() < NIGHT_END_HOUR;
   const index = useLoad<NetworkIndex>("index.json", parseNetworkIndex);
   const [selected, setSelected] = useState<string | null>(null);
   const entry = index?.state === "ok" ? (index.value.lines.find((l) => l.route_id === selected) ?? null) : null;
   const pkg = useLoad<LinePackage>(entry?.file ?? null, parseLinePackage);
 
-  if (!index || index.state === "loading") return <p className="muted">Chargement du réseau…</p>;
+  if (!index || index.state === "loading") {
+    return (
+      <p className="muted" role="status">
+        Chargement du réseau…
+      </p>
+    );
+  }
   if (index.state === "error") {
     return (
       <div className="card alert" role="alert">
@@ -162,7 +189,11 @@ export function Lines() {
           </button>
         ))}
       </div>
-      {entry && pkg?.state === "loading" && <p className="muted">Chargement de la ligne {entry.short_name}…</p>}
+      {entry && pkg?.state === "loading" && (
+        <p className="muted" role="status">
+          Chargement de la ligne {entry.short_name}…
+        </p>
+      )}
       {entry && pkg?.state === "error" && (
         <div className="card alert" role="alert">
           <p>Les horaires de la ligne {entry.short_name} sont illisibles. Ne t'y fie pas.</p>
@@ -173,7 +204,12 @@ export function Lines() {
           <p>Le fichier de la ligne {entry.short_name} ne correspond pas à cette ligne. Ne t'y fie pas.</p>
         </div>
       )}
-      {entry && pkg?.state === "ok" && pkg.value.route.id === entry.route_id && covered && <LineDay entry={entry} pkg={pkg.value} ymd={ymd} />}
+      {entry && pkg?.state === "ok" && pkg.value.route.id === entry.route_id && (
+        <>
+          {night && feedCovers(source, previousServiceDate(ymd)) && <NightTrips pkg={pkg.value} ymd={ymd} />}
+          {covered && <LineDay entry={entry} pkg={pkg.value} ymd={ymd} />}
+        </>
+      )}
       <p className="muted small attribution">
         {source.attribution} ({source.licence}). {source.modified} Version des données : {source.feed_version}.
       </p>

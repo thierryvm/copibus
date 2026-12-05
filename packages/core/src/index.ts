@@ -10,6 +10,9 @@ export {
   serviceRunsOn,
   feedCovers,
   tripsOn,
+  previousServiceDate,
+  afterMidnightTrips,
+  DAY_SECONDS,
   decodePolyline,
 } from "./network.ts";
 export type {

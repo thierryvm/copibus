@@ -60,8 +60,8 @@ export interface Service {
   readonly remove: readonly string[];
 }
 
-/** [pattern, profile, start_s, service, headsign, block_id, trip_id, trip_short_name] */
-export type TripRow = readonly [number, number, number, number, number, string, string, string];
+/** [pattern, profile, start_s, service, headsign, block_id, trip_id, short_name] */
+export type TripRow = readonly [number, number, number, number, number, string, string, string | null];
 
 export interface LinePackage {
   readonly format: typeof LINE_PACKAGE_FORMAT;
@@ -91,16 +91,7 @@ export interface NetworkIndex {
   readonly lines: readonly NetworkIndexEntry[];
 }
 
-const TRIP_COLUMNS = [
-  "pattern",
-  "profile",
-  "start_s",
-  "service",
-  "headsign",
-  "block_id",
-  "trip_id",
-  "trip_short_name",
-];
+const TRIP_COLUMNS = ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "short_name"];
 const YMD = /^\d{8}$/;
 const DAYS = /^[01]{7}$/;
 
@@ -196,7 +187,8 @@ export function parseLinePackage(json: unknown): LinePackage {
   for (const t of trips) {
     if (!Array.isArray(t) || t.length !== TRIP_COLUMNS.length) fail("trip row");
     const [pattern, profile, start, service, headsign, block, id, shortName] = t as unknown[];
-    if (typeof block !== "string" || typeof id !== "string" || typeof shortName !== "string") fail("trip ids");
+    if (typeof block !== "string" || typeof id !== "string") fail("trip ids");
+    if (shortName !== null && (typeof shortName !== "string" || shortName === "")) fail(`trip ${id} short_name`);
     if (!isIndex(pattern) || !isIndex(profile) || !isIndex(service) || !isIndex(headsign)) {
       fail(`trip ${id} indexes`);
     }
@@ -272,9 +264,9 @@ export interface StopTime {
 
 export interface Trip {
   readonly id: string;
-  /** GTFS trip_short_name: the trip number a Keolis course "L-N" names as N. */
-  readonly shortName: string;
   readonly block: string;
+  /** GTFS trip_short_name: the course number printed on service sheets, null when the feed has none. */
+  readonly shortName: string | null;
   readonly direction: number;
   readonly headsign: string;
   readonly service: string;
@@ -304,8 +296,8 @@ function expandTrip(pkg: LinePackage, stopsById: ReadonlyMap<string, Stop>, row:
   });
   return {
     id,
-    shortName,
     block,
+    shortName,
     direction: pattern.dir,
     headsign: must(pkg.headsigns[headsignIdx], `trip ${id} headsign`),
     service: must(pkg.services[serviceIdx], `trip ${id} service`).id,

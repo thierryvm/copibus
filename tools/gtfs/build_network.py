@@ -264,7 +264,8 @@ def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, 
         out_trips.append([
             p_idx, profiles_idx[prof], t0, services.index(t["service_id"]),
             headsigns.index(t["trip_headsign"]), t["block_id"], t["trip_id"],
-            t.get("trip_short_name", ""),
+            # Keolis service sheets name a course "<line>-<trip_short_name>".
+            t["trip_short_name"] or None,
         ])
 
     used = sorted({s for p in patterns for s in p["stops"]})
@@ -322,7 +323,7 @@ def make_package(route_id, routes, trips, stop_times, stops, all_stops, shapes, 
         "headsigns": headsigns,
         "services": cal,
         "trips_columns": [
-            "pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "trip_short_name",
+            "pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "short_name",
         ],
         "trips": out_trips,
     }

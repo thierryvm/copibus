@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
+import { Mascot } from "./Mascot.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
 import { useToday } from "./useToday.ts";
@@ -130,9 +131,7 @@ export function App() {
             <span>{t.label}</span>
           </a>
         ))}
-        <button type="button" className="eve" aria-label="EVE, assistante vocale (bientôt)" disabled>
-          EVE
-        </button>
+        <Mascot />
         {TABS.slice(2).map((t) => (
           <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id ? "page" : undefined}>
             <Icon d={t.icon} />

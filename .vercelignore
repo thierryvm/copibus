@@ -1,0 +1,12 @@
+# Allowlist: only what the web app build needs is uploaded.
+/*
+!/apps
+!/packages
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+!/tsconfig.base.json
+!/.nvmrc
+!/vercel.json
+**/node_modules
+**/dist

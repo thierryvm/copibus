@@ -344,15 +344,29 @@ def check(pkg) -> list[str]:
     return errors
 
 
+HEX_COLOR = re.compile(r"[0-9A-Fa-f]{6}")
+
+
+def file_name(route_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "_", route_id) + ".json"
+
+
 def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     gtfs, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
-    route_ids = sys.argv[3:]
+    route_ids = list(dict.fromkeys(sys.argv[3:]))
     lines_dir = out_dir / "lines"
     data = build(gtfs, route_ids)
     pkgs = [make_package(rid, *data) for rid in route_ids]
     errors = [e for pkg in pkgs for e in check(pkg)]
+    for pkg in pkgs:
+        for key in ("color", "text_color"):
+            if not HEX_COLOR.fullmatch(pkg["route"][key]):
+                errors.append(f"{pkg['route']['id']}: {key} is not six hex digits")
+    names = [file_name(pkg["route"]["id"]) for pkg in pkgs]
+    if len(set(names)) != len(names):
+        errors.append(f"two routes map to the same file name: {names}")
     if errors:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -361,7 +375,7 @@ def main():
     for pkg in pkgs:
         rid = pkg["route"]["id"]
         raw = json.dumps(strip_debug(pkg), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        name = re.sub(r"[^A-Za-z0-9_-]", "_", rid) + ".json"
+        name = file_name(rid)
         (lines_dir / name).write_bytes(raw)
         index.append({
             "route_id": rid,

@@ -103,6 +103,43 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+const HEX_COLOR = /^[0-9A-Fa-f]{6}$/;
+const SOURCE_TEXT = [
+  "operator",
+  "attribution",
+  "portal_url",
+  "licence",
+  "licence_url",
+  "modified",
+  "feed_version",
+  "feed_start",
+  "feed_end",
+] as const;
+
+function isIndex(v: unknown): v is number {
+  return Number.isInteger(v) && (v as number) >= 0;
+}
+
+function isProfileEntry(v: unknown): boolean {
+  if (isIndex(v)) return true;
+  return Array.isArray(v) && v.length === 2 && isIndex(v[0]) && isIndex(v[1]);
+}
+
+/** Text fields shown on screen, and colours that end up in a style attribute. */
+function checkLabels(v: Record<string, unknown>, what: string): void {
+  if (typeof v.short_name !== "string" || typeof v.long_name !== "string") fail(`${what} names`);
+  for (const key of ["color", "text_color"] as const) {
+    const c = v[key];
+    if (typeof c !== "string" || !HEX_COLOR.test(c)) fail(`${what} ${key}`);
+  }
+}
+
+function checkSource(source: unknown): void {
+  if (!isObject(source)) fail("source");
+  for (const key of SOURCE_TEXT) if (typeof source[key] !== "string") fail(`source ${key}`);
+  if (!YMD.test(source.feed_start as string) || !YMD.test(source.feed_end as string)) fail("source feed range");
+}
+
 /**
  * Checks the shape a downloaded package must have before the app trusts it.
  * Every index used by a trip must point at an existing entry, so later
@@ -112,24 +149,32 @@ export function parseLinePackage(json: unknown): LinePackage {
   if (!isObject(json)) fail("not an object");
   if (json.format !== LINE_PACKAGE_FORMAT) fail(`unknown format ${String(json.format)}`);
   const { route, stops, patterns, time_profiles, headsigns, services, trips_columns, trips } = json;
-  if (!isObject(json.source) || !isObject(route) || typeof route.id !== "string") fail("source or route");
+  checkSource(json.source);
+  if (!isObject(route) || typeof route.id !== "string") fail("route");
+  checkLabels(route, "route");
   if (!Array.isArray(stops) || !Array.isArray(patterns) || !Array.isArray(time_profiles)) fail("tables");
   if (!Array.isArray(headsigns) || !Array.isArray(services) || !Array.isArray(trips)) fail("tables");
   if (JSON.stringify(trips_columns) !== JSON.stringify(TRIP_COLUMNS)) fail("trips_columns");
+  for (const h of headsigns) if (typeof h !== "string") fail("headsign");
 
   const stopIds = new Set<string>();
   for (const s of stops) {
-    if (!isObject(s) || typeof s.id !== "string" || typeof s.lat !== "number" || typeof s.lon !== "number") {
-      fail("stop");
-    }
+    if (!isObject(s) || typeof s.id !== "string" || typeof s.name !== "string") fail("stop");
+    if (typeof s.lat !== "number" || typeof s.lon !== "number") fail(`stop ${s.id} position`);
+    if (s.quai !== null && typeof s.quai !== "string") fail(`stop ${s.id} quai`);
     stopIds.add(s.id);
   }
   for (const p of patterns) {
     if (!isObject(p) || !Array.isArray(p.stops) || !Array.isArray(p.dist_m) || typeof p.shape !== "string") {
       fail("pattern");
     }
+    if (!isIndex(p.dir)) fail("pattern direction");
     if (p.stops.length !== p.dist_m.length) fail("pattern stops and distances differ");
     for (const id of p.stops) if (typeof id !== "string" || !stopIds.has(id)) fail(`unknown stop ${String(id)}`);
+    for (const d of p.dist_m) if (typeof d !== "number" || !Number.isFinite(d)) fail("pattern distance");
+  }
+  for (const prof of time_profiles) {
+    if (!Array.isArray(prof) || !prof.every(isProfileEntry)) fail("time profile entry");
   }
   for (const s of services) {
     if (!isObject(s) || typeof s.id !== "string") fail("service");
@@ -140,14 +185,16 @@ export function parseLinePackage(json: unknown): LinePackage {
   }
   for (const t of trips) {
     if (!Array.isArray(t) || t.length !== TRIP_COLUMNS.length) fail("trip row");
-    const [pattern, profile, start, service, headsign] = t as unknown[];
-    const p = patterns[pattern as number] as { stops: unknown[] } | undefined;
-    const prof = time_profiles[profile as number] as unknown[] | undefined;
-    if (!p || !prof || prof.length !== p.stops.length) fail(`trip ${String(t[6])} profile`);
-    if (!Number.isInteger(start) || (start as number) < 0) fail(`trip ${String(t[6])} start`);
-    if (services[service as number] === undefined || headsigns[headsign as number] === undefined) {
-      fail(`trip ${String(t[6])} references`);
+    const [pattern, profile, start, service, headsign, block, id] = t as unknown[];
+    if (typeof block !== "string" || typeof id !== "string") fail("trip ids");
+    if (!isIndex(pattern) || !isIndex(profile) || !isIndex(service) || !isIndex(headsign)) {
+      fail(`trip ${id} indexes`);
     }
+    const p = patterns[pattern] as { stops: unknown[] } | undefined;
+    const prof = time_profiles[profile] as unknown[] | undefined;
+    if (!p || !prof || prof.length !== p.stops.length) fail(`trip ${id} profile`);
+    if (!isIndex(start)) fail(`trip ${id} start`);
+    if (services[service] === undefined || headsigns[headsign] === undefined) fail(`trip ${id} references`);
   }
   return json as unknown as LinePackage;
 }
@@ -162,13 +209,11 @@ export function parseNetworkIndex(json: unknown): NetworkIndex {
   if (!isObject(json)) fail("index is not an object");
   if (json.format !== LINE_PACKAGE_FORMAT) fail(`unknown format ${String(json.format)}`);
   const { source, lines } = json;
-  if (!isObject(source) || typeof source.feed_start !== "string" || typeof source.feed_end !== "string") {
-    fail("index source");
-  }
-  if (!YMD.test(source.feed_start) || !YMD.test(source.feed_end)) fail("index feed range");
+  checkSource(source);
   if (!Array.isArray(lines) || lines.length === 0) fail("index lines");
   for (const l of lines) {
-    if (!isObject(l) || typeof l.route_id !== "string" || typeof l.short_name !== "string") fail("index line");
+    if (!isObject(l) || typeof l.route_id !== "string") fail("index line");
+    checkLabels(l, "index line");
     if (typeof l.file !== "string" || !LINE_FILE.test(l.file) || l.file.includes("..")) {
       fail(`index file ${String(l.file)}`);
     }

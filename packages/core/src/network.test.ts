@@ -190,6 +190,28 @@ describe("parseLinePackage", () => {
     const patterns = pkg.patterns.map((p) => ({ ...p, stops: ["a", "zz"] }));
     expect(() => parseLinePackage({ ...pkg, patterns })).toThrow(/unknown stop/);
   });
+
+  it("rejects a time offset written as text", () => {
+    const pkg = samplePackage();
+    expect(() => parseLinePackage({ ...pkg, time_profiles: [[0, ["900", 60]]] })).toThrow(/time profile/);
+  });
+
+  it("rejects a trip index that is not a whole number", () => {
+    const pkg = samplePackage();
+    expect(() => parseLinePackage({ ...pkg, trips: [["0", 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [[0.5, 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
+  });
+
+  it("rejects a headsign that is not text", () => {
+    const pkg = samplePackage();
+    expect(() => parseLinePackage({ ...pkg, headsigns: [{ toString: "x" }] })).toThrow(/headsign/);
+  });
+
+  it("rejects a colour that could inject CSS", () => {
+    const pkg = samplePackage();
+    const route = { ...pkg.route, color: "red;background:url(x)" };
+    expect(() => parseLinePackage({ ...pkg, route })).toThrow(/route color/);
+  });
 });
 
 describe("parseNetworkIndex", () => {
@@ -212,6 +234,12 @@ describe("parseNetworkIndex", () => {
       const bad = { ...base, lines: base.lines.map((l) => ({ ...l, file })) };
       expect(() => parseNetworkIndex(bad)).toThrow(/index file/);
     }
+  });
+
+  it("refuses a colour that is not six hex digits", () => {
+    const base = index();
+    const bad = { ...base, lines: base.lines.map((l) => ({ ...l, text_color: "000;x" })) };
+    expect(() => parseNetworkIndex(bad)).toThrow(/text_color/);
   });
 
   it("refuses an empty network", () => {

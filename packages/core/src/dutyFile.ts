@@ -1,0 +1,175 @@
+/**
+ * Duty file: the driver's service versions as stored on the device.
+ *
+ * The file is imported by the driver (later produced by the on-device OCR of
+ * the service sheet). It decides where the driver must be and when, so it is
+ * validated strictly: unknown fields, out-of-order times, a missing end of
+ * service or a date that contradicts the day mask reject the whole file
+ * instead of being silently fixed.
+ */
+import { DAY_CODES, type DayCode, type DutyEntry, type DutyVersion } from "./duty.ts";
+import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
+
+export const DUTY_FILE_FORMAT = "copibus-duties/1";
+
+const MAX_VERSIONS = 500;
+const MAX_ENTRIES = 300;
+const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
+const CODES: ReadonlySet<string> = new Set(DAY_CODES);
+const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "entries"]);
+const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note"]);
+
+const SERVICE = /^[0-9A-Za-z]{1,8}$/;
+const CLOCK = /^(\d{1,2}):([0-5]\d)$/;
+const VEHICLE = /^[0-9A-Za-z]{1,10}$/;
+const COURSE = /^[0-9A-Za-z]{1,8}-\d{1,6}$/;
+const YMD = /^\d{8}$/;
+
+function fail(path: string, what: string): never {
+  throw new TypeError(`Invalid duty file: ${path} ${what}`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function checkKeys(record: Record<string, unknown>, allowed: ReadonlySet<string>, path: string): void {
+  for (const key of Object.keys(record)) {
+    if (!allowed.has(key)) fail(`${path}.${key}`, "is not a known field");
+  }
+}
+
+function text(value: unknown, path: string, max: number): string {
+  if (typeof value !== "string" || value.trim() === "" || value.length > max) {
+    fail(path, `must be a non-empty string of at most ${max} characters`);
+  }
+  return value;
+}
+
+function ymd(value: unknown, path: string): string {
+  if (typeof value !== "string" || !YMD.test(value)) fail(path, "must be a date YYYYMMDD");
+  try {
+    isoWeekdayOfYmd(value);
+  } catch {
+    fail(path, "is not a calendar date");
+  }
+  return value;
+}
+
+/** Minutes since the start of the service day; hours may exceed 23 after midnight. */
+function clockMinutes(value: unknown, path: string): number {
+  const match = typeof value === "string" ? CLOCK.exec(value) : null;
+  const [, h, m] = match ?? [];
+  if (h === undefined || m === undefined) fail(path, 'must be a time "HH:MM"');
+  const hours = Number(h);
+  if (hours > 47) fail(path, "is more than a day after the start of the service day");
+  return hours * 60 + Number(m);
+}
+
+function parseDays(value: unknown, path: string): IsoWeekday[] {
+  if (!Array.isArray(value) || value.length === 0) fail(path, "must list at least one weekday");
+  let previous = 0;
+  return value.map((day: unknown, i) => {
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 1 || day > 7 || day <= previous) {
+      fail(`${path}[${i}]`, "must be weekdays 1 (Monday) to 7 (Sunday), in order, without repeats");
+    }
+    previous = day;
+    return day as IsoWeekday;
+  });
+}
+
+function parseEntry(value: unknown, path: string): DutyEntry {
+  if (!isRecord(value)) fail(path, "must be an object");
+  checkKeys(value, ENTRY_KEYS, path);
+  const { start, kind, place, vehicle, line, course, note } = value;
+  clockMinutes(start, `${path}.start`);
+  if (typeof kind !== "string" || !KINDS.has(kind)) fail(`${path}.kind`, "must be COM, HLP, break, end or other");
+  if (vehicle !== null && (typeof vehicle !== "string" || !VEHICLE.test(vehicle))) {
+    fail(`${path}.vehicle`, "must be a vehicle number or null");
+  }
+  if (line !== undefined) text(line, `${path}.line`, 16);
+  if (note !== undefined) text(note, `${path}.note`, 200);
+  if (course !== undefined && (typeof course !== "string" || !COURSE.test(course))) {
+    fail(`${path}.course`, 'must look like "LINE-NUMBER"');
+  }
+  return {
+    start: start as string,
+    kind: kind as DutyEntry["kind"],
+    place: text(place, `${path}.place`, 80),
+    vehicle,
+    ...(line === undefined ? {} : { line: line as string }),
+    ...(course === undefined ? {} : { course: course as string }),
+    ...(note === undefined ? {} : { note: note as string }),
+  };
+}
+
+function parseVersion(value: unknown, path: string): DutyVersion {
+  if (!isRecord(value)) fail(path, "must be an object");
+  checkKeys(value, VERSION_KEYS, path);
+  const id = text(value.id, `${path}.id`, 64);
+  const service = value.service;
+  if (typeof service !== "string" || !SERVICE.test(service)) fail(`${path}.service`, "must be a service number");
+  const days = parseDays(value.days, `${path}.days`);
+  const dayCode = value.dayCode;
+  if (typeof dayCode !== "string" || !CODES.has(dayCode)) fail(`${path}.dayCode`, `must be one of ${DAY_CODES.join(", ")}`);
+
+  const date = value.date === undefined ? undefined : ymd(value.date, `${path}.date`);
+  const validFrom = value.validFrom === undefined ? undefined : ymd(value.validFrom, `${path}.validFrom`);
+  const validTo = value.validTo === undefined ? undefined : ymd(value.validTo, `${path}.validTo`);
+  if (validFrom !== undefined && validTo !== undefined && validFrom > validTo) {
+    fail(`${path}.validTo`, "is before validFrom");
+  }
+  if (date !== undefined && !days.includes(isoWeekdayOfYmd(date))) {
+    fail(`${path}.date`, "falls on a weekday missing from days");
+  }
+
+  const raw = value.entries;
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > MAX_ENTRIES) {
+    fail(`${path}.entries`, `must hold 2 to ${MAX_ENTRIES} lines`);
+  }
+  const entries = raw.map((e: unknown, i) => parseEntry(e, `${path}.entries[${i}]`));
+  let previous = -1;
+  entries.forEach((e, i) => {
+    const minutes = clockMinutes(e.start, `${path}.entries[${i}].start`);
+    if (minutes < previous) fail(`${path}.entries[${i}].start`, "is earlier than the line before");
+    previous = minutes;
+    if (e.kind === "end" && i !== entries.length - 1) fail(`${path}.entries[${i}]`, "ends the service before the last line");
+  });
+  if (entries.at(-1)?.kind !== "end") fail(`${path}.entries`, "must end with the end of service");
+
+  return {
+    id,
+    service,
+    days,
+    dayCode: dayCode as DayCode,
+    ...(date === undefined ? {} : { date }),
+    ...(validFrom === undefined ? {} : { validFrom }),
+    ...(validTo === undefined ? {} : { validTo }),
+    entries,
+  };
+}
+
+/** Validates a duty file and returns its versions; throws TypeError naming the first fault. */
+export function parseDutyFile(json: unknown): DutyVersion[] {
+  if (!isRecord(json)) fail("file", "must be an object");
+  checkKeys(json, new Set(["format", "versions"]), "file");
+  if (json.format !== DUTY_FILE_FORMAT) fail("format", `must be "${DUTY_FILE_FORMAT}"`);
+  const raw = json.versions;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_VERSIONS) {
+    fail("versions", `must hold 1 to ${MAX_VERSIONS} versions`);
+  }
+  const versions = raw.map((v: unknown, i) => parseVersion(v, `versions[${i}]`));
+  const seen = new Set<string>();
+  versions.forEach((v, i) => {
+    if (seen.has(v.id)) fail(`versions[${i}].id`, "is used twice");
+    seen.add(v.id);
+  });
+  return versions;
+}
+
+/** Service numbers present in the file, in natural order ("9" before "10"). */
+export function dutyServices(versions: readonly DutyVersion[]): string[] {
+  return [...new Set(versions.map((v) => v.service))].sort((a, b) =>
+    a.localeCompare(b, "fr", { numeric: true }),
+  );
+}

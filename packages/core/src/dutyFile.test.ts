@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { DUTY_FILE_FORMAT, dutyServices, parseDutyFile } from "./dutyFile.ts";
+
+/** Invented service, shaped like a depot service sheet. */
+const entries = () => [
+  { start: "05:40", kind: "HLP", place: "Dépôt", vehicle: "7001", line: "X" },
+  { start: "06:02", kind: "COM", place: "Gare", vehicle: "7001", line: "X", course: "65-12" },
+  { start: "09:10", kind: "break", place: "Gare", vehicle: null },
+  { start: "09:55", kind: "COM", place: "Gare", vehicle: "7002", course: "65-17" },
+  { start: "25:05", kind: "end", place: "Dépôt", vehicle: null },
+];
+
+const version = (over: Record<string, unknown> = {}) => ({
+  id: "999-tue",
+  service: "999",
+  days: [1, 2, 4, 5],
+  dayCode: "N3",
+  entries: entries(),
+  ...over,
+});
+
+const file = (...versions: unknown[]) => ({ format: DUTY_FILE_FORMAT, versions });
+
+describe("parseDutyFile", () => {
+  it("reads a valid file", () => {
+    const [v] = parseDutyFile(file(version({ validFrom: "20261201", validTo: "20270131" })));
+    expect(v).toEqual({
+      id: "999-tue",
+      service: "999",
+      days: [1, 2, 4, 5],
+      dayCode: "N3",
+      validFrom: "20261201",
+      validTo: "20270131",
+      entries: entries(),
+    });
+  });
+
+  it("keeps a version read for one exact date", () => {
+    const [v] = parseDutyFile(file(version({ id: "999-0303", days: [3], date: "20270303" })));
+    expect(v?.date).toBe("20270303");
+  });
+
+  it.each([
+    ["a wrong format marker", { format: "other", versions: [version()] }, "format"],
+    ["an unknown top-level field", { ...file(version()), extra: 1 }, "file.extra"],
+    ["no versions", file(), "versions"],
+    ["an unknown version field", file(version({ vehicule: "1" })), "versions[0].vehicule"],
+    ["a bad service number", file(version({ service: "20 3" })), "versions[0].service"],
+    ["no weekdays", file(version({ days: [] })), "versions[0].days"],
+    ["weekdays out of order", file(version({ days: [2, 1] })), "versions[0].days[1]"],
+    ["a weekday 8", file(version({ days: [8] })), "versions[0].days[0]"],
+    ["an unknown day code", file(version({ dayCode: "SP" })), "versions[0].dayCode"],
+    ["an impossible date", file(version({ days: [1, 2, 3, 4, 5, 6, 7], date: "20270230" })), "versions[0].date"],
+    ["a date off the day mask", file(version({ date: "20270303" })), "versions[0].date"],
+    ["a reversed validity", file(version({ validFrom: "20270201", validTo: "20270101" })), "versions[0].validTo"],
+    ["a duplicate id", file(version(), version()), "versions[1].id"],
+  ])("rejects %s", (_, json, path) => {
+    expect(() => parseDutyFile(json)).toThrow(`Invalid duty file: ${path} `);
+  });
+
+  it("keeps a note and rejects an empty or overlong one", () => {
+    const withNote = (note: unknown) => {
+      const e = entries();
+      return file(version({ entries: [{ ...e[0], note }, ...e.slice(1)] }));
+    };
+    expect(parseDutyFile(withNote("Entrée par la cour, côté rue")).at(0)?.entries.at(0)?.note).toBe(
+      "Entrée par la cour, côté rue",
+    );
+    expect(() => parseDutyFile(withNote(""))).toThrow(/note/);
+    expect(() => parseDutyFile(withNote("x".repeat(201)))).toThrow(/note/);
+    expect(() => parseDutyFile(withNote(42))).toThrow(/note/);
+  });
+
+  it("rejects lines out of time order", () => {
+    const bad = entries();
+    bad[2] = { ...bad[2], start: "06:00" } as (typeof bad)[number];
+    expect(() => parseDutyFile(file(version({ entries: bad })))).toThrow("versions[0].entries[2].start");
+  });
+
+  it("rejects a service without its end line", () => {
+    expect(() => parseDutyFile(file(version({ entries: entries().slice(0, 4) })))).toThrow(
+      "versions[0].entries must end with the end of service",
+    );
+  });
+
+  it("rejects an end line in the middle", () => {
+    const bad = entries();
+    bad[2] = { start: "09:10", kind: "end", place: "Gare", vehicle: null };
+    expect(() => parseDutyFile(file(version({ entries: bad })))).toThrow("versions[0].entries[2] ends the service");
+  });
+
+  it.each([
+    ["a bad time", { start: "6h02" }, "start"],
+    ["a time two days later", { start: "48:00" }, "start"],
+    ["an unknown kind", { kind: "PAUSE" }, "kind"],
+    ["an empty place", { place: " " }, "place"],
+    ["a missing vehicle field", { vehicle: undefined }, "vehicle"],
+    ["a bad course", { course: "65 12" }, "course"],
+    ["an unknown field", { carte: "verte" }, "carte"],
+  ])("rejects a line with %s", (_, over, field) => {
+    const bad: unknown[] = entries();
+    bad[1] = { ...entries()[1], ...over };
+    expect(() => parseDutyFile(file(version({ entries: bad })))).toThrow(`versions[0].entries[1].${field}`);
+  });
+});
+
+describe("dutyServices", () => {
+  it("lists each service number once, in natural order", () => {
+    const versions = parseDutyFile(
+      file(version({ id: "a", service: "203" }), version({ id: "b", service: "21" }), version({ id: "c", service: "203", days: [3], dayCode: "ME" })),
+    );
+    expect(dutyServices(versions)).toEqual(["21", "203"]);
+  });
+});

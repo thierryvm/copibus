@@ -80,6 +80,8 @@ export interface DutyEntry {
   readonly line?: string;
   /** Course "L-N": route_short_name and trip_short_name. */
   readonly course?: string;
+  /** What the sheet or the driver adds: a precise pole, a yard entrance, a detour. */
+  readonly note?: string;
 }
 
 export interface DutyVersion {

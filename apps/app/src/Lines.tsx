@@ -68,6 +68,7 @@ function TripRow({ trip }: { trip: Trip }) {
             </span>
             <span className="muted small">
               → {last.stop.name} {formatClock(last.arrival)}
+              {trip.shortName && <> · course {trip.shortName}</>}
             </span>
           </span>
         </summary>

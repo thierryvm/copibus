@@ -1,0 +1,169 @@
+/**
+ * Duty engine: which version of a driver's service applies on a given date.
+ *
+ * A service number (e.g. "203") has several versions that differ by weekday
+ * and by school period: the Tuesday and Wednesday versions can use a
+ * different number of buses and end at different times. Picking the wrong one
+ * sends the driver to the wrong place, so this module never guesses: when the
+ * day code is unknown, or when zero or several versions match, it says so and
+ * lets the app raise an alert.
+ */
+import { serviceRunsOn, type Service } from "./network.ts";
+import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
+
+/** Day codes used in TEC service ids and on the depot's service sheets. */
+export const DAY_CODES = ["N3", "ME", "VA", "SA", "DI", "FE"] as const;
+export type DayCode = (typeof DAY_CODES)[number];
+
+const KNOWN_CODES: ReadonlySet<string> = new Set(DAY_CODES);
+
+/** Sub-network running alone on special days (24, 26 and 31 December). */
+const SPECIAL_NETWORK = "SP";
+
+const TEC_ID = /^gc:tec:([A-Z])_PA_[^_]+_([A-Z]{2})_([A-Z0-9]{2})-/;
+const TEC_REGION = /^gc:tec:([A-Z])_/;
+
+export interface TecServiceId {
+  /** TEC operating region, "L" for Liège-Verviers. */
+  readonly region: string;
+  /** Sub-network: "LG" for the regular timetable, "SP" for special days. */
+  readonly network: string;
+  /** Day code, month variants (-11, -12, …) ignored. */
+  readonly code: string;
+}
+
+/** Reads the region, sub-network and day code from a TEC GTFS service_id. */
+export function parseTecServiceId(id: string): TecServiceId | null {
+  const match = TEC_ID.exec(id);
+  const [, region, network, code] = match ?? [];
+  if (region === undefined || network === undefined || code === undefined) return null;
+  return { region, network, code };
+}
+
+export type DayCodeResult =
+  | { readonly status: "known"; readonly code: DayCode; readonly special: boolean }
+  | { readonly status: "unknown"; readonly reason: "no-service" | "conflict" | "unrecognised" };
+
+/**
+ * The day code of a date, derived from the services the TEC feed runs that day
+ * in the given region. Unknown when nothing runs, when an active service has a
+ * name this module does not understand, or when active services disagree.
+ */
+export function dayCodeOn(services: readonly Service[], ymd: string, region: string): DayCodeResult {
+  isoWeekdayOfYmd(ymd); // validates the date, throws RangeError
+  const kinds = new Map<string, TecServiceId>();
+  for (const service of services) {
+    if (TEC_REGION.exec(service.id)?.[1] !== region) continue;
+    if (!serviceRunsOn(service, ymd)) continue;
+    const parsed = parseTecServiceId(service.id);
+    if (!parsed || !KNOWN_CODES.has(parsed.code)) {
+      return { status: "unknown", reason: "unrecognised" };
+    }
+    kinds.set(`${parsed.network}_${parsed.code}`, parsed);
+  }
+  if (kinds.size > 1) return { status: "unknown", reason: "conflict" };
+  const [only] = [...kinds.values()];
+  if (only === undefined) return { status: "unknown", reason: "no-service" };
+  return { status: "known", code: only.code as DayCode, special: only.network === SPECIAL_NETWORK };
+}
+
+/** One line of a service sheet. */
+export interface DutyEntry {
+  /** Clock time "HH:MM", may exceed 24:00 after midnight. */
+  readonly start: string;
+  /** COM: in service with passengers; HLP: empty run; break; end of the day. */
+  readonly kind: "COM" | "HLP" | "break" | "end" | "other";
+  readonly place: string;
+  /** Vehicle number, null when the line names none. */
+  readonly vehicle: string | null;
+  /** Internal line code as printed on the sheet. */
+  readonly line?: string;
+  /** Course "L-N": route_short_name and trip_short_name. */
+  readonly course?: string;
+}
+
+export interface DutyVersion {
+  readonly id: string;
+  /** Service number, e.g. "203". */
+  readonly service: string;
+  /** Weekdays from the sheet's day mask. */
+  readonly days: readonly IsoWeekday[];
+  readonly dayCode: DayCode;
+  /** Set when the version was read for one exact date only (YYYYMMDD). */
+  readonly date?: string;
+  readonly validFrom?: string;
+  readonly validTo?: string;
+  readonly entries: readonly DutyEntry[];
+}
+
+export type DutySelection =
+  | { readonly status: "found"; readonly version: DutyVersion }
+  | {
+      readonly status: "no-version";
+      readonly reason: "unknown-service" | "special-day" | "no-match";
+      readonly dayCode: DayCode;
+    }
+  | { readonly status: "ambiguous"; readonly candidates: readonly DutyVersion[] }
+  | { readonly status: "day-unknown"; readonly reason: "no-service" | "conflict" | "unrecognised" };
+
+/**
+ * Picks the version of a service that applies on a date. A version read for
+ * that exact date wins. On a special day nothing else is used. Otherwise the
+ * version must list the weekday, carry the same day code and be valid on the
+ * date; anything but exactly one match is reported, never resolved by guessing.
+ */
+export function selectDutyVersion(
+  versions: readonly DutyVersion[],
+  service: string,
+  ymd: string,
+  day: DayCodeResult,
+): DutySelection {
+  if (day.status === "unknown") return { status: "day-unknown", reason: day.reason };
+  const weekday = isoWeekdayOfYmd(ymd);
+  const own = versions.filter((v) => v.service === service);
+  if (own.length === 0) return { status: "no-version", reason: "unknown-service", dayCode: day.code };
+
+  const exact = own.filter((v) => v.date === ymd);
+  const [onlyExact] = exact;
+  if (exact.length > 1) return { status: "ambiguous", candidates: exact };
+  if (onlyExact) return { status: "found", version: onlyExact };
+
+  if (day.special) return { status: "no-version", reason: "special-day", dayCode: day.code };
+
+  const matches = own.filter(
+    (v) =>
+      v.date === undefined &&
+      v.dayCode === day.code &&
+      v.days.includes(weekday) &&
+      (v.validFrom === undefined || v.validFrom <= ymd) &&
+      (v.validTo === undefined || ymd <= v.validTo),
+  );
+  const [onlyMatch] = matches;
+  if (matches.length > 1) return { status: "ambiguous", candidates: matches };
+  if (onlyMatch) return { status: "found", version: onlyMatch };
+  return { status: "no-version", reason: "no-match", dayCode: day.code };
+}
+
+export interface VehicleChange {
+  readonly index: number;
+  readonly start: string;
+  readonly vehicle: string;
+  /** Vehicle driven before, null for the first bus of the day. */
+  readonly previous: string | null;
+}
+
+/**
+ * Lines where the driver takes a different bus (and the first bus of the day):
+ * each one needs the green card moved. Lines without a vehicle keep the
+ * current bus.
+ */
+export function vehicleChanges(entries: readonly DutyEntry[]): VehicleChange[] {
+  const changes: VehicleChange[] = [];
+  let current: string | null = null;
+  entries.forEach((e, index) => {
+    if (e.vehicle === null || e.vehicle === current) return;
+    changes.push({ index, start: e.start, vehicle: e.vehicle, previous: current });
+    current = e.vehicle;
+  });
+  return changes;
+}

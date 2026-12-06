@@ -72,13 +72,64 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 .tab[aria-current="page"] { color: var(--accent); }
 .tab { transition: transform 120ms ease-out, opacity 120ms ease-out; -webkit-tap-highlight-color: transparent; }
 .tab:active { transform: scale(0.94); }
-.eve {
-  width: 64px; height: 64px; margin: -28px 8px 0; border-radius: 50%;
-  border: 2px solid var(--accent); background: var(--surface-2); color: var(--accent);
-  font: inherit; font-weight: 700; letter-spacing: 0.05em;
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 40%, transparent);
+/* Voice-assistant mascot: one picture per state, crossfaded; an LED mouth animates while speaking. */
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.mascot {
+  --glow: #3fd8ff; --r: 24px;
+  position: relative; width: 80px; height: 80px; margin: -32px 6px 0; padding: 0; flex: none;
+  border-radius: var(--r); border: 1.5px solid color-mix(in srgb, var(--glow) 75%, transparent);
+  background: #060a12; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 35%, transparent);
 }
-.eve:disabled { opacity: 0.75; }
+.mascot .frame { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--r) - 1.5px); }
+/* Every picture is framed on the robot itself, with room for its symbols, so it is shown as is. */
+.mascot img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transition: opacity 0.25s ease; user-select: none;
+}
+.mascot img.off { opacity: 0; }
+.mascot .mouth {
+  /* Mouth box of the parle picture, in percent of the picture. */
+  position: absolute; left: 55.2%; top: 53%; width: 9.8%; height: 8.6%;
+  transform: rotate(-9deg); display: none; pointer-events: none;
+}
+.mascot.s-parle .mouth { display: block; }
+.mascot .mouth i {
+  position: absolute; inset: 0; background: linear-gradient(#8af4ff, #1ec4f4);
+  border-radius: 16% 16% 50% 50% / 22% 22% 78% 78%; box-shadow: 0 0 5px #3fd8ff;
+  transform-origin: 50% 0; transform: scaleY(var(--o, 0.25)); transition: transform 70ms ease-out;
+}
+.mascot::after { content: ""; position: absolute; inset: -5px; border-radius: calc(var(--r) + 5px); pointer-events: none; }
+.mascot:focus-visible { outline: 2px solid #8be8ff; outline-offset: 3px; }
+.mascot:active { scale: 0.94; filter: brightness(1.15); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.mascot.s-repos { animation: m-breathe 3.2s ease-in-out infinite; }
+.mascot.s-ecoute::after { border: 2px solid var(--glow); animation: m-ring 1.6s ease-out infinite; }
+.mascot.s-parle { animation: m-talk 0.9s ease-in-out infinite; }
+.mascot.s-reflechit::after {
+  padding: 3px; background: conic-gradient(from var(--a), var(--glow) 0 22%, transparent 22% 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: m-spin 1.4s linear infinite;
+}
+.mascot.s-encourage { animation: m-hop 0.9s ease-in-out 2; }
+.mascot.s-alerte { --glow: #ffb547; animation: m-shake 0.5s ease-in-out 1, m-alarm 1.2s 0.5s ease-in-out infinite; }
+@keyframes m-breathe { 50% { box-shadow: 0 0 28px color-mix(in srgb, var(--glow) 60%, transparent); } }
+@keyframes m-ring { from { transform: scale(0.94); opacity: 0.8; } to { transform: scale(1.25); opacity: 0; } }
+@keyframes m-talk { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--glow) 22%, transparent), 0 0 20px color-mix(in srgb, var(--glow) 45%, transparent); } }
+@keyframes m-spin { to { --a: 1turn; } }
+@keyframes m-hop { 50% { translate: 0 -4px; } }
+@keyframes m-shake { 25% { translate: -3px; } 75% { translate: 3px; } }
+@keyframes m-alarm { 50% { box-shadow: 0 0 26px color-mix(in srgb, var(--glow) 70%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .mascot, .mascot::after { animation: none !important; }
+  .mascot img { transition: none; }
+  .mascot .mouth i { transition: none; transform: scaleY(0.7) !important; }
+  .mascot:active { scale: none; opacity: 0.8; }
+}
 
 .small { font-size: 0.85rem; }
 .alert { border-color: var(--danger); margin-bottom: 16px; }

@@ -41,3 +41,4 @@ docs/cadrage/inspirations/
 *abonnement*.json
 dev-dist/
 .vercel/
+api/_eve.mjs

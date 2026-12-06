@@ -3,17 +3,21 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json && pnpm run bundle",
+    "bundle": "esbuild src/vercel.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_eve.mjs"
   },
   "dependencies": {
     "@copibus/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

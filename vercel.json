@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @copibus/app... build",
+  "buildCommand": "pnpm --filter @copibus/app... --filter @copibus/eve... build",
   "outputDirectory": "apps/app/dist",
   "headers": [
     {
@@ -53,7 +53,7 @@
     }
   ],
   "functions": {
-    "api/mcp.ts": {
+    "api/mcp.js": {
       "includeFiles": "apps/app/public/data/**",
       "maxDuration": 15
     }

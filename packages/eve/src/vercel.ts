@@ -1,10 +1,10 @@
 /**
- * Vercel Function: Ève's MCP endpoint for a Claude custom connector.
+ * Vercel entry (bundled to api/_eve.mjs by `pnpm --filter @copibus/eve bundle`): Ève's MCP endpoint for a Claude custom connector.
  * The secret is the COPIBUS_MCP_TOKEN environment variable (never in git).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { handleMcp, parseEveData, type EveData } from "../packages/eve/src/index.ts";
+import { handleMcp, parseEveData, type EveData } from "./index.ts";
 
 const DATA_DIR = join(process.cwd(), "apps", "app", "public", "data");
 

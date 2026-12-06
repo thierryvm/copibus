@@ -30,7 +30,9 @@ export function presentedToken(headers: Headers): string | null {
 export type AuthResult = "ok" | "missing-config" | "denied";
 
 /** Fails closed: without a configured token of a sane length, nobody gets in. */
-export async function checkAuth(headers: Headers, expected: string | undefined): Promise<AuthResult> {
+export async function checkAuth(headers: Headers, configured: string | undefined): Promise<AuthResult> {
+  // A value piped from Windows can carry a BOM or a trailing CR: ignore them.
+  const expected = configured?.replace(/^\uFEFF/, "").trim();
   if (!expected || expected.length < MIN_TOKEN_LENGTH) return "missing-config";
   const token = presentedToken(headers);
   if (!token) return "denied";

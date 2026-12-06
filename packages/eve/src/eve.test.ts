@@ -39,6 +39,10 @@ describe("auth", () => {
     const res = await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }, { "x-api-key": TOKEN }), ctx());
     expect(res.status).toBe(200);
   });
+  it("ignores a BOM and a trailing CR in the configured token", async () => {
+    const res = await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }), { ...ctx(), token: `\uFEFF${TOKEN}\r` });
+    expect(res.status).toBe(200);
+  });
   it("fails closed when no token is configured", async () => {
     const res = await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }), { ...ctx(), token: undefined });
     expect(res.status).toBe(503);

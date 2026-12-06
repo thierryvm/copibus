@@ -55,6 +55,8 @@ export interface EveContext {
   readonly loadData: () => Promise<EveData>;
   readonly fetch: Fetch;
   readonly now: () => Date;
+  /** Receives one line per request, without personal data or secrets. */
+  readonly log?: (line: string) => void;
 }
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -126,6 +128,22 @@ function isRpc(v: unknown): v is RpcRequest {
 
 /** Handles one HTTP request to the MCP endpoint. */
 export async function handleMcp(request: Request, ctx: EveContext): Promise<Response> {
+  let rpcMethod = "-";
+  const res = await route(request, ctx, (m) => (rpcMethod = m));
+  ctx.log?.(
+    JSON.stringify({
+      http: request.method,
+      status: res.status,
+      rpc: rpcMethod,
+      key: request.headers.has("x-api-key") ? "x-api-key" : request.headers.has("authorization") ? "authorization" : "none",
+      accept: (request.headers.get("accept") ?? "").slice(0, 60),
+      ua: (request.headers.get("user-agent") ?? "").slice(0, 40),
+    }),
+  );
+  return res;
+}
+
+async function route(request: Request, ctx: EveContext, seen: (method: string) => void): Promise<Response> {
   const auth = await checkAuth(request.headers, ctx.token);
   if (auth === "missing-config") return new Response("Connecteur non configuré.", { status: 503 });
   if (auth === "denied") {
@@ -143,6 +161,7 @@ export async function handleMcp(request: Request, ctx: EveContext): Promise<Resp
   }
   if (!isRpc(msg)) return rpcError(null, -32600, "Requête JSON-RPC invalide", 400);
   // Notifications (no id) need no answer.
+  seen(msg.method.slice(0, 40));
   if (msg.id === undefined) return new Response(null, { status: 202 });
 
   const params = msg.params ?? {};

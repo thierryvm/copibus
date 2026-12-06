@@ -25,6 +25,7 @@ export default {
       loadData,
       fetch: (url, init) => fetch(url, init),
       now: () => new Date(),
+      log: (line) => console.log(line),
     });
   },
 };

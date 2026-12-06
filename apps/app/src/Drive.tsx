@@ -68,6 +68,22 @@ const POOR_ACCURACY_M = 30;
 /** Remembered on the phone: whether every stop is announced, not only the terminus. */
 const EVERY_STOP_KEY = "copibus.drive.everyStop";
 
+/** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? "1" : "0");
+  } catch {
+    // Not remembered on this phone; the choice still applies until the screen closes.
+  }
+}
+
 function isSpeaking(): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   return synth !== undefined && (synth.speaking || synth.pending);
@@ -158,8 +174,8 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   const [sim, setSim] = useState<{ base: number; t0: number } | null>(null);
   const [manual, setManual] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
-  const [everyStop, setEveryStop] = useState(() => localStorage.getItem(EVERY_STOP_KEY) === "1");
-  const [night, setNight] = useState(() => localStorage.getItem(NIGHT_KEY) === "1");
+  const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
+  const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
   const [menu, setMenu] = useState(false);
   const [follow, setFollow] = useState(true);
   const [gps, setGps] = useState<GpsState>("waiting");
@@ -181,8 +197,10 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   // but never used: no progress, no announcement, no "off route" from it.
   const rough = !sim && fix !== null && fix.accuracy > POOR_ACCURACY_M;
   const usable = !sim && fix !== null && !rough && fix.step === idx;
-  const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable ? fix.along : null) : null;
+  // Off the line (a diversion, a wrong turn), the projection would drag the bus
+  // to the nearest bit of route: it no longer drives progress or stop announcements.
   const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
+  const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offRoute ? fix.along : null) : null;
   const nextIdx = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
@@ -238,10 +256,13 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     };
   }, []);
 
-  // The GPS callback needs the current step and line without restarting the watch.
-  const ctxRef = useRef<{ idx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, line: null, fix: null });
+  // The GPS callback needs the step the clock says is running, and its line, without
+  // restarting the watch. A step the driver only previews never receives the fixes.
+  const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
+  const timeLine = timeStep?.kind === "course" ? timeStep.leg.line : null;
+  const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
   useEffect(() => {
-    ctxRef.current = { idx, line: leg?.line ?? null, fix };
+    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
   });
 
   useEffect(() => {
@@ -253,7 +274,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     }
     const id = geo.watchPosition(
       (p) => {
-        const { idx: stepIdx, line, fix: last } = ctxRef.current;
+        const { timeIdx: stepIdx, line, fix: last } = ctxRef.current;
         const pos: LatLon = [p.coords.latitude, p.coords.longitude];
         const hint = last?.step === stepIdx && last.along !== null ? last.along : undefined;
         const proj = line && line.length > 1 ? projectOnLine(line, pos, hint) : null;
@@ -268,7 +289,11 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
           off: proj ? proj.off : null,
         });
       },
-      (err) => setGps(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable"),
+      (err) => {
+        // A fix kept after the GPS is lost would freeze the bus on the map as if it were live.
+        setFix(null);
+        setGps(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable");
+      },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
     return () => geo.clearWatch(id);
@@ -283,12 +308,8 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     muteRef.current = muted;
     if (muted) window.speechSynthesis?.cancel();
   }, [muted]);
-  useEffect(() => {
-    localStorage.setItem(EVERY_STOP_KEY, everyStop ? "1" : "0");
-  }, [everyStop]);
-  useEffect(() => {
-    localStorage.setItem(NIGHT_KEY, night ? "1" : "0");
-  }, [night]);
+  useEffect(() => writeFlag(EVERY_STOP_KEY, everyStop), [everyStop]);
+  useEffect(() => writeFlag(NIGHT_KEY, night), [night]);
   // Leaving the driving screen silences the voice.
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
   // Each step is announced once: the key, not the object, says whether it is new,
@@ -316,7 +337,18 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
-  const approaching = leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  // Off the route, no stop is announced: the driver hears once that the bus left it.
+  const offRouteSaidRef = useRef(false);
+  useEffect(() => {
+    if (!offRoute) {
+      offRouteSaidRef.current = false;
+      return;
+    }
+    if (offRouteSaidRef.current || muteRef.current) return;
+    offRouteSaidRef.current = true;
+    say("Hors itinéraire.");
+  }, [offRoute]);
+  const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
     const key = `${idx}:${nextIdx}`;
@@ -333,6 +365,8 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   const mapBox = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibre | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  /** The step the camera last framed; a new map (day/night switch) frames again. */
+  const framedRef = useRef(-1);
   useEffect(() => {
     const container = mapBox.current;
     if (!container) return;
@@ -351,9 +385,18 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
       return () => window.clearTimeout(id);
     }
     mapRef.current = map;
+    framedRef.current = -1;
+    let loaded = false;
     // Log only the error kind: the message can hold a tile URL, which reveals the position.
-    map.on("error", () => console.warn("map error"));
+    // Before the first load the style itself failed (offline, server down): say the map is unavailable.
+    // Later errors are a missing tile here and there, which the map survives.
+    map.on("error", () => {
+      console.warn("map error");
+      if (!loaded) setMapError(true);
+    });
     map.on("load", () => {
+      loaded = true;
+      setMapError(false);
       // MapLibre opens the compact attribution expanded; fold it to its (i) button so it does not cover the map.
       map
         .getContainer()
@@ -476,7 +519,6 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.ahead));
   }, [mapReady, parts]);
 
-  const framedRef = useRef(-1);
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map || framedRef.current === idx) return;

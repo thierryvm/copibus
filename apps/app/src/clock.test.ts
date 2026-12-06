@@ -11,6 +11,13 @@ describe("secondsSinceMidnight", () => {
     const now = new Date(2026, 11, 8, 0, 30, 0).getTime();
     expect(secondsSinceMidnight("20261207", now)).toBe(24 * 3600 + 30 * 60);
   });
+
+  it("matches the timetable on the days the clocks change", () => {
+    // 29 March and 25 October 2026: 23- and 25-hour days in Belgium.
+    expect(secondsSinceMidnight("20260329", new Date(2026, 2, 29, 5, 0, 0).getTime())).toBe(5 * 3600);
+    expect(secondsSinceMidnight("20261025", new Date(2026, 9, 25, 5, 0, 0).getTime())).toBe(5 * 3600);
+    expect(secondsSinceMidnight("20261024", new Date(2026, 9, 25, 0, 30, 0).getTime())).toBe(24 * 3600 + 30 * 60);
+  });
 });
 
 describe("wallClock", () => {

@@ -153,6 +153,7 @@ describe("stop announcements on approach", () => {
     const arrival = 6 * 3600 + 300;
     expect(isApproaching(legA.stops, alongs, 1, null, arrival - 120)).toBe(false);
     expect(isApproaching(legA.stops, alongs, 1, null, arrival - 20)).toBe(true);
+    expect(isApproaching(legA.stops, alongs, 1, null, arrival + 60)).toBe(false); // time already gone by
   });
 
   it("never announces the first stop", () => {

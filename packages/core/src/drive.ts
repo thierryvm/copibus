@@ -229,7 +229,8 @@ export function isApproaching(
     const left = at - position;
     return left > -PASSED_STOP_M && left <= approachDistance(stops, alongs, i);
   }
-  return s.arrival - nowSec <= APPROACH_SECONDS;
+  const left = s.arrival - nowSec;
+  return left >= 0 && left <= APPROACH_SECONDS;
 }
 
 /**

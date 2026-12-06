@@ -3,7 +3,7 @@ import { browserWakeLockEnv, createWakeLockController, type WakeLockController, 
 
 function useWakeLock(): { state: WakeLockState; controller: WakeLockController } {
   const [controller] = useState(() => createWakeLockController(browserWakeLockEnv()));
-  useEffect(() => () => controller.dispose(), [controller]);
+  useEffect(() => controller.watch(), [controller]);
   const state = useSyncExternalStore(controller.subscribe, controller.state, controller.state);
   return { state, controller };
 }

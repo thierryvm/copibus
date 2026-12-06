@@ -76,6 +76,7 @@ describe("wake lock controller", () => {
   it("takes the lock back when the page returns to the foreground", async () => {
     const fake = fakeEnv();
     const c = createWakeLockController(fake.env);
+    c.watch();
     await c.enable();
     await fake.hide();
     expect(c.state()).toBe("lost");
@@ -87,6 +88,7 @@ describe("wake lock controller", () => {
   it("does not take the lock back after the driver turned it off", async () => {
     const fake = fakeEnv();
     const c = createWakeLockController(fake.env);
+    c.watch();
     await c.enable();
     await c.disable();
     expect(c.state()).toBe("off");
@@ -95,6 +97,29 @@ describe("wake lock controller", () => {
     await fake.show();
     expect(c.state()).toBe("off");
     expect(fake.sentinels).toHaveLength(1);
+  });
+
+  it("still takes the lock back after a stop and a new watch (StrictMode remount)", async () => {
+    const fake = fakeEnv();
+    const c = createWakeLockController(fake.env);
+    const stop = c.watch();
+    stop();
+    c.watch();
+    await c.enable();
+    await fake.hide();
+    await fake.show();
+    expect(c.state()).toBe("on");
+    expect(fake.sentinels).toHaveLength(2);
+  });
+
+  it("releases the lock when watching stops", async () => {
+    const fake = fakeEnv();
+    const c = createWakeLockController(fake.env);
+    const stop = c.watch();
+    await c.enable();
+    stop();
+    expect(c.state()).toBe("off");
+    expect(fake.sentinels[0]?.released).toBe(true);
   });
 
   it("reports a refused request", async () => {

@@ -227,7 +227,9 @@ function downloadGpx(title: string, content: string) {
   document.body.append(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  // Safari (iOS) starts the download after click() returns: revoking the URL
+  // right away makes the button do nothing on the iPhone.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 type FoundCourse = Extract<CourseMatch, { status: "found" }>;

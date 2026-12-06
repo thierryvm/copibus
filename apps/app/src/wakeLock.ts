@@ -22,7 +22,12 @@ export interface WakeLockController {
   enable(): Promise<void>;
   disable(): Promise<void>;
   subscribe(listener: () => void): () => void;
-  dispose(): void;
+  /**
+   * Starts taking the lock back each time the page returns to the foreground.
+   * The returned function stops that and releases the lock; `watch` may be
+   * called again afterwards (React StrictMode mounts effects twice).
+   */
+  watch(): () => void;
 }
 
 export function createWakeLockController(env: WakeLockEnv): WakeLockController {
@@ -68,10 +73,6 @@ export function createWakeLockController(env: WakeLockEnv): WakeLockController {
     }
   }
 
-  const stopWatching = env.onVisibilityChange(() => {
-    if (env.isVisible()) void acquire();
-  });
-
   return {
     state: () => current,
     async enable() {
@@ -91,14 +92,19 @@ export function createWakeLockController(env: WakeLockEnv): WakeLockController {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    dispose() {
-      stopWatching();
-      listeners.clear();
-      wanted = false;
-      generation++;
-      const s = sentinel;
-      sentinel = null;
-      if (s && !s.released) void s.release();
+    watch() {
+      const stopWatching = env.onVisibilityChange(() => {
+        if (env.isVisible()) void acquire();
+      });
+      return () => {
+        stopWatching();
+        wanted = false;
+        generation++;
+        const s = sentinel;
+        sentinel = null;
+        if (env.wakeLock) set("off");
+        if (s && !s.released) void s.release();
+      };
     },
   };
 }

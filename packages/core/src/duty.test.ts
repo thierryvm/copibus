@@ -237,6 +237,12 @@ describe("firstDutyDate", () => {
     expect(firstDutyDate([dated("20270104")], "20261230")).toBe("20270104");
   });
 
+  it("includes the last day of the horizon", () => {
+    // 6 + 14 = 20 December, the last day looked at.
+    expect(firstDutyDate([dated("20261220")], "20261206")).toBe("20261220");
+    expect(firstDutyDate([dated("20261221")], "20261206")).toBeNull();
+  });
+
   it("returns null when nothing applies within the horizon", () => {
     expect(firstDutyDate([dated("20270301")], "20261206")).toBeNull();
     expect(firstDutyDate([], "20261206")).toBeNull();
@@ -258,8 +264,10 @@ describe("plannedService", () => {
     expect(plannedService([dated("202", "20261207"), dated("203", "20261207")], "20261207")).toBeNull();
   });
 
-  it("keeps one service read twice the same day", () => {
+  it("returns null when one service is read twice the same day", () => {
+    // selectDutyVersion reports this case as ambiguous: preselecting it
+    // would only open an error, so the driver picks instead.
     const again: DutyVersion = { ...dated("203", "20261209"), id: "203-20261209-b" };
-    expect(plannedService([dated("203", "20261209"), again], "20261209")).toBe("203");
+    expect(plannedService([dated("203", "20261209"), again], "20261209")).toBeNull();
   });
 });

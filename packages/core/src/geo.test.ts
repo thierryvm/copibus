@@ -114,6 +114,16 @@ describe("dayGpx", () => {
     expect(gpx.match(/<wpt /g)).toHaveLength(4);
   });
 
+  it("keeps the stops of a course whose shape is unknown, without a track", () => {
+    const gpx = dayGpx("Service 203", [
+      { course: "64-18", title: "12:45 64-18", line: L, stops: [stopAt("A", null, 45_900), stopAt("B", null, 46_800)] },
+      { course: "65-3", title: "13:20 65-3", line: [], stops: [stopAt("B", null, 48_000), stopAt("C", null, 49_200)] },
+    ]);
+    expect(gpx.match(/<trk>/g)).toHaveLength(1);
+    expect(gpx).not.toContain("<trk><name>13:20 65-3</name>");
+    expect(gpx).toContain("<name>Terminus 65-3 13:40 · C</name>");
+  });
+
   it("writes an empty but valid file for a day with no course found", () => {
     const gpx = dayGpx("Vide", []);
     expect(gpx).not.toContain("<trk>");

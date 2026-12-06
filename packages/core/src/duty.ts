@@ -167,12 +167,13 @@ function mayWorkOn(versions: readonly DutyVersion[], ymd: string): boolean {
 
 /**
  * The first date from `ymd` on (included) that some version could apply to,
- * looking at most `horizon` days ahead; null when none does. Used to open the
+ * looking at most `horizon` days ahead (`ymd + horizon` included); null when
+ * none does. Used to open the
  * app on the next working day rather than on an empty Sunday.
  */
 export function firstDutyDate(versions: readonly DutyVersion[], ymd: string, horizon = 14): string | null {
   let day = ymd;
-  for (let i = 0; i < horizon; i++) {
+  for (let i = 0; i <= horizon; i++) {
     if (mayWorkOn(versions, day)) return day;
     day = nextYmd(day);
   }
@@ -180,13 +181,14 @@ export function firstDutyDate(versions: readonly DutyVersion[], ymd: string, hor
 }
 
 /**
- * The service planned for a date: the only one with a version read for that
- * exact date. Null when no dated version exists, or when several services
- * have one: the driver then picks.
+ * The service planned for a date: the one with the only version read for
+ * that exact date. Null when no version is dated that day, or when several
+ * are (two services, or one service read twice, which selectDutyVersion
+ * reports as ambiguous): the driver then picks.
  */
 export function plannedService(versions: readonly DutyVersion[], ymd: string): string | null {
-  const services = new Set(versions.filter((v) => v.date === ymd).map((v) => v.service));
-  return services.size === 1 ? ([...services][0] ?? null) : null;
+  const dated = versions.filter((v) => v.date === ymd);
+  return dated.length === 1 ? (dated[0]?.service ?? null) : null;
 }
 
 export interface VehicleChange {

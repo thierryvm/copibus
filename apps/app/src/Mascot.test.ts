@@ -11,3 +11,10 @@ describe("nextMouthOpening", () => {
     expect(nextMouthOpening(true, () => 0.999)).toBeCloseTo(0.9995);
   });
 });
+
+describe("assistant name", () => {
+  it("defaults to EVE", async () => {
+    const { NAME } = await import("./Mascot.tsx");
+    expect(NAME).toBe("EVE");
+  });
+});

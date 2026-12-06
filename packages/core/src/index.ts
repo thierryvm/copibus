@@ -29,3 +29,18 @@ export type {
   StopTime,
   Trip,
 } from "./network.ts";
+export { DAY_CODES, parseTecServiceId, dayCodeOn, selectDutyVersion, vehicleChanges } from "./duty.ts";
+export type {
+  DayCode,
+  TecServiceId,
+  DayCodeResult,
+  DutyEntry,
+  DutyVersion,
+  DutySelection,
+  VehicleChange,
+} from "./duty.ts";
+export { DUTY_FILE_FORMAT, parseDutyFile, dutyServices } from "./dutyFile.ts";
+export { parseCourse, findCourseTrip } from "./course.ts";
+export type { CourseRef, CourseMatch } from "./course.ts";
+export { haversine, bearing, pointAlong, headingAlong, streetViewUrl, stopLabel, gpxDocument, tripGpx, gpxFileName } from "./geo.ts";
+export type { LatLon, GpxPoint } from "./geo.ts";

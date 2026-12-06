@@ -9,6 +9,8 @@
   --accent: #22d3ee;
   --accent-ink: #032029;
   --danger: #f87171;
+  --ok: #4ade80;
+  --warn: #fbbf24;
   --radius: 16px;
   --tabbar-h: 72px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -99,6 +101,11 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 }
 .mascot::after { content: ""; position: absolute; inset: -5px; border-radius: calc(var(--r) + 5px); pointer-events: none; }
 .mascot:focus-visible { outline: 2px solid #8be8ff; outline-offset: 3px; }
+.mascot:active { scale: 0.94; filter: brightness(1.15); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 .mascot.s-repos { animation: m-breathe 3.2s ease-in-out infinite; }
 .mascot.s-ecoute::after { border: 2px solid var(--glow); animation: m-ring 1.6s ease-out infinite; }
 .mascot.s-parle { animation: m-talk 0.9s ease-in-out infinite; }
@@ -121,6 +128,7 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
   .mascot, .mascot::after { animation: none !important; }
   .mascot img { transition: none; }
   .mascot .mouth i { transition: none; transform: scaleY(0.7) !important; }
+  .mascot:active { scale: none; opacity: 0.8; }
 }
 
 .small { font-size: 0.85rem; }
@@ -153,9 +161,48 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 .stops li { display: flex; gap: 14px; padding: 6px 0; }
 .attribution { margin-top: 24px; }
 
+/* Today: duty sheet */
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.field input {
+  min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.service-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.service-picker .line-chip { min-width: 64px; justify-content: center; font-weight: 700; }
+.danger { color: var(--danger); }
+.duty-import { margin-top: 20px; }
+.duty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.btn-file { display: inline-flex; align-items: center; cursor: pointer; }
+.btn-file input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.duty { padding: 12px; }
+.duty-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.duty-number { font-size: 1.25rem; font-weight: 800; }
+.steps { list-style: none; margin: 0 0 12px; padding: 0; }
+.step { display: grid; grid-template-columns: 5.2em 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.step-time { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.step-body p { margin: 0 0 6px; line-height: 1.45; }
+.step-body p:last-child { margin-bottom: 0; }
+.kind { font-size: 0.75rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--surface-2); }
+.kind-com { color: var(--accent); }
+.kind-hlp { color: var(--warn); }
+.kind-break, .kind-end { color: var(--muted); }
+.note { padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 6px; }
+.warn { padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--surface-2); border-radius: 6px; }
+.green-card { margin-bottom: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+.green-card p { margin: 0; }
+.green-card strong { color: var(--ok); }
+.course { margin-top: 6px; }
+.course-head { display: flex; align-items: center; gap: 10px; }
+.course-ends { list-style: none; margin: 6px 0; padding: 0; }
+.course-ends li { display: flex; gap: 12px; padding: 6px 0; }
+.sv-link { display: inline-block; min-height: 32px; padding-top: 4px; color: var(--accent); font-size: 0.9rem; }
+.trace { display: block; width: 100%; max-height: 300px; margin: 4px 0 8px; background: var(--surface-2); border-radius: 12px; }
+
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
   .btn:active, .tab:active { transform: none; opacity: 0.7; }
 }
+.screen-on { margin-bottom: 16px; }
+.screen-on .btn { margin: 4px 0 8px; }

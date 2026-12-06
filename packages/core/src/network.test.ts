@@ -129,11 +129,11 @@ function samplePackage(): LinePackage {
     time_profiles: [[0, [900, 60]]],
     headsigns: ["AYWAILLE Gare SNCB"],
     services: [schoolWeek, holidayWeek, christmasDay],
-    trips_columns: ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id"],
+    trips_columns: ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "short_name"],
     trips: [
-      [0, 0, 86_100, 0, 0, "B1", "late"], // 23:55, arrives past midnight
-      [0, 0, 25_920, 0, 0, "B1", "early"], // 07:12
-      [0, 0, 30_000, 2, 0, "B2", "christmas"],
+      [0, 0, 86_100, 0, 0, "B1", "late", "47"], // 23:55, arrives past midnight
+      [0, 0, 25_920, 0, 0, "B1", "early", "3"], // 07:12
+      [0, 0, 30_000, 2, 0, "B2", "christmas", null],
     ],
   };
 }
@@ -147,6 +147,12 @@ describe("tripsOn", () => {
     expect(lastStop?.departure).toBe(87_060);
     expect(trips[1]?.headsign).toBe("AYWAILLE Gare SNCB");
     expect(lastStop?.stop.quai).toBe("1");
+  });
+
+  it("carries the course number printed on service sheets", () => {
+    const trips = tripsOn(samplePackage(), "20261207");
+    expect(trips.map((t) => t.shortName)).toEqual(["3", "47"]);
+    expect(tripsOn(samplePackage(), "20261225")[0]?.shortName).toBeNull();
   });
 
   it("switches to the holiday timetable on Christmas Day", () => {
@@ -201,13 +207,38 @@ describe("parseLinePackage", () => {
 
   it("rejects a trip pointing at a missing service", () => {
     const pkg = samplePackage();
-    const bad = { ...pkg, trips: [[0, 0, 100, 9, 0, "B", "t"]] };
+    const bad = { ...pkg, trips: [[0, 0, 100, 9, 0, "B", "t", null]] };
     expect(() => parseLinePackage(bad)).toThrow(/references/);
   });
 
   it("rejects a profile that does not match its pattern", () => {
     const pkg = samplePackage();
     expect(() => parseLinePackage({ ...pkg, time_profiles: [[0]] })).toThrow(/profile/);
+  });
+
+  it("rejects a package from the previous format, without course numbers", () => {
+    const pkg = samplePackage();
+    const old = {
+      ...pkg,
+      format: "copibus-line-package/1",
+      trips_columns: pkg.trips_columns.slice(0, 7),
+      trips: pkg.trips.map((t) => t.slice(0, 7)),
+    };
+    expect(() => parseLinePackage(old)).toThrow(/unknown format/);
+    expect(() => parseLinePackage({ ...old, format: LINE_PACKAGE_FORMAT })).toThrow(/trips_columns/);
+  });
+
+  it("rejects a course number that is empty or not text", () => {
+    const pkg = samplePackage();
+    for (const shortName of ["", 3]) {
+      const trips = [[0, 0, 100, 0, 0, "B", "t", shortName]];
+      expect(() => parseLinePackage({ ...pkg, trips })).toThrow(/short_name/);
+    }
+  });
+
+  it("rejects a trip row missing its course column", () => {
+    const pkg = samplePackage();
+    expect(() => parseLinePackage({ ...pkg, trips: [[0, 0, 100, 0, 0, "B", "t"]] })).toThrow(/trip row/);
   });
 
   it("rejects a pattern without stops", () => {
@@ -229,8 +260,8 @@ describe("parseLinePackage", () => {
 
   it("rejects a trip index that is not a whole number", () => {
     const pkg = samplePackage();
-    expect(() => parseLinePackage({ ...pkg, trips: [["0", 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
-    expect(() => parseLinePackage({ ...pkg, trips: [[0.5, 0, 100, 0, 0, "B", "t"]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [["0", 0, 100, 0, 0, "B", "t", null]] })).toThrow(/indexes/);
+    expect(() => parseLinePackage({ ...pkg, trips: [[0.5, 0, 100, 0, 0, "B", "t", null]] })).toThrow(/indexes/);
   });
 
   it("rejects a headsign that is not text", () => {

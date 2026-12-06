@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
+import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { useOnline } from "./useOnline.ts";
-import { useToday } from "./useToday.ts";
 
 type Tab = "today" | "map" | "lines" | "me";
 
@@ -50,21 +50,6 @@ function Icon({ d }: { d: string }) {
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d={d} />
     </svg>
-  );
-}
-
-const dateFormat = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
-
-function Today() {
-  const today = useToday();
-  return (
-    <section aria-labelledby="today-title">
-      <p className="eyebrow">{dateFormat.format(today)}</p>
-      <h1 id="today-title">Mon service</h1>
-      <div className="card">
-        <p className="muted">Le service du jour arrive dans la prochaine version.</p>
-      </div>
-    </section>
   );
 }
 

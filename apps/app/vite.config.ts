@@ -30,7 +30,31 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,jpg,webmanifest,json}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,webmanifest,json}"],
+        // The map library is large; precache it so driving mode opens without network.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            // Map tiles: keep the ones already seen so a known route still shows in a dead zone.
+            urlPattern: ({ url }) => url.origin === "https://tiles.openfreemap.org" && url.pathname.endsWith(".pbf"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "map-tiles",
+              expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Style, fonts and sprites: small, change rarely.
+            urlPattern: ({ url }) => url.origin === "https://tiles.openfreemap.org",
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "map-style",
+              expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,

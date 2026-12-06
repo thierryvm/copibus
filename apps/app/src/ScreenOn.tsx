@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { browserWakeLockEnv, createWakeLockController, type WakeLockController, type WakeLockState } from "./wakeLock.ts";
 
-function useWakeLock(): { state: WakeLockState; controller: WakeLockController } {
+export function useWakeLock(): { state: WakeLockState; controller: WakeLockController } {
   const [controller] = useState(() => createWakeLockController(browserWakeLockEnv()));
   useEffect(() => controller.watch(), [controller]);
   const state = useSyncExternalStore(controller.subscribe, controller.state, controller.state);

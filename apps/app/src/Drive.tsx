@@ -1,0 +1,674 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import {
+  OFF_ROUTE_M,
+  distanceToStop,
+  driveSteps,
+  formatDistance,
+  formatClock,
+  headingAlong,
+  nextStopIndex,
+  isApproaching,
+  pointAlong,
+  projectOnLine,
+  stepAt,
+  stopLabel,
+  stopsAlong,
+  spokenDistance,
+  splitLine,
+  streetViewUrl,
+  type DayLeg,
+  type DriveStep,
+  type LatLon,
+  type StopTime,
+} from "@copibus/core";
+import { useWakeLock } from "./ScreenOn.tsx";
+import { sayNow as say } from "./Mascot.tsx";
+import { secondsSinceMidnight, wallClock } from "./clock.ts";
+
+// The map worker is served from our own origin (CSP worker-src 'self').
+setWorkerUrl(workerUrl);
+
+/** Free vector tiles, no key, no cookie. The OSM attribution must stay visible. */
+/** Light by default (streets and names readable); dark on demand for night driving. */
+const STYLE_DAY = "https://tiles.openfreemap.org/styles/liberty";
+const STYLE_NIGHT = "https://tiles.openfreemap.org/styles/dark";
+/** A strong blue with a white edge stands out on both backgrounds. */
+const ROUTE_COLOR = "#1660ff";
+const DONE_COLOR = "#8a94a6";
+const START_COLOR = "#16a34a";
+const END_COLOR = "#dc2626";
+
+/** A white chevron pointing east, drawn on a canvas: MapLibre turns it along the line. */
+function arrowImage(): ImageData | null {
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) return null;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 5;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(11, 8);
+  g.lineTo(21, 16);
+  g.lineTo(11, 24);
+  g.stroke();
+  return g.getImageData(0, 0, size, size);
+}
+const NIGHT_KEY = "copibus.drive.night";
+/** Simulated time runs this many times faster than the real clock. */
+const SIM_SPEED = 8;
+/** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
+const POOR_ACCURACY_M = 30;
+/** Remembered on the phone: whether every stop is announced, not only the terminus. */
+const EVERY_STOP_KEY = "copibus.drive.everyStop";
+
+function isSpeaking(): boolean {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  return synth !== undefined && (synth.speaking || synth.pending);
+}
+
+/** One found course of the day, with what the driver sees on the bus front. */
+export interface DriveLeg extends DayLeg {
+  readonly route: { readonly shortName: string; readonly color: string; readonly textColor: string } | null;
+  readonly headsign: string;
+}
+
+interface Fix {
+  readonly pos: LatLon;
+  readonly accuracy: number;
+  /** Compass heading from the GPS when moving, else null. */
+  readonly heading: number | null;
+  /** Projection on the current course line, for the step it was computed for. */
+  readonly step: number;
+  readonly along: number | null;
+  readonly off: number | null;
+}
+
+type GpsState = "waiting" | "ok" | "denied" | "unavailable";
+
+
+/** Weekday and date of a service day, for a drive opened ahead of time. */
+const dayLabel = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
+const ymdDate = (ymd: string) => new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
+
+/** "dans 25 min", "dans 2 h 05", or the day when it is not today. */
+function untilLabel(seconds: number, ymd: string, todayYmd: string): string {
+  if (ymd !== todayYmd) return dayLabel.format(ymdDate(ymd));
+  const min = Math.max(0, Math.round(seconds / 60));
+  if (min < 60) return `dans ${min} min`;
+  return `dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+const localYmd = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const spokenClock = (sec: number): string => formatClock(sec).replace(":", " heures ");
+
+/** Position along the line the timetable puts the bus at, for the simulation. */
+function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], nowSec: number): number | null {
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    const a = alongs[i];
+    if (!s || a === undefined) continue;
+    if (nowSec < s.arrival) {
+      const prev = stops[i - 1];
+      const pa = alongs[i - 1];
+      if (!prev || pa === undefined) return a;
+      const span = s.arrival - prev.departure;
+      const f = span > 0 ? (nowSec - prev.departure) / span : 1;
+      return pa + (a - pa) * Math.min(1, Math.max(0, f));
+    }
+    if (nowSec <= s.departure) return a;
+  }
+  const last = alongs[alongs.length - 1];
+  return last ?? null;
+}
+
+function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
+  if (step.kind === "course") return atTerminus ? { label: "Terminus", tone: "pause" } : { label: "En ligne", tone: "line" };
+  if (step.kind === "transfer") {
+    return step.empty ? { label: "À vide · pas de voyageurs", tone: "empty" } : { label: "Coupure au terminus", tone: "pause" };
+  }
+  return { label: "Fin de service", tone: "pause" };
+}
+
+/** The few GeoJSON shapes this screen draws (the full types are not a direct dependency). */
+type Geometry = { type: "LineString"; coordinates: [number, number][] } | { type: "Point"; coordinates: [number, number] };
+interface Feature {
+  type: "Feature";
+  properties: Record<string, string | number | boolean>;
+  geometry: Geometry;
+}
+const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
+const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
+
+export default function Drive({ legs, ymd, service, onClose }: { legs: readonly DriveLeg[]; ymd: string; service: string; onClose: () => void }) {
+  const steps = useMemo(() => driveSteps(legs), [legs]);
+  const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [sim, setSim] = useState<{ base: number; t0: number } | null>(null);
+  const [manual, setManual] = useState<number | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [everyStop, setEveryStop] = useState(() => localStorage.getItem(EVERY_STOP_KEY) === "1");
+  const [night, setNight] = useState(() => localStorage.getItem(NIGHT_KEY) === "1");
+  const [menu, setMenu] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const [gps, setGps] = useState<GpsState>("waiting");
+  const [fix, setFix] = useState<Fix | null>(null);
+  const [mapError, setMapError] = useState(false);
+  /** A stop the driver tapped on the map, for its Street View preview (step index, stop index). */
+  const [picked, setPicked] = useState<{ step: number; stop: number } | null>(null);
+
+  const nowSec = sim ? sim.base + ((nowMs - sim.t0) / 1000) * SIM_SPEED : secondsSinceMidnight(ymd, nowMs);
+  const timeIdx = stepAt(steps, nowSec);
+  const idx = Math.min(manual ?? timeIdx, steps.length - 1);
+  const step = steps[idx];
+  const leg = step?.kind === "course" ? step.leg : null;
+  const alongs = useMemo((): readonly number[] => (leg ? (alongsByLeg.get(leg) ?? []) : []), [leg, alongsByLeg]);
+
+  // Where the bus is along the current course: simulated from the timetable,
+  // or from the last GPS fix when it was matched to this step.
+  // A fix vaguer than POOR_ACCURACY_M (Wi-Fi or network location, a PC) is shown
+  // but never used: no progress, no announcement, no "off route" from it.
+  const rough = !sim && fix !== null && fix.accuracy > POOR_ACCURACY_M;
+  const usable = !sim && fix !== null && !rough && fix.step === idx;
+  const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable ? fix.along : null) : null;
+  const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
+  const nextIdx = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
+  const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
+  const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
+  // Opened before the day's first departure (possibly the day before): say so
+  // plainly instead of showing the first course as if it were running.
+  const firstStart = steps[0]?.start;
+  const before = !sim && manual === null && firstStart !== undefined && nowSec < firstStart;
+  const atTerminus = leg !== null && (nextIdx === null || nextIdx === leg.stops.length - 1) && along !== null && alongs.length > 0 && along >= (alongs[alongs.length - 1] ?? 0) - 30;
+
+  const busPos: LatLon | null = !sim
+    ? (fix?.pos ?? null)
+    : leg && along !== null
+      ? pointAlong(leg.line, along)
+      : step?.kind === "transfer"
+        ? [step.from.stop.lat, step.from.stop.lon]
+        : null;
+  // Effects key on the coordinates, not on a fresh array each render.
+  const busLat = busPos ? busPos[0] : null;
+  const busLon = busPos ? busPos[1] : null;
+  const busHeading = sim ? (leg && along !== null ? headingAlong(leg.line, along) : null) : (fix?.heading ?? (leg && along !== null ? headingAlong(leg.line, along) : null));
+
+  // Clock: once a second, or faster while simulating so the bus glides.
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), sim ? 250 : 1000);
+    return () => window.clearInterval(id);
+  }, [sim]);
+
+  // Keep the screen on while driving mode is open.
+  const { controller: wakeLock } = useWakeLock();
+  useEffect(() => {
+    void wakeLock.enable();
+    return () => void wakeLock.disable();
+  }, [wakeLock]);
+
+  // Escape leaves driving mode (keyboard on a PC); an open menu or stop card closes first.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (menu) setMenu(false);
+      else if (picked !== null) setPicked(null);
+      else onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu, picked, onClose]);
+
+  // The page behind the overlay must not scroll under the driver's thumb.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  // The GPS callback needs the current step and line without restarting the watch.
+  const ctxRef = useRef<{ idx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, line: null, fix: null });
+  useEffect(() => {
+    ctxRef.current = { idx, line: leg?.line ?? null, fix };
+  });
+
+  useEffect(() => {
+    if (sim) return;
+    const geo = navigator.geolocation as Geolocation | undefined;
+    if (!geo) {
+      const id = window.setTimeout(() => setGps("unavailable"), 0);
+      return () => window.clearTimeout(id);
+    }
+    const id = geo.watchPosition(
+      (p) => {
+        const { idx: stepIdx, line, fix: last } = ctxRef.current;
+        const pos: LatLon = [p.coords.latitude, p.coords.longitude];
+        const hint = last?.step === stepIdx && last.along !== null ? last.along : undefined;
+        const proj = line && line.length > 1 ? projectOnLine(line, pos, hint) : null;
+        const moving = p.coords.speed !== null && p.coords.speed > 2;
+        setGps("ok");
+        setFix({
+          pos,
+          accuracy: p.coords.accuracy,
+          heading: moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null,
+          step: stepIdx,
+          along: proj ? proj.along : null,
+          off: proj ? proj.off : null,
+        });
+      },
+      (err) => setGps(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable"),
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
+    );
+    return () => geo.clearWatch(id);
+  }, [sim]);
+
+  // Voice. Paused means nothing at all is said. By default only what changes the
+  // driver's work is announced (course, coupure, end, terminus); every stop is an option.
+  // A stop announcement never cuts or queues behind another one, and keeps a gap.
+  const muteRef = useRef(muted);
+  const lastStopSaidRef = useRef("");
+  useEffect(() => {
+    muteRef.current = muted;
+    if (muted) window.speechSynthesis?.cancel();
+  }, [muted]);
+  useEffect(() => {
+    localStorage.setItem(EVERY_STOP_KEY, everyStop ? "1" : "0");
+  }, [everyStop]);
+  useEffect(() => {
+    localStorage.setItem(NIGHT_KEY, night ? "1" : "0");
+  }, [night]);
+  // Leaving the driving screen silences the voice.
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  // Each step is announced once: the key, not the object, says whether it is new,
+  // so a re-render with an equal step never repeats the sentence.
+  const lastStepSaidRef = useRef("");
+  useEffect(() => {
+    if (!step || muteRef.current) return;
+    const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
+    if (lastStepSaidRef.current === stepKey) return;
+    lastStepSaidRef.current = stepKey;
+    if (step.kind === "course") {
+      const first = step.leg.stops[0];
+      const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
+      say(`Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}`);
+    } else if (step.kind === "transfer") {
+      say(
+        step.empty
+          ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
+          : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`,
+      );
+    } else {
+      say("Fin de service. Bon retour.");
+    }
+  }, [step, idx]);
+  // A stop is announced once, only as the bus approaches it (about 30 s ahead,
+  // 200 to 600 m depending on the road). The terminus always; other stops on demand.
+  // While the voice is busy it waits, so nothing piles up.
+  const approaching = leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  useEffect(() => {
+    if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
+    const key = `${idx}:${nextIdx}`;
+    if (lastStopSaidRef.current === key) return;
+    const last = nextIdx === leg.stops.length - 1;
+    if (!last && !everyStop) return;
+    if (isSpeaking()) return;
+    lastStopSaidRef.current = key;
+    const metres = distanceToStop(alongs, nextIdx, along);
+    say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.`);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along]);
+
+  // Map: created once per style (day or night); its sources follow the step and the bus.
+  const mapBox = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibre | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  useEffect(() => {
+    const container = mapBox.current;
+    if (!container) return;
+    let map: MapLibre;
+    try {
+      map = new MapLibre({
+        container,
+        style: night ? STYLE_NIGHT : STYLE_DAY,
+        center: [5.7, 50.55],
+        zoom: 11,
+        attributionControl: { compact: true },
+        pitchWithRotate: false,
+      });
+    } catch {
+      const id = window.setTimeout(() => setMapError(true), 0);
+      return () => window.clearTimeout(id);
+    }
+    mapRef.current = map;
+    // Log only the error kind: the message can hold a tile URL, which reveals the position.
+    map.on("error", () => console.warn("map error"));
+    map.on("load", () => {
+      // MapLibre opens the compact attribution expanded; fold it to its (i) button so it does not cover the map.
+      map
+        .getContainer()
+        .querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")
+        ?.classList.remove("maplibregl-compact-show");
+      map.addSource("route-done", { type: "geojson", data: featureCollection([]) });
+      map.addSource("route", { type: "geojson", data: featureCollection([]) });
+      map.addSource("stops", { type: "geojson", data: featureCollection([]) });
+      map.addSource("bus", { type: "geojson", data: featureCollection([]) });
+      // The part already driven, grey and thin, under the part still ahead.
+      map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
+      map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
+      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 } });
+      // Chevrons along the part ahead show which way the course runs.
+      const arrow = arrowImage();
+      if (arrow) {
+        map.addImage("route-arrow", arrow, { pixelRatio: 2 });
+        map.addLayer({
+          id: "route-arrows",
+          type: "symbol",
+          source: "route",
+          layout: {
+            "symbol-placement": "line",
+            "symbol-spacing": 70,
+            "icon-image": "route-arrow",
+            "icon-rotation-alignment": "map",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+      }
+      // Stops: first in green, terminus in red, the next one in yellow; the
+      // others shrink to small dots when the map is zoomed out, and the ones
+      // already served turn grey.
+      const big: ExpressionSpecification = ["any", ["get", "next"], ["==", ["get", "role"], "start"], ["==", ["get", "role"], "end"]];
+      map.addLayer({
+        id: "stops",
+        type: "circle",
+        source: "stops",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 7, 2], 15, ["case", big, 10, 5]],
+          "circle-color": [
+            "case",
+            ["get", "next"],
+            "#fbbf24",
+            ["==", ["get", "role"], "start"],
+            START_COLOR,
+            ["==", ["get", "role"], "end"],
+            END_COLOR,
+            ["get", "passed"],
+            DONE_COLOR,
+            "#05070d",
+          ],
+          "circle-stroke-color": ["case", ["get", "next"], "#05070d", "#ffffff"],
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 2.5, 1], 15, 2.5],
+        },
+      });
+      map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 } });
+      setMapReady(true);
+    });
+    // A pan by the driver's finger stops the camera from following the bus.
+    map.on("dragstart", () => setFollow(false));
+    // A tap near a stop opens its card. The dots are small: search a finger-sized box.
+    map.on("click", (e) => {
+      if (!map.getLayer("stops")) return;
+      const r = 22;
+      const hits = map.queryRenderedFeatures(
+        [
+          [e.point.x - r, e.point.y - r],
+          [e.point.x + r, e.point.y + r],
+        ],
+        { layers: ["stops"] },
+      );
+      const i = hits[0]?.properties.i;
+      if (typeof i === "number") setPicked({ step: ctxRef.current.idx, stop: i });
+    });
+    return () => {
+      mapRef.current = null;
+      setMapReady(false);
+      map.remove();
+    };
+  }, [night]);
+
+  // Route and stops of the current step; the camera frames them when there is no bus to follow.
+  const line = useMemo((): readonly LatLon[] => {
+    if (step?.kind === "course") return step.leg.line;
+    if (step?.kind === "transfer") return [[step.from.stop.lat, step.from.stop.lon], [step.to.stop.lat, step.to.stop.lon]];
+    return [];
+  }, [step]);
+  const lineStops = useMemo((): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : []), [step]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    (map.getSource("stops") as GeoJSONSource | undefined)?.setData(
+      featureCollection(
+        lineStops.map((s, i) => ({
+          type: "Feature",
+          properties: {
+            i,
+            next: step?.kind === "transfer" || i === nextIdx,
+            role: step?.kind !== "course" ? "stop" : i === 0 ? "start" : i === lineStops.length - 1 ? "end" : "stop",
+            passed: nextIdx !== null && i < nextIdx,
+          },
+          geometry: { type: "Point", coordinates: [s.stop.lon, s.stop.lat] },
+        })),
+      ),
+    );
+  }, [mapReady, line, lineStops, nextIdx, step]);
+
+  // The route, cut where the bus is: driven part grey, the rest blue with chevrons.
+  // Rounded to 10 m so the map is not redrawn for every small GPS move.
+  const cutAt = step?.kind === "course" && along !== null ? Math.round(along / 10) * 10 : null;
+  const parts = useMemo(() => splitLine(line, cutAt), [line, cutAt]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    const asLine = (pts: readonly LatLon[]) =>
+      featureCollection(pts.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(lonLat) } }] : []);
+    (map.getSource("route-done") as GeoJSONSource | undefined)?.setData(asLine(parts.done));
+    (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.ahead));
+  }, [mapReady, parts]);
+
+  const framedRef = useRef(-1);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || framedRef.current === idx) return;
+    // While the camera follows the bus, the step counts as framed: a later pan
+    // by the driver must not be undone by a jump to the whole route.
+    if (busLat !== null && follow) {
+      framedRef.current = idx;
+      return;
+    }
+    const pts = line.length > 0 ? line : lineStops.map((s): LatLon => [s.stop.lat, s.stop.lon]);
+    if (pts.length === 0) return;
+    framedRef.current = idx;
+    let [s, w, n, e] = [90, 180, -90, -180];
+    for (const [lat, lon] of pts) {
+      s = Math.min(s, lat);
+      n = Math.max(n, lat);
+      w = Math.min(w, lon);
+      e = Math.max(e, lon);
+    }
+    map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0 });
+  }, [mapReady, idx, line, lineStops, busLat, follow]);
+
+  // The bus and, while following, the camera: bus low on the screen, facing the road.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    (map.getSource("bus") as GeoJSONSource | undefined)?.setData(
+      featureCollection(busLat !== null && busLon !== null ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [busLon, busLat] } }] : []),
+    );
+    if (busLat === null || busLon === null || !follow) return;
+    const h = map.getContainer().clientHeight;
+    map.easeTo({
+      center: [busLon, busLat],
+      zoom: 17,
+      bearing: busHeading ?? map.getBearing(),
+      pitch: 45,
+      padding: { top: Math.round(h * 0.45), bottom: 0, left: 0, right: 0 },
+      duration: sim ? 250 : 900,
+      easing: (t) => t,
+    });
+  }, [mapReady, busLat, busLon, busHeading, follow, sim]);
+
+  if (!step) return null;
+
+  const pickedStop = picked && picked.step === idx ? lineStops[picked.stop] : undefined;
+  const pickedAlong = pickedStop && leg && picked ? alongs[picked.stop] : undefined;
+  // Face the road as the bus arrives at the stop.
+  const pickedHeading = leg && pickedAlong !== undefined ? headingAlong(leg.line, Math.max(0, pickedAlong - 25)) : null;
+
+  const mode = before ? { label: "Avant le service", tone: "pause" as const } : modeOf(step, atTerminus);
+  const badge = leg?.route ?? null;
+  const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
+  const destination =
+    step.kind === "course" ? `→ ${step.leg.headsign}` : step.kind === "transfer" ? `vers ${stopLabel(step.to.stop)}` : `Service ${service} terminé`;
+
+  const startSim = (at: number) => {
+    setManual(null);
+    setFix(null);
+    setFollow(true);
+    setSim({ base: at, t0: Date.now() });
+  };
+  const goTo = (target: number) => {
+    const t = steps[Math.max(0, Math.min(steps.length - 1, target))];
+    if (!t) return;
+    if (sim) startSim(t.start - 20);
+    else {
+      // Looking ahead or back: show that step's route and stops, not the bus.
+      setManual(steps.indexOf(t));
+      setFollow(false);
+      framedRef.current = -1;
+    }
+  };
+
+  return (
+    <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
+      <header className={`drive-top tone-${mode.tone}`}>
+        <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le mode conduite et revenir à l'accueil">
+          <span aria-hidden="true">←</span>
+          <span className="drive-exit-text">Retour</span>
+        </button>
+        {badge ? (
+          <span className="drive-badge" style={{ background: `#${badge.color}`, color: `#${badge.textColor}` }}>
+            {badge.shortName}
+          </span>
+        ) : (
+          <span className="drive-badge drive-badge-empty" aria-hidden="true">
+            {step.kind === "end" ? "■" : "…"}
+          </span>
+        )}
+        <div className="drive-head">
+          <p className="drive-mode">{mode.label}</p>
+          <p className="drive-dest">{destination}</p>
+        </div>
+        <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
+          {sim ? `Simulation ×${SIM_SPEED}` : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
+          <span className="clock">{formatClock(wallClock(nowSec))}</span>
+        </span>
+      </header>
+
+      <div className="drive-map">
+        <div ref={mapBox} className="drive-map-canvas" />
+        {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
+        {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {pickedStop && (
+          <div className="drive-stopcard" role="dialog" aria-label={`Arrêt ${pickedStop.stop.name}`}>
+            <p className="drive-stopcard-name">{stopLabel(pickedStop.stop)}</p>
+            <p className="muted small clock">{formatClock(pickedStop.departure)}</p>
+            <a className="btn btn-big" href={streetViewUrl(pickedStop.stop.lat, pickedStop.stop.lon, pickedHeading)} target="_blank" rel="noopener noreferrer">
+              Voir l'arrêt (Street View)
+            </a>
+            <p className="muted small">S'ouvre dans Google Maps. À regarder à l'arrêt, pas en roulant.</p>
+            <button type="button" className="btn btn-ghost" onClick={() => setPicked(null)}>
+              Fermer
+            </button>
+          </div>
+        )}
+        {!follow && busPos && (
+          <button type="button" className="btn drive-recenter" onClick={() => { setManual(null); setFollow(true); }}>
+            Recentrer
+          </button>
+        )}
+      </div>
+
+      <section className="drive-next" aria-live="polite">
+        {before && firstStart !== undefined ? (
+          <>
+            <p className="drive-label">Premier départ · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
+            {step.kind === "course" && step.leg.stops[0] && <p className="drive-stop">{stopLabel(step.leg.stops[0].stop)}</p>}
+            <p className="drive-time clock">{formatClock(firstStart)}</p>
+          </>
+        ) : step.kind === "course" && nextStop ? (
+          <>
+            <p className="drive-label">{nextIdx === step.leg.stops.length - 1 ? "Terminus" : nextIdx === 0 ? "Premier arrêt" : "Prochain arrêt"}</p>
+            <p className="drive-stop">{stopLabel(nextStop.stop)}</p>
+            <p className="drive-time clock">
+              {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
+              {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
+            </p>
+          </>
+        ) : step.kind === "course" ? (
+          <>
+            <p className="drive-label">Course terminée</p>
+            {lastOfLeg && <p className="drive-stop">{stopLabel(lastOfLeg.stop)}</p>}
+          </>
+        ) : step.kind === "transfer" ? (
+          <>
+            <p className="drive-label">Prochain départ · {untilLabel(step.to.departure - nowSec, ymd, localYmd(nowMs))}</p>
+            <p className="drive-stop">{stopLabel(step.to.stop)}</p>
+            <p className="drive-time clock">{formatClock(step.to.departure)}</p>
+          </>
+        ) : (
+          <>
+            <p className="drive-label">Fin de service</p>
+            <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
+          </>
+        )}
+      </section>
+
+      <nav className="drive-actions">
+        <button type="button" className="drive-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          Menu
+        </button>
+        <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
+          Suivant
+        </button>
+        <button type="button" className="drive-btn" aria-pressed={muted} onClick={() => setMuted((m) => !m)}>
+          {muted ? "Voix en pause" : "Pause voix"}
+        </button>
+      </nav>
+
+      {menu && (
+        <div className="drive-menu" role="menu">
+          <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) setSim(null); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
+            {sim ? "Arrêter la simulation" : "Simuler cette étape (à l'arrêt)"}
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={everyStop} className="btn btn-ghost" onClick={() => { setMenu(false); setEveryStop((v) => !v); }}>
+            {everyStop ? "Annoncer seulement l'essentiel" : "Annoncer chaque arrêt"}
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked={night} className="btn btn-ghost" onClick={() => { setMenu(false); setNight((v) => !v); }}>
+            {night ? "Carte claire (jour)" : "Carte sombre (nuit)"}
+          </button>
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={manual === null} onClick={() => { setMenu(false); setManual(null); setFollow(true); }}>
+            Suivre l'heure
+          </button>
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+            Étape précédente
+          </button>
+          <button type="button" role="menuitem" className="btn btn-ghost" onClick={onClose}>
+            Quitter le mode conduite
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

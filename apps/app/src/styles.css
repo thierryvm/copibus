@@ -209,3 +209,129 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 }
 .screen-on { margin-bottom: 16px; }
 .screen-on .btn { margin: 4px 0 8px; }
+
+/* Driving mode: full screen, read at a glance, three big buttons. */
+.drive {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; grid-template-rows: auto 1fr auto auto;
+  /* minmax(0, 1fr): without it the implicit column grows to the widest child and the screen overflows. */
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--bg);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.drive-top {
+  display: flex; align-items: center; gap: 12px;
+  margin: 8px 12px 0; padding: 12px 14px;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+}
+.drive-top.tone-line { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.drive-top.tone-empty { border-color: var(--warn); }
+.drive-top.tone-pause { border-color: var(--line); }
+.drive-exit {
+  flex: none; min-width: 56px; min-height: 56px; padding: 4px 8px; border-radius: 12px;
+  display: grid; place-items: center; gap: 0; line-height: 1.1;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+  font: inherit; font-size: 1.3rem; font-weight: 700; cursor: pointer;
+}
+.drive-exit-text { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.drive-badge {
+  flex: none; min-width: 64px; height: 56px; padding: 0 10px; border-radius: 12px;
+  display: grid; place-items: center; font-size: 1.7rem; font-weight: 800;
+}
+.drive-badge-empty { background: var(--surface-2); color: var(--muted); }
+.drive-head { flex: 1; min-width: 0; }
+.drive-head p { margin: 0; }
+.drive-mode { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tone-line .drive-mode { color: var(--accent); }
+.tone-empty .drive-mode { color: var(--warn); }
+.drive-dest { font-size: 1.35rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drive-gps { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+.drive-gps .clock { font-size: 1.35rem; color: var(--text); text-align: right; }
+.gps-ok { color: var(--ok); }
+.gps-denied, .gps-unavailable { color: var(--danger); }
+.gps-sim { color: var(--warn); }
+.gps-rough { color: var(--warn); font-weight: 700; }
+
+.drive-map { position: relative; margin: 8px 12px 0; border-radius: var(--radius); overflow: hidden; background: var(--surface); min-height: 0; }
+/* Higher specificity than maplibre-gl.css (.maplibregl-map { position: relative }), which loads later with the lazy chunk. */
+.drive-map .drive-map-canvas { position: absolute; inset: 0; }
+.drive-map-msg { position: absolute; inset: auto 12px 12px; margin: 0; padding: 12px; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.drive-off {
+  position: absolute; top: 12px; left: 12px; right: 12px; margin: 0; padding: 10px 14px;
+  border-radius: 12px; background: var(--warn); color: #1a1200; font-weight: 800; font-size: 1.1rem; text-align: center;
+}
+.drive-recenter { position: absolute; right: 12px; bottom: 12px; min-height: 52px; }
+.drive-stopcard {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2;
+  display: grid; gap: 8px; padding: 14px 16px; max-width: 420px; margin: 0 auto;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.drive-stopcard p { margin: 0; }
+.drive-stopcard-name { font-weight: 800; font-size: 1.15rem; }
+
+.drive-next {
+  margin: 8px 12px 0; padding: 14px 16px;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: end;
+}
+.drive-next p { margin: 0; }
+.drive-label { grid-column: 1 / -1; font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.drive-stop { font-size: 1.7rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.drive-time { font-size: 1.7rem; color: var(--warn); }
+.drive-dist { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.drive-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; }
+.drive-btn {
+  min-height: 88px; min-width: 0; padding: 6px; border-radius: var(--radius); border: 1px solid var(--line);
+  overflow-wrap: anywhere; line-height: 1.15;
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.2rem; font-weight: 700;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+.drive-btn-main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 1.45rem; }
+.drive-btn:disabled { opacity: 0.4; }
+.drive-btn[aria-pressed="true"] { background: var(--danger); color: #1a0505; border-color: var(--danger); }
+.drive-btn:active { transform: scale(0.97); }
+
+.drive-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 112px);
+  display: grid; gap: 10px; padding: 14px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+.drive-menu .btn { min-height: 60px; font-size: 1.1rem; }
+
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.btn-go { min-height: 72px; font-size: 1.4rem; font-weight: 800; }
+.btn-go + p { margin-bottom: 12px; }
+.drive-loading { display: grid; place-items: center; color: var(--muted); font-size: 1.2rem; }
+
+/* Narrow phones (iPhone SE, small windows): shrink the top bar so the destination keeps room. */
+@media (max-width: 420px) {
+  .drive-top { gap: 8px; padding: 10px; margin: 6px 8px 0; }
+  .drive-exit { min-width: 48px; min-height: 48px; padding: 2px 4px; }
+  .drive-badge { min-width: 48px; height: 48px; padding: 0 6px; font-size: 1.35rem; }
+  .drive-mode { font-size: 0.8rem; }
+  .drive-dest { font-size: 1.1rem; }
+  .drive-gps .clock { font-size: 1.15rem; }
+  .drive-map { margin: 6px 8px 0; }
+  .drive-next { margin: 6px 8px 0; padding: 12px; }
+  .drive-stop, .drive-time { font-size: 1.4rem; }
+  .drive-actions { gap: 8px; padding: 8px 8px 10px; }
+  .drive-btn { min-height: 76px; font-size: 1.05rem; }
+  .drive-btn-main { font-size: 1.25rem; }
+}
+
+/* Wide screens (tablet landscape, PC): map on the left, a driver-sized column on the right. */
+@media (min-width: 900px) {
+  .drive {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+    grid-template-rows: auto 1fr auto;
+  }
+  .drive-map { grid-column: 1; grid-row: 1 / -1; margin: 12px 0 12px 12px; }
+  .drive-top { grid-column: 2; grid-row: 1; margin-top: 12px; }
+  .drive-next { grid-column: 2; grid-row: 2; align-self: start; }
+  .drive-actions { grid-column: 2; grid-row: 3; }
+  .drive-menu { left: auto; right: 12px; width: min(396px, calc(100% - 24px)); }
+}
+/* Attribution stays (licence), folded into MapLibre's small "i" in the top corner, away from the buttons. */
+.drive-map .maplibregl-ctrl-bottom-right { top: 0; bottom: auto; }

@@ -44,3 +44,24 @@ export { parseCourse, findCourseTrip } from "./course.ts";
 export type { CourseRef, CourseMatch } from "./course.ts";
 export { haversine, bearing, pointAlong, headingAlong, streetViewUrl, stopLabel, gpxDocument, gpxTracksDocument, tripGpx, dayGpx, gpxFileName } from "./geo.ts";
 export type { LatLon, GpxPoint, GpxTrack, DayLeg } from "./geo.ts";
+export {
+  SAME_PLACE_M,
+  PASSED_STOP_M,
+  OFF_ROUTE_M,
+  APPROACH_SECONDS,
+  APPROACH_MIN_M,
+  APPROACH_MAX_M,
+  driveSteps,
+  stepAt,
+  projectOnLine,
+  stopsAlong,
+  nextStopIndex,
+  lineLength,
+  approachDistance,
+  isApproaching,
+  distanceToStop,
+  formatDistance,
+  spokenDistance,
+  splitLine,
+} from "./drive.ts";
+export type { DriveStep, LineProjection } from "./drive.ts";

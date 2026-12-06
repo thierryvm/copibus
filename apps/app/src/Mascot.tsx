@@ -19,6 +19,21 @@ function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefin
   return voices.find((v) => v.lang === "fr-BE") ?? voices.find((v) => v.lang.startsWith("fr"));
 }
 
+/** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
+export function sayNow(text: string): void {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "fr-BE";
+  const voice = pickFrenchVoice(synth);
+  if (voice) {
+    u.voice = voice;
+    u.lang = voice.lang;
+  }
+  synth.speak(u);
+}
+
 /**
  * Voice-assistant button. The picture changes with the state; while speaking, an LED mouth
  * drawn over the picture opens and closes, nudged by the speech engine's word boundaries.

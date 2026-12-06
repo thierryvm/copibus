@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   dayCodeOn,
   decodePolyline,
@@ -8,7 +8,6 @@ import {
   firstDutyDate,
   plannedService,
   dayGpx,
-  type DayLeg,
   formatClock,
   gpxDocument,
   gpxFileName,
@@ -38,8 +37,12 @@ import {
   type Stop,
   type VehicleChange,
 } from "@copibus/core";
+import type { DriveLeg } from "./Drive.tsx";
+import { sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
+
+const Drive = lazy(() => import("./Drive.tsx"));
 
 const DUTIES_KEY = "copibus.duties";
 const SERVICE_KEY_PREFIX = "copibus.service.";
@@ -424,11 +427,12 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
     [entries, packages, ymd],
   );
   const end = entries.find((e) => e.kind === "end");
+  const [driving, setDriving] = useState(false);
 
   // Every found course of the day, for one GPX file the driver loads once.
   const legs = useMemo(
     () =>
-      matches.flatMap((match, i): DayLeg[] => {
+      matches.flatMap((match, i): DriveLeg[] => {
         const course = entries[i]?.course;
         if (match?.status !== "found" || !course) return [];
         const { trip, pkg } = match;
@@ -442,6 +446,8 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
             title: `${formatClock(first.departure)} ${course} ${first.stop.name} → ${last.stop.name}`,
             line: pattern ? decodePolyline(pattern.shape) : [],
             stops: trip.times,
+            route: { shortName: pkg.route.short_name, color: pkg.route.color, textColor: pkg.route.text_color },
+            headsign: trip.headsign,
           },
         ];
       }),
@@ -570,6 +576,20 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
         <div className="day-gpx">
           <button
             type="button"
+            className="btn btn-big btn-go"
+            onClick={() => {
+              // Speaking inside the tap unlocks speech on iOS for the whole drive.
+              sayNow("C'est parti.");
+              setDriving(true);
+            }}
+          >
+            C'est parti
+          </button>
+          <p className="muted small">
+            Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
+          </p>
+          <button
+            type="button"
             className="btn btn-big"
             onClick={() => {
               const title = `Service ${version.service} ${formatYmd(ymd)}`;
@@ -587,6 +607,11 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
         </div>
       )}
       <ol className="steps">{steps}</ol>
+      {driving && (
+        <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
+          <Drive legs={legs} ymd={ymd} service={version.service} onClose={() => setDriving(false)} />
+        </Suspense>
+      )}
       <p className="muted small">
         Horaires et arrêts : données TEC officielles. Les liens Street View ouvrent Google Maps ; l'image peut dater de
         plusieurs années.

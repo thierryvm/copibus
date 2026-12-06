@@ -34,6 +34,7 @@ import {
   type Stop,
   type VehicleChange,
 } from "@copibus/core";
+import { ScreenOnCard } from "./ScreenOn.tsx";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 
 const DUTIES_KEY = "copibus.duties";
@@ -621,7 +622,10 @@ export function Today() {
       const selection = selectDutyVersion(duties.versions, chosen, ymd, day);
       body =
         selection.status === "found" && day.status === "known" ? (
-          <DutySheet version={selection.version} day={day} packages={network.packages} ymd={ymd} />
+          <>
+            <ScreenOnCard />
+            <DutySheet version={selection.version} day={day} packages={network.packages} ymd={ymd} />
+          </>
         ) : selection.status === "found" ? null : (
           <SelectionAlert selection={selection} service={chosen} ymd={ymd} />
         );

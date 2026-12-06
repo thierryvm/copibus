@@ -4,13 +4,14 @@ import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
 import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
+import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 
-type Tab = "today" | "map" | "lines" | "me";
+type Tab = "today" | "week" | "lines" | "me";
 
 const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: "today", label: "Aujourd'hui", icon: "M4 6h16M4 12h16M4 18h10" },
-  { id: "map", label: "Carte", icon: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" },
+  { id: "week", label: "Semaine", icon: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M8 3v4M16 3v4" },
   { id: "lines", label: "Lignes", icon: "M5 4v16M5 8h8a4 4 0 0 1 0 8H5" },
   { id: "me", label: "Moi", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" },
 ];
@@ -53,17 +54,6 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-function Placeholder({ title, text }: { title: string; text: string }) {
-  return (
-    <section aria-labelledby="ph-title">
-      <h1 id="ph-title">{title}</h1>
-      <div className="card">
-        <p className="muted">{text}</p>
-      </div>
-    </section>
-  );
-}
-
 function Me() {
   return (
     <section aria-labelledby="me-title">
@@ -101,7 +91,7 @@ export function App() {
       <UpdatePrompt />
       <main className="content">
         {tab === "today" && <Today />}
-        {tab === "map" && <Placeholder title="Carte" text="La carte hors ligne du réseau de Banneux arrive bientôt." />}
+        {tab === "week" && <Week />}
         {tab === "lines" && (
           <ErrorBoundary>
             <Lines />

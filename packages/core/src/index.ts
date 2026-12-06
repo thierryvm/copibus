@@ -65,3 +65,5 @@ export {
   splitLine,
 } from "./drive.ts";
 export type { DriveStep, LineProjection } from "./drive.ts";
+export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
+export type { Tile, TilePlan } from "./tiles.ts";

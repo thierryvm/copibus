@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  parseDutyFile,
+  parseLinePackage,
+  parseNetworkIndex,
+  plannedService,
+  type DayCode,
+  type DutyVersion,
+  type LinePackage,
+  type Service,
+  type Source,
+} from "@copibus/core";
+
+export const DUTIES_KEY = "copibus.duties";
+export const SERVICE_KEY_PREFIX = "copibus.service.";
+/** Duty files are small; anything larger is not one. */
+export const MAX_FILE_BYTES = 512 * 1024;
+/** TEC Liège-Verviers region, the one the Banneux depot belongs to. */
+export const REGION = "L";
+
+export function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeStorage(key: string, value: string | null): boolean {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type Duties = { state: "none" } | { state: "invalid" } | { state: "ok"; versions: DutyVersion[] };
+
+/** The duty file shipped with the app, so a driver finds their services without importing anything. */
+const BUNDLED_DUTIES_PATH = "duties.json";
+
+/** A slow network must not leave the driver on "loading" forever. */
+const BUNDLED_TIMEOUT_MS = 10_000;
+
+/**
+ * The shipped duty file as text: undefined while loading, null when missing,
+ * unreadable or too slow to come. `retry` fetches it again.
+ */
+function useBundledDuties(): { text: string | null | undefined; retry: () => void } {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/data/${BUNDLED_DUTIES_PATH}`, { signal: AbortSignal.timeout(BUNDLED_TIMEOUT_MS) })
+      .then((res) => (res.ok ? res.text() : null))
+      .then((body) => {
+        if (alive) setText(body !== null && body.length <= MAX_FILE_BYTES ? body : null);
+      })
+      .catch(() => {
+        if (alive) setText(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+  const retry = () => {
+    setText(undefined);
+    setAttempt((n) => n + 1);
+  };
+  return { text, retry };
+}
+
+export function parseStored(raw: string | null): Duties {
+  if (raw === null) return { state: "none" };
+  try {
+    return { state: "ok", versions: parseDutyFile(JSON.parse(raw)) };
+  } catch {
+    return { state: "invalid" };
+  }
+}
+
+/**
+ * The driver's duties: an imported file wins over the shipped one. `raw` is
+ * the imported text (null when none), `bundled` the shipped one's state.
+ */
+export function useDuties() {
+  const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
+  const { text: bundled, retry: retryBundled } = useBundledDuties();
+  // An import made in another tab of the app applies here too.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DUTIES_KEY || e.key === null) setRaw(readStorage(DUTIES_KEY));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const duties = useMemo(() => parseStored(raw ?? bundled ?? null), [raw, bundled]);
+  return { raw, setRaw, bundled, retryBundled, duties, imported: raw !== null };
+}
+
+/**
+ * The service for a date: the driver's saved choice while the services still
+ * list it (a new file may drop it), otherwise the one dated for that day.
+ */
+export function savedOrPlannedService(versions: readonly DutyVersion[], services: readonly string[], ymd: string): string | null {
+  const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
+  return saved !== null && services.includes(saved) ? saved : plannedService(versions, ymd);
+}
+
+export type Network =
+  | { state: "loading" }
+  | { state: "error" }
+  | { state: "ok"; source: Source; services: Service[]; packages: LinePackage[] };
+
+async function fetchJson(path: string): Promise<unknown> {
+  const res = await fetch(`/data/${path}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Every line package: the day code depends on the whole network, and the
+ * courses of a service are looked up in the timetables.
+ */
+export function useNetwork(): Network {
+  const [network, setNetwork] = useState<Network>({ state: "loading" });
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const index = parseNetworkIndex(await fetchJson("index.json"));
+      const packages = await Promise.all(index.lines.map(async (l) => parseLinePackage(await fetchJson(l.file))));
+      return { source: index.source, services: packages.flatMap((p) => p.services), packages };
+    })()
+      .then((value) => alive && setNetwork({ state: "ok", ...value }))
+      .catch(() => alive && setNetwork({ state: "error" }));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return network;
+}
+
+export const DAY_CODE_LABELS: Record<DayCode, string> = {
+  N3: "jour scolaire",
+  ME: "mercredi scolaire",
+  VA: "congé scolaire",
+  SA: "samedi",
+  DI: "dimanche",
+  FE: "jour férié",
+};
+
+export function ymdToDate(ymd: string): Date {
+  return new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
+}
+
+export function formatYmd(ymd: string): string {
+  return `${ymd.slice(6, 8)}/${ymd.slice(4, 6)}/${ymd.slice(0, 4)}`;
+}
+
+/** Times past midnight are written 24:xx, 25:xx on the sheet; show the clock time. */
+export function clock(hhmm: string): string {
+  const [h = "0", m = "00"] = hhmm.split(":");
+  return `${String(Number(h) % 24).padStart(2, "0")}:${m}`;
+}
+
+/** YYYYMMDD of a local date. */
+function toYmd(d: Date): string {
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The seven dates, Monday to Sunday, of the week holding `ymd`. */
+export function weekDays(ymd: string): string[] {
+  const d = ymdToDate(ymd);
+  const monday = d.getDate() - ((d.getDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, i) => toYmd(new Date(d.getFullYear(), d.getMonth(), monday + i)));
+}
+
+/** A day the week screen asked the today screen to open. */
+let requestedDay: string | null = null;
+
+export function requestDay(ymd: string): void {
+  requestedDay = ymd;
+}
+
+/** The requested day, if any. Clear it with `clearRequestedDay` once used. */
+export function peekRequestedDay(): string | null {
+  return requestedDay;
+}
+
+export function clearRequestedDay(): void {
+  requestedDay = null;
+}
+
+/**
+ * Index of the step under way at `nowSec` (seconds in the service day), or 0
+ * before the first step and after the last one. A null start never matches.
+ */
+export function currentStepIndex(starts: readonly (number | null)[], nowSec: number, endSec: number | null): number {
+  const first = starts.find((s) => s !== null);
+  if (first === undefined || first === null || nowSec < first || (endSec !== null && nowSec >= endSec)) return 0;
+  let current = 0;
+  starts.forEach((s, i) => {
+    if (s !== null && s <= nowSec) current = i;
+  });
+  return current;
+}
+
+/** Day prepared for offline driving: `ymd:service:complete`. */
+export const PREPARED_KEY = "copibus.prepared.v1";

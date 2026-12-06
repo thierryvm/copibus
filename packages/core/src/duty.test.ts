@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayCodeOn,
   parseTecServiceId,
+  firstDutyDate,
   selectDutyVersion,
   vehicleChanges,
   type DutyEntry,
@@ -206,5 +207,37 @@ describe("vehicleChanges", () => {
 
   it("returns nothing when no card names a vehicle", () => {
     expect(vehicleChanges([entry("05:15", "HLP"), entry("06:00", "end")])).toEqual([]);
+  });
+});
+
+describe("firstDutyDate", () => {
+  const dated = (date: string): DutyVersion => ({ ...V203_WEEK, id: `203-${date}`, date });
+
+  it("keeps the day itself when a version could apply", () => {
+    // Tuesday 8 December 2026, V203_WEEK runs on weekdays.
+    expect(firstDutyDate([V203_WEEK], "20261208")).toBe("20261208");
+  });
+
+  it("moves a Sunday to the next weekday a version lists", () => {
+    // Sunday 6 December 2026 -> Monday 7.
+    expect(firstDutyDate([V203_WEEK], "20261206")).toBe("20261207");
+  });
+
+  it("uses the dates of versions read for one day only", () => {
+    expect(firstDutyDate([dated("20261209")], "20261206")).toBe("20261209");
+  });
+
+  it("skips days outside a version's validity", () => {
+    const later: DutyVersion = { ...V203_WEEK, validFrom: "20261210" };
+    expect(firstDutyDate([later], "20261207")).toBe("20261210");
+  });
+
+  it("crosses a month end", () => {
+    expect(firstDutyDate([dated("20270104")], "20261230")).toBe("20270104");
+  });
+
+  it("returns null when nothing applies within the horizon", () => {
+    expect(firstDutyDate([dated("20270301")], "20261206")).toBeNull();
+    expect(firstDutyDate([], "20261206")).toBeNull();
   });
 });

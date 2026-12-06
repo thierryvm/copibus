@@ -5,6 +5,7 @@ import {
   dutyServices,
   feedCovers,
   findCourseTrip,
+  firstDutyDate,
   formatClock,
   gpxDocument,
   gpxFileName,
@@ -563,16 +564,18 @@ function ImportCard({ duties, onChange }: { duties: Duties; onChange: (raw: stri
 
 export function Today() {
   const now = useToday();
-  const defaultYmd = useMemo(() => {
-    const ymd = toServiceDate(now);
-    // Before 03:00 the driver is most likely finishing yesterday's service.
-    return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
-  }, [now]);
-  const [pickedYmd, setPickedYmd] = useState<string | null>(null);
-  const ymd = pickedYmd ?? defaultYmd;
-
   const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
   const duties = useMemo(() => parseStored(raw), [raw]);
+
+  const defaultYmd = useMemo(() => {
+    const today = toServiceDate(now);
+    // Before 03:00 the driver is most likely finishing yesterday's service.
+    if (now.getHours() < NIGHT_END_HOUR) return previousServiceDate(today);
+    // On a day off (a Sunday), open on the next day a service could run.
+    return (duties.state === "ok" && firstDutyDate(duties.versions, today)) || today;
+  }, [now, duties]);
+  const [pickedYmd, setPickedYmd] = useState<string | null>(null);
+  const ymd = pickedYmd ?? defaultYmd;
   const [storageError, setStorageError] = useState(false);
 
   const [service, setService] = useState<string | null>(null);

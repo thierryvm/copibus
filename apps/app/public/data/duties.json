@@ -1,0 +1,929 @@
+{
+ "format": "copibus-duties/1",
+ "versions": [
+  {
+   "id": "202-20261207",
+   "service": "202",
+   "days": [
+    1
+   ],
+   "dayCode": "N3",
+   "date": "20261207",
+   "entries": [
+    {
+     "start": "05:44",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049",
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:54",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049"
+    },
+    {
+     "start": "06:05",
+     "kind": "COM",
+     "place": "Remouchamps Gare",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-8"
+    },
+    {
+     "start": "06:59",
+     "kind": "HLP",
+     "place": "Liège Guillemins Quai C",
+     "vehicle": "505049"
+    },
+    {
+     "start": "07:36",
+     "kind": "COM",
+     "place": "Ninane Place",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-20"
+    },
+    {
+     "start": "08:01",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505049"
+    },
+    {
+     "start": "08:25",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-13"
+    },
+    {
+     "start": "09:24",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-28"
+    },
+    {
+     "start": "10:25",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-5"
+    },
+    {
+     "start": "11:09",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505049"
+    },
+    {
+     "start": "11:15",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "203-20261208",
+   "service": "203",
+   "days": [
+    2
+   ],
+   "dayCode": "N3",
+   "date": "20261208",
+   "entries": [
+    {
+     "start": "05:48",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:58",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505047"
+    },
+    {
+     "start": "06:23",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505047",
+     "line": "65",
+     "course": "65-10"
+    },
+    {
+     "start": "07:03",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505047"
+    },
+    {
+     "start": "07:43",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505047",
+     "line": "362",
+     "course": "362-105"
+    },
+    {
+     "start": "08:17",
+     "kind": "HLP",
+     "place": "Theux St-Roch",
+     "vehicle": "505047"
+    },
+    {
+     "start": "08:28",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "12:45",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049",
+     "note": "Reprise"
+    },
+    {
+     "start": "13:10",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-18"
+    },
+    {
+     "start": "15:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-15"
+    },
+    {
+     "start": "16:19",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505049"
+    },
+    {
+     "start": "16:42",
+     "kind": "COM",
+     "place": "Spa Pompéa",
+     "vehicle": "505049",
+     "line": "362",
+     "course": "362-1141"
+    },
+    {
+     "start": "17:17",
+     "kind": "COM",
+     "place": "Louveigné Tilleul",
+     "vehicle": "505049",
+     "line": "362",
+     "course": "362-1142"
+    },
+    {
+     "start": "17:36",
+     "kind": "HLP",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049"
+    },
+    {
+     "start": "17:57",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "203-20261209",
+   "service": "203",
+   "days": [
+    3
+   ],
+   "dayCode": "ME",
+   "date": "20261209",
+   "entries": [
+    {
+     "start": "05:48",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:58",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505054"
+    },
+    {
+     "start": "06:23",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505054",
+     "line": "65",
+     "course": "65-10"
+    },
+    {
+     "start": "07:03",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505054"
+    },
+    {
+     "start": "07:43",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505054",
+     "line": "362",
+     "course": "362-105"
+    },
+    {
+     "start": "08:17",
+     "kind": "HLP",
+     "place": "Theux St-Roch",
+     "vehicle": "505054"
+    },
+    {
+     "start": "08:33",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "11:36",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "11:46",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505054"
+    },
+    {
+     "start": "12:02",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-16"
+    },
+    {
+     "start": "12:33",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "13:10",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-18"
+    },
+    {
+     "start": "15:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-15"
+    },
+    {
+     "start": "15:46",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "16:17",
+     "kind": "COM",
+     "place": "Ninane Place",
+     "vehicle": "505054",
+     "line": "65",
+     "course": "65-62"
+    },
+    {
+     "start": "17:09",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-23"
+    },
+    {
+     "start": "18:01",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "18:07",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "201-NSA",
+   "service": "201",
+   "days": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "dayCode": "N3",
+   "entries": [
+    {
+     "start": "06:40",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "06:50",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505050"
+    },
+    {
+     "start": "06:51",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505050",
+     "line": "64",
+     "course": "64-4"
+    },
+    {
+     "start": "07:47",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505050",
+     "line": "64",
+     "course": "64-3"
+    },
+    {
+     "start": "08:58",
+     "kind": "HLP",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505050"
+    },
+    {
+     "start": "09:19",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "11:54",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "12:04",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505050"
+    },
+    {
+     "start": "12:05",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505050",
+     "line": "64",
+     "course": "64-14"
+    },
+    {
+     "start": "13:20",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505050",
+     "line": "64",
+     "course": "64-13"
+    },
+    {
+     "start": "15:05",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505050",
+     "line": "64",
+     "course": "64-20"
+    },
+    {
+     "start": "16:25",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505050",
+     "line": "65",
+     "course": "65-59"
+    },
+    {
+     "start": "17:39",
+     "kind": "HLP",
+     "place": "Remouchamps Gare",
+     "vehicle": "505050"
+    },
+    {
+     "start": "17:55",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "201-NS3",
+   "service": "201",
+   "days": [
+    3
+   ],
+   "dayCode": "ME",
+   "entries": [
+    {
+     "start": "06:40",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "06:50",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505052"
+    },
+    {
+     "start": "06:51",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505052",
+     "line": "64",
+     "course": "64-4"
+    },
+    {
+     "start": "07:47",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505052",
+     "line": "64",
+     "course": "64-3"
+    },
+    {
+     "start": "08:58",
+     "kind": "HLP",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505052"
+    },
+    {
+     "start": "09:18",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Grande coupure"
+    },
+    {
+     "start": "16:09",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "16:19",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505052"
+    },
+    {
+     "start": "16:42",
+     "kind": "COM",
+     "place": "Spa Pompéa",
+     "vehicle": "505052",
+     "line": "362",
+     "course": "362-1141"
+    },
+    {
+     "start": "17:17",
+     "kind": "COM",
+     "place": "Louveigné Tilleul",
+     "vehicle": "505052",
+     "line": "362",
+     "course": "362-1142"
+    },
+    {
+     "start": "17:36",
+     "kind": "HLP",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505052"
+    },
+    {
+     "start": "17:57",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "203-NSA",
+   "service": "203",
+   "days": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "dayCode": "N3",
+   "entries": [
+    {
+     "start": "05:48",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:58",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505047"
+    },
+    {
+     "start": "06:23",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505047",
+     "line": "65",
+     "course": "65-10"
+    },
+    {
+     "start": "07:03",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505047"
+    },
+    {
+     "start": "07:43",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505047",
+     "line": "362",
+     "course": "362-105"
+    },
+    {
+     "start": "08:17",
+     "kind": "HLP",
+     "place": "Theux St-Roch",
+     "vehicle": "505047"
+    },
+    {
+     "start": "08:28",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "12:45",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049",
+     "note": "Reprise"
+    },
+    {
+     "start": "13:10",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-18"
+    },
+    {
+     "start": "15:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-15"
+    },
+    {
+     "start": "16:19",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505049"
+    },
+    {
+     "start": "16:42",
+     "kind": "COM",
+     "place": "Spa Pompéa",
+     "vehicle": "505049",
+     "line": "362",
+     "course": "362-1141"
+    },
+    {
+     "start": "17:17",
+     "kind": "COM",
+     "place": "Louveigné Tilleul",
+     "vehicle": "505049",
+     "line": "362",
+     "course": "362-1142"
+    },
+    {
+     "start": "17:36",
+     "kind": "HLP",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049"
+    },
+    {
+     "start": "17:57",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "203-NS3",
+   "service": "203",
+   "days": [
+    3
+   ],
+   "dayCode": "ME",
+   "entries": [
+    {
+     "start": "05:48",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:58",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505054"
+    },
+    {
+     "start": "06:23",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505054",
+     "line": "65",
+     "course": "65-10"
+    },
+    {
+     "start": "07:03",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505054"
+    },
+    {
+     "start": "07:43",
+     "kind": "COM",
+     "place": "Sprimont Fond Leval",
+     "vehicle": "505054",
+     "line": "362",
+     "course": "362-105"
+    },
+    {
+     "start": "08:17",
+     "kind": "HLP",
+     "place": "Theux St-Roch",
+     "vehicle": "505054"
+    },
+    {
+     "start": "08:33",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "11:36",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "11:46",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505054"
+    },
+    {
+     "start": "12:02",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-16"
+    },
+    {
+     "start": "12:33",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "13:10",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-18"
+    },
+    {
+     "start": "15:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-15"
+    },
+    {
+     "start": "15:46",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "16:17",
+     "kind": "COM",
+     "place": "Ninane Place",
+     "vehicle": "505054",
+     "line": "65",
+     "course": "65-62"
+    },
+    {
+     "start": "17:09",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505054",
+     "line": "64",
+     "course": "64-23"
+    },
+    {
+     "start": "18:01",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505054"
+    },
+    {
+     "start": "18:07",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "207-NSA",
+   "service": "207",
+   "days": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "dayCode": "N3",
+   "entries": [
+    {
+     "start": "07:29",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "07:39",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505052"
+    },
+    {
+     "start": "07:49",
+     "kind": "COM",
+     "place": "Cornemont Village",
+     "vehicle": "505052",
+     "line": "362",
+     "course": "362-103"
+    },
+    {
+     "start": "08:14",
+     "kind": "HLP",
+     "place": "Theux St-Roch",
+     "vehicle": "505049",
+     "note": "Changement de bus"
+    },
+    {
+     "start": "08:34",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "15:19",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "15:29",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505047"
+    },
+    {
+     "start": "15:45",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505047",
+     "line": "465",
+     "course": "465-245"
+    },
+    {
+     "start": "16:08",
+     "kind": "HLP",
+     "place": "La Reid Institut Provincial",
+     "vehicle": "505047",
+     "note": "Pause"
+    },
+    {
+     "start": "16:49",
+     "kind": "COM",
+     "place": "Theux St-Roch",
+     "vehicle": "505047",
+     "line": "362",
+     "course": "362-1121"
+    },
+    {
+     "start": "17:17",
+     "kind": "COM",
+     "place": "Louveigné Tilleul",
+     "vehicle": "505047",
+     "line": "362",
+     "course": "362-1122"
+    },
+    {
+     "start": "17:21",
+     "kind": "HLP",
+     "place": "Cornemont Village",
+     "vehicle": "505047"
+    },
+    {
+     "start": "17:50",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505047",
+     "line": "65",
+     "course": "65-73"
+    },
+    {
+     "start": "18:50",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505047",
+     "line": "64",
+     "course": "64-26"
+    },
+    {
+     "start": "19:33",
+     "kind": "HLP",
+     "place": "Beaufays Route de Ninane",
+     "vehicle": "505047"
+    },
+    {
+     "start": "19:52",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  }
+ ]
+}

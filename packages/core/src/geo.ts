@@ -97,50 +97,85 @@ export interface GpxPoint {
   desc?: string;
 }
 
-/** A GPX 1.1 document: named waypoints, plus the route as a track when one is known. */
-export function gpxDocument(name: string, points: readonly GpxPoint[], line: readonly LatLon[] | null): string {
+/** A named line of a GPX file, such as the route of one course. */
+export interface GpxTrack {
+  name: string;
+  line: readonly LatLon[];
+}
+
+/** A GPX 1.1 document: named waypoints, plus one track for each known route. */
+export function gpxTracksDocument(name: string, points: readonly GpxPoint[], tracks: readonly GpxTrack[]): string {
   const wpts = points.map((p) => {
     const desc = p.desc ? `<desc>${xml(p.desc)}</desc>` : "";
     return `  <wpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><name>${xml(p.name)}</name>${desc}</wpt>`;
   });
-  const trk =
-    line && line.length > 1
-      ? [
-          `  <trk><name>${xml(name)}</name>`,
-          `    <trkseg>`,
-          ...line.map(([la, lo]) => `      <trkpt lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"/>`),
-          `    </trkseg>`,
-          `  </trk>`,
-        ]
-      : [];
+  const trks = tracks
+    .filter((t) => t.line.length > 1)
+    .flatMap((t) => [
+      `  <trk><name>${xml(t.name)}</name>`,
+      `    <trkseg>`,
+      ...t.line.map(([la, lo]) => `      <trkpt lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"/>`),
+      `    </trkseg>`,
+      `  </trk>`,
+    ]);
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<gpx version="1.1" creator="Copibus" xmlns="http://www.topografix.com/GPX/1/1">`,
     `  <metadata><name>${xml(name)}</name></metadata>`,
     ...wpts,
-    ...trk,
+    ...trks,
     `</gpx>`,
     "",
   ].join("\n");
 }
 
+/** A GPX 1.1 document: named waypoints, plus the route as a track when one is known. */
+export function gpxDocument(name: string, points: readonly GpxPoint[], line: readonly LatLon[] | null): string {
+  return gpxTracksDocument(name, points, line ? [{ name, line }] : []);
+}
+
 /**
- * One course as GPX: the GTFS shape as a track, and each stop as a waypoint
- * named with its time. The first and last stops say "Départ" and "Terminus"
- * so they stand out in the map app's list of points.
+ * The stops of a course as waypoints named with their times. The first and
+ * last stops say "Départ" and "Terminus" (with the course, when given) so
+ * they stand out in the map app's list of points.
  */
-export function tripGpx(name: string, line: readonly LatLon[], stops: readonly StopTime[]): string {
+function courseWaypoints(stops: readonly StopTime[], course?: string): GpxPoint[] {
   const last = stops.length - 1;
-  const points = stops.map((s, i): GpxPoint => {
+  const tag = course ? ` ${course}` : "";
+  return stops.map((s, i): GpxPoint => {
     const label = stopLabel(s.stop);
     const at = { lat: s.stop.lat, lon: s.stop.lon };
     if (i === 0) {
-      return { ...at, name: `Départ ${formatClock(s.departure)} · ${label}`, desc: "Premier arrêt de la course : place-toi à ce poteau." };
+      return { ...at, name: `Départ${tag} ${formatClock(s.departure)} · ${label}`, desc: "Premier arrêt de la course : place-toi à ce poteau." };
     }
-    if (i === last) return { ...at, name: `Terminus ${formatClock(s.arrival)} · ${label}` };
+    if (i === last) return { ...at, name: `Terminus${tag} ${formatClock(s.arrival)} · ${label}` };
     return { ...at, name: `${formatClock(s.departure)} · ${label}` };
   });
-  return gpxDocument(name, points, line);
+}
+
+/** One course as GPX: the GTFS shape as a track, and each stop as a waypoint. */
+export function tripGpx(name: string, line: readonly LatLon[], stops: readonly StopTime[]): string {
+  return gpxDocument(name, courseWaypoints(stops), line);
+}
+
+/** One course of a day, for {@link dayGpx}. */
+export interface DayLeg {
+  course: string;
+  title: string;
+  line: readonly LatLon[];
+  stops: readonly StopTime[];
+}
+
+/**
+ * A whole day as one GPX file: every course's route as its own track and
+ * every stop as a waypoint, so the driver loads the day once in the map app.
+ */
+export function dayGpx(name: string, legs: readonly DayLeg[]): string {
+  return gpxTracksDocument(
+    name,
+    legs.flatMap((l) => courseWaypoints(l.stops, l.course)),
+    legs.map((l) => ({ name: l.title, line: l.line })),
+  );
 }
 
 /** A file name safe on every system, from a GPX title such as "12:45 64-18 Sprimont → Guillemins". */

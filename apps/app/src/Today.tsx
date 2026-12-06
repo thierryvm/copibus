@@ -5,6 +5,10 @@ import {
   dutyServices,
   feedCovers,
   findCourseTrip,
+  firstDutyDate,
+  plannedService,
+  dayGpx,
+  type DayLeg,
   formatClock,
   gpxDocument,
   gpxFileName,
@@ -63,6 +67,40 @@ function writeStorage(key: string, value: string | null): boolean {
 }
 
 type Duties = { state: "none" } | { state: "invalid" } | { state: "ok"; versions: DutyVersion[] };
+
+/** The duty file shipped with the app, so a driver finds their services without importing anything. */
+const BUNDLED_DUTIES_PATH = "duties.json";
+
+/** A slow network must not leave the driver on "loading" forever. */
+const BUNDLED_TIMEOUT_MS = 10_000;
+
+/**
+ * The shipped duty file as text: undefined while loading, null when missing,
+ * unreadable or too slow to come. `retry` fetches it again.
+ */
+function useBundledDuties(): { text: string | null | undefined; retry: () => void } {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    fetch(`/data/${BUNDLED_DUTIES_PATH}`, { signal: AbortSignal.timeout(BUNDLED_TIMEOUT_MS) })
+      .then((res) => (res.ok ? res.text() : null))
+      .then((body) => {
+        if (alive) setText(body !== null && body.length <= MAX_FILE_BYTES ? body : null);
+      })
+      .catch(() => {
+        if (alive) setText(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+  const retry = () => {
+    setText(undefined);
+    setAttempt((n) => n + 1);
+  };
+  return { text, retry };
+}
 
 function parseStored(raw: string | null): Duties {
   if (raw === null) return { state: "none" };
@@ -387,6 +425,32 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
   );
   const end = entries.find((e) => e.kind === "end");
 
+  // Every found course of the day, for one GPX file the driver loads once.
+  const legs = useMemo(
+    () =>
+      matches.flatMap((match, i): DayLeg[] => {
+        const course = entries[i]?.course;
+        if (match?.status !== "found" || !course) return [];
+        const { trip, pkg } = match;
+        const first = trip.times[0];
+        const last = trip.times[trip.times.length - 1];
+        const pattern = pkg.patterns[trip.pattern];
+        if (!first || !last) return [];
+        return [
+          {
+            course,
+            title: `${formatClock(first.departure)} ${course} ${first.stop.name} → ${last.stop.name}`,
+            line: pattern ? decodePolyline(pattern.shape) : [],
+            stops: trip.times,
+          },
+        ];
+      }),
+    [matches, entries],
+  );
+  const courseCount = entries.filter((e) => e.kind === "COM" && e.course).length;
+  // A track needs two points: a course without a usable shape keeps only its stops.
+  const shapeless = legs.filter((l) => l.line.length < 2).length;
+
   // For each found course, the stop where the previous found course ended,
   // when it is a different pole of the same place (a few hundred metres away).
   // Farther apart means an empty run or a relief in between, not a pole change.
@@ -502,6 +566,26 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
           {end && <> · fin {clock(end.start)}</>}
         </span>
       </div>
+      {legs.length > 0 && (
+        <div className="day-gpx">
+          <button
+            type="button"
+            className="btn btn-big"
+            onClick={() => {
+              const title = `Service ${version.service} ${formatYmd(ymd)}`;
+              downloadGpx(title, dayGpx(title, legs));
+            }}
+          >
+            GPX de la journée
+          </button>
+          <p className="muted small">
+            Un seul fichier avec {legs.length === 1 ? "la course" : `les ${legs.length} courses`} du service : tracés et
+            arrêts nommés avec leurs heures. Ouvre-le une fois dans OsmAnd ou Organic Maps, hors ligne.
+            {legs.length < courseCount && <> {courseCount - legs.length} course(s) introuvable(s) dans l'horaire TEC n'y sont pas.</>}
+            {shapeless > 0 && <> {shapeless} course(s) sans tracé connu : seulement leurs arrêts.</>}
+          </p>
+        </div>
+      )}
       <ol className="steps">{steps}</ol>
       <p className="muted small">
         Horaires et arrêts : données TEC officielles. Les liens Street View ouvrent Google Maps ; l'image peut dater de
@@ -511,7 +595,7 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
   );
 }
 
-function ImportCard({ duties, onChange }: { duties: Duties; onChange: (raw: string | null) => void }) {
+function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: boolean; onChange: (raw: string | null) => void }) {
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -534,10 +618,16 @@ function ImportCard({ duties, onChange }: { duties: Duties; onChange: (raw: stri
 
   return (
     <div className="card duty-import">
-      {duties.state === "ok" && (
+      {duties.state === "ok" && imported && (
         <p>
           {dutyServices(duties.versions).length} service(s) importé(s), {duties.versions.length} version(s). Ils restent
           sur ce téléphone.
+        </p>
+      )}
+      {duties.state === "ok" && !imported && (
+        <p className="muted">
+          Services préchargés : {dutyServices(duties.versions).join(", ")}. Rien à importer. Tu peux quand même charger ton
+          propre fichier.
         </p>
       )}
       {duties.state === "none" && <p className="muted">Importe ton fichier de services pour voir ton service du jour.</p>}
@@ -548,12 +638,12 @@ function ImportCard({ duties, onChange }: { duties: Duties; onChange: (raw: stri
       )}
       <div className="duty-actions">
         <label className="btn btn-file">
-          {duties.state === "ok" ? "Remplacer mes services" : "Importer mes services"}
+          {imported ? "Remplacer mes services" : "Importer mes services"}
           <input type="file" accept="application/json,.json" onChange={onFile} />
         </label>
-        {duties.state !== "none" && (
+        {imported && (
           <button type="button" className="btn btn-ghost" onClick={() => onChange(null)}>
-            Supprimer mes services
+            Revenir aux services préchargés
           </button>
         )}
       </div>
@@ -563,22 +653,46 @@ function ImportCard({ duties, onChange }: { duties: Duties; onChange: (raw: stri
 
 export function Today() {
   const now = useToday();
+  const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
+  const { text: bundled, retry: retryBundled } = useBundledDuties();
+  // An import made in another tab of the app applies here too.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DUTIES_KEY || e.key === null) setRaw(readStorage(DUTIES_KEY));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  // A file the driver imported wins over the one shipped with the app.
+  const imported = raw !== null;
+  const duties = useMemo(() => parseStored(raw ?? bundled ?? null), [raw, bundled]);
+
   const defaultYmd = useMemo(() => {
-    const ymd = toServiceDate(now);
+    const today = toServiceDate(now);
     // Before 03:00 the driver is most likely finishing yesterday's service.
-    return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
-  }, [now]);
+    if (now.getHours() < NIGHT_END_HOUR) return previousServiceDate(today);
+    // On a day off (a Sunday), open on the next day a service could run.
+    return (duties.state === "ok" && firstDutyDate(duties.versions, today)) || today;
+  }, [now, duties]);
   const [pickedYmd, setPickedYmd] = useState<string | null>(null);
   const ymd = pickedYmd ?? defaultYmd;
-
-  const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
-  const duties = useMemo(() => parseStored(raw), [raw]);
   const [storageError, setStorageError] = useState(false);
 
   const [service, setService] = useState<string | null>(null);
   const [serviceYmd, setServiceYmd] = useState<string | null>(null);
+  const services = duties.state === "ok" ? dutyServices(duties.versions) : [];
   // The chosen service belongs to one date: never carry yesterday's choice over.
-  const chosen = serviceYmd === ymd ? service : readStorage(SERVICE_KEY_PREFIX + ymd);
+  // A saved choice counts only while the services still list it (a new file
+  // may drop it); otherwise the service read for that exact date is the one.
+  const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
+  const chosen =
+    serviceYmd === ymd
+      ? service
+      : saved !== null && services.includes(saved)
+        ? saved
+        : duties.state === "ok"
+          ? plannedService(duties.versions, ymd)
+          : null;
 
   const network = useNetwork();
 
@@ -592,8 +706,6 @@ export function Today() {
     setService(next);
     setServiceYmd(ymd);
   }
-
-  const services = duties.state === "ok" ? dutyServices(duties.versions) : [];
 
   let body: ReactNode = null;
   if (duties.state === "ok" && chosen !== null) {
@@ -644,7 +756,7 @@ export function Today() {
           <p>
             <strong>Fichier de services illisible</strong>
           </p>
-          <p>Les services enregistrés sur ce téléphone ne sont plus valides. Supprime-les puis importe-les à nouveau.</p>
+          <p>Le fichier de services de ce téléphone n'est plus valide. Reviens aux services préchargés ou importe-le à nouveau.</p>
         </div>
       )}
       {storageError && (
@@ -678,7 +790,19 @@ export function Today() {
         </>
       )}
 
-      <ImportCard duties={duties} onChange={changeDuties} />
+      {!imported && bundled === undefined && <p className="muted">Chargement de tes services…</p>}
+      {!imported && bundled === null && (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Services préchargés indisponibles</strong>
+          </p>
+          <p>Copibus n'a pas pu charger tes services (pas de réseau ?). Réessaie, ou importe ton fichier ci-dessous.</p>
+          <button type="button" className="btn" onClick={retryBundled}>
+            Réessayer
+          </button>
+        </div>
+      )}
+      <ImportCard duties={duties} imported={imported} onChange={changeDuties} />
     </section>
   );
 }

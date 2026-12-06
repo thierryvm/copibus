@@ -177,6 +177,9 @@ h1 { font-size: 1.75rem; margin: 0 0 16px; }
 .duty { padding: 12px; }
 .duty-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; }
 .duty-number { font-size: 1.25rem; font-weight: 800; }
+.day-gpx { margin-bottom: 12px; }
+.day-gpx p { margin: 6px 0 0; }
+.btn-big { width: 100%; min-height: 56px; font-size: 1.1rem; }
 .steps { list-style: none; margin: 0 0 12px; padding: 0; }
 .step { display: grid; grid-template-columns: 5.2em 1fr; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .step-time { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }

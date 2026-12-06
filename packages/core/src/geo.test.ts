@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bearing, haversine, headingAlong, pointAlong, streetViewUrl, stopLabel, gpxDocument, tripGpx, gpxFileName, type LatLon } from "./geo.ts";
+import { bearing, haversine, headingAlong, pointAlong, streetViewUrl, stopLabel, gpxDocument, tripGpx, dayGpx, gpxTracksDocument, gpxFileName, type LatLon } from "./geo.ts";
 import type { StopTime } from "./network.ts";
 
 describe("haversine", () => {
@@ -97,6 +97,45 @@ describe("tripGpx", () => {
     expect(gpx.match(/<wpt /g)).toHaveLength(3);
     expect(gpx.match(/<trkpt /g)).toHaveLength(3);
     expect(gpx.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+});
+
+describe("dayGpx", () => {
+  it("puts every course of the day in one file, one track each", () => {
+    const gpx = dayGpx("Service 203 · mardi 8 décembre", [
+      { course: "64-18", title: "12:45 64-18", line: L, stops: [stopAt("A", null, 12 * 3600 + 45 * 60), stopAt("B", null, 13 * 3600)] },
+      { course: "65-3", title: "13:20 65-3", line: L, stops: [stopAt("B", null, 13 * 3600 + 20 * 60), stopAt("C", null, 13 * 3600 + 40 * 60)] },
+    ]);
+    expect(gpx.match(/<trk>/g)).toHaveLength(2);
+    expect(gpx).toContain("<trk><name>12:45 64-18</name>");
+    expect(gpx).toContain("<trk><name>13:20 65-3</name>");
+    expect(gpx).toContain("<name>Départ 64-18 12:45 · A</name>");
+    expect(gpx).toContain("<name>Terminus 65-3 13:40 · C</name>");
+    expect(gpx.match(/<wpt /g)).toHaveLength(4);
+  });
+
+  it("keeps the stops of a course whose shape is unknown, without a track", () => {
+    const gpx = dayGpx("Service 203", [
+      { course: "64-18", title: "12:45 64-18", line: L, stops: [stopAt("A", null, 45_900), stopAt("B", null, 46_800)] },
+      { course: "65-3", title: "13:20 65-3", line: [], stops: [stopAt("B", null, 48_000), stopAt("C", null, 49_200)] },
+    ]);
+    expect(gpx.match(/<trk>/g)).toHaveLength(1);
+    expect(gpx).not.toContain("<trk><name>13:20 65-3</name>");
+    expect(gpx).toContain("<name>Terminus 65-3 13:40 · C</name>");
+  });
+
+  it("writes an empty but valid file for a day with no course found", () => {
+    const gpx = dayGpx("Vide", []);
+    expect(gpx).not.toContain("<trk>");
+    expect(gpx).toContain("</gpx>");
+  });
+});
+
+describe("gpxTracksDocument", () => {
+  it("drops a track with fewer than two points", () => {
+    const gpx = gpxTracksDocument("x", [], [{ name: "one", line: L.slice(0, 1) }, { name: "two", line: L }]);
+    expect(gpx.match(/<trk>/g)).toHaveLength(1);
+    expect(gpx).toContain("<name>two</name>");
   });
 });
 

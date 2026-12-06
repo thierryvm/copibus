@@ -146,6 +146,51 @@ export function selectDutyVersion(
   return { status: "no-version", reason: "no-match", dayCode: day.code };
 }
 
+function nextYmd(ymd: string): string {
+  const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)) + 1));
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${d.getUTCFullYear()}${mm}${dd}`;
+}
+
+/** Whether some version could apply on a date, by its date or weekday and validity; the day code is not checked. */
+function mayWorkOn(versions: readonly DutyVersion[], ymd: string): boolean {
+  const weekday = isoWeekdayOfYmd(ymd);
+  return versions.some((v) =>
+    v.date !== undefined
+      ? v.date === ymd
+      : v.days.includes(weekday) &&
+        (v.validFrom === undefined || v.validFrom <= ymd) &&
+        (v.validTo === undefined || ymd <= v.validTo),
+  );
+}
+
+/**
+ * The first date from `ymd` on (included) that some version could apply to,
+ * looking at most `horizon` days ahead (`ymd + horizon` included); null when
+ * none does. Used to open the
+ * app on the next working day rather than on an empty Sunday.
+ */
+export function firstDutyDate(versions: readonly DutyVersion[], ymd: string, horizon = 14): string | null {
+  let day = ymd;
+  for (let i = 0; i <= horizon; i++) {
+    if (mayWorkOn(versions, day)) return day;
+    day = nextYmd(day);
+  }
+  return null;
+}
+
+/**
+ * The service planned for a date: the one with the only version read for
+ * that exact date. Null when no version is dated that day, or when several
+ * are (two services, or one service read twice, which selectDutyVersion
+ * reports as ambiguous): the driver then picks.
+ */
+export function plannedService(versions: readonly DutyVersion[], ymd: string): string | null {
+  const dated = versions.filter((v) => v.date === ymd);
+  return dated.length === 1 ? (dated[0]?.service ?? null) : null;
+}
+
 export interface VehicleChange {
   readonly index: number;
   readonly start: string;

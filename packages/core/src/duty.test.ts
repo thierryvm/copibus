@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   dayCodeOn,
   parseTecServiceId,
+  firstDutyDate,
+  plannedService,
   selectDutyVersion,
   vehicleChanges,
   type DutyEntry,
@@ -206,5 +208,66 @@ describe("vehicleChanges", () => {
 
   it("returns nothing when no card names a vehicle", () => {
     expect(vehicleChanges([entry("05:15", "HLP"), entry("06:00", "end")])).toEqual([]);
+  });
+});
+
+describe("firstDutyDate", () => {
+  const dated = (date: string): DutyVersion => ({ ...V203_WEEK, id: `203-${date}`, date });
+
+  it("keeps the day itself when a version could apply", () => {
+    // Tuesday 8 December 2026, V203_WEEK runs on weekdays.
+    expect(firstDutyDate([V203_WEEK], "20261208")).toBe("20261208");
+  });
+
+  it("moves a Sunday to the next weekday a version lists", () => {
+    // Sunday 6 December 2026 -> Monday 7.
+    expect(firstDutyDate([V203_WEEK], "20261206")).toBe("20261207");
+  });
+
+  it("uses the dates of versions read for one day only", () => {
+    expect(firstDutyDate([dated("20261209")], "20261206")).toBe("20261209");
+  });
+
+  it("skips days outside a version's validity", () => {
+    const later: DutyVersion = { ...V203_WEEK, validFrom: "20261210" };
+    expect(firstDutyDate([later], "20261207")).toBe("20261210");
+  });
+
+  it("crosses a month end", () => {
+    expect(firstDutyDate([dated("20270104")], "20261230")).toBe("20270104");
+  });
+
+  it("includes the last day of the horizon", () => {
+    // 6 + 14 = 20 December, the last day looked at.
+    expect(firstDutyDate([dated("20261220")], "20261206")).toBe("20261220");
+    expect(firstDutyDate([dated("20261221")], "20261206")).toBeNull();
+  });
+
+  it("returns null when nothing applies within the horizon", () => {
+    expect(firstDutyDate([dated("20270301")], "20261206")).toBeNull();
+    expect(firstDutyDate([], "20261206")).toBeNull();
+  });
+});
+
+describe("plannedService", () => {
+  const dated = (service: string, date: string): DutyVersion => ({ ...V203_WEEK, id: `${service}-${date}`, service, date });
+
+  it("returns the service read for that exact date", () => {
+    expect(plannedService([V203_WEEK, V207_WEEK, dated("202", "20261207")], "20261207")).toBe("202");
+  });
+
+  it("returns null when no version is dated that day", () => {
+    expect(plannedService([V203_WEEK, dated("202", "20261207")], "20261208")).toBeNull();
+  });
+
+  it("returns null when two services are dated the same day", () => {
+    expect(plannedService([dated("202", "20261207"), dated("203", "20261207")], "20261207")).toBeNull();
+  });
+
+  it("returns null when one service is read twice the same day", () => {
+    // selectDutyVersion reports this case as ambiguous: preselecting it
+    // would only open an error, so the driver picks instead.
+    const again: DutyVersion = { ...dated("203", "20261209"), id: "203-20261209-b" };
+    expect(plannedService([dated("203", "20261209"), again], "20261209")).toBeNull();
   });
 });

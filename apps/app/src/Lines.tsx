@@ -63,9 +63,11 @@ function TripRow({ trip }: { trip: Trip }) {
         <summary>
           <span className="clock">{formatClock(first.departure)}</span>
           <span className="trip-main">
-            <span>{trip.headsign}</span>
+            <span>
+              départ {first.stop.name} {formatClock(first.departure)}
+            </span>
             <span className="muted small">
-              {first.stop.name} → arrivée {formatClock(last.arrival)}
+              → {last.stop.name} {formatClock(last.arrival)}
               {trip.shortName && <> · course {trip.shortName}</>}
             </span>
           </span>
@@ -168,6 +170,7 @@ export function Lines() {
     <section aria-labelledby="lines-title">
       <p className="eyebrow">{ymdToLabel(ymd)}</p>
       <h1 id="lines-title">Lignes</h1>
+      <p className="muted">Horaire public TEC du {ymdToLabel(ymd)} (pas ton service).</p>
       {!covered && (
         <div className="card alert" role="alert">
           <p>

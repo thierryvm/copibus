@@ -3,6 +3,7 @@ import {
   dayCodeOn,
   parseTecServiceId,
   firstDutyDate,
+  plannedService,
   selectDutyVersion,
   vehicleChanges,
   type DutyEntry,
@@ -239,5 +240,26 @@ describe("firstDutyDate", () => {
   it("returns null when nothing applies within the horizon", () => {
     expect(firstDutyDate([dated("20270301")], "20261206")).toBeNull();
     expect(firstDutyDate([], "20261206")).toBeNull();
+  });
+});
+
+describe("plannedService", () => {
+  const dated = (service: string, date: string): DutyVersion => ({ ...V203_WEEK, id: `${service}-${date}`, service, date });
+
+  it("returns the service read for that exact date", () => {
+    expect(plannedService([V203_WEEK, V207_WEEK, dated("202", "20261207")], "20261207")).toBe("202");
+  });
+
+  it("returns null when no version is dated that day", () => {
+    expect(plannedService([V203_WEEK, dated("202", "20261207")], "20261208")).toBeNull();
+  });
+
+  it("returns null when two services are dated the same day", () => {
+    expect(plannedService([dated("202", "20261207"), dated("203", "20261207")], "20261207")).toBeNull();
+  });
+
+  it("keeps one service read twice the same day", () => {
+    const again: DutyVersion = { ...dated("203", "20261209"), id: "203-20261209-b" };
+    expect(plannedService([dated("203", "20261209"), again], "20261209")).toBe("203");
   });
 });

@@ -179,6 +179,16 @@ export function firstDutyDate(versions: readonly DutyVersion[], ymd: string, hor
   return null;
 }
 
+/**
+ * The service planned for a date: the only one with a version read for that
+ * exact date. Null when no dated version exists, or when several services
+ * have one: the driver then picks.
+ */
+export function plannedService(versions: readonly DutyVersion[], ymd: string): string | null {
+  const services = new Set(versions.filter((v) => v.date === ymd).map((v) => v.service));
+  return services.size === 1 ? ([...services][0] ?? null) : null;
+}
+
 export interface VehicleChange {
   readonly index: number;
   readonly start: string;

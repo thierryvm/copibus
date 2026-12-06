@@ -1,5 +1,6 @@
 # Allowlist: only what the web app build needs is uploaded.
 /*
+!/api
 !/apps
 !/packages
 !/package.json

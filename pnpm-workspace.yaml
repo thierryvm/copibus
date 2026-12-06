@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+
+allowBuilds:
+  # The platform binary comes from an optional dependency; its install script is not needed.
+  esbuild: false

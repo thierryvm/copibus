@@ -4,11 +4,13 @@ import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
+  SERVICE_KEY_PREFIX,
   clock,
   requestDay,
   savedOrPlannedService,
   useDuties,
   useNetwork,
+  useStorageChanges,
   weekDays,
   ymdToDate,
   type Duties,
@@ -22,40 +24,49 @@ type DayInfo = {
   ymd: string;
   service: string | null;
   hours: string | null;
+  /** Breaks of the day, as "Pause 10:05 – 10:40 à Place". */
+  breaks: string[];
   note: string | null;
   /** Something the driver should check on the paper sheet. */
   warning: string | null;
 };
 
 function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
-  if (duties.state !== "ok") return { ymd, service: null, hours: null, note: null, warning: null };
+  if (duties.state !== "ok") return { ymd, service: null, hours: null, breaks: [], note: null, warning: null };
   const service = savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd);
-  if (service === null) return { ymd, service, hours: null, note: null, warning: null };
-  if (network.state === "loading") return { ymd, service, hours: null, note: null, warning: null };
+  if (service === null) return { ymd, service, hours: null, breaks: [], note: null, warning: null };
+  if (network.state === "loading") return { ymd, service, hours: null, breaks: [], note: null, warning: null };
   if (network.state === "error" || !feedCovers(network.source, ymd))
-    return { ymd, service, hours: null, note: null, warning: "Type de jour inconnu : vérifie ta feuille." };
+    return { ymd, service, hours: null, breaks: [], note: null, warning: "Type de jour inconnu : vérifie ta feuille." };
   const day = dayCodeOn(network.services, ymd, REGION);
   const selection = selectDutyVersion(duties.versions, service, ymd, day);
   const note = day.status === "known" ? DAY_CODE_LABELS[day.code] : null;
   if (selection.status !== "found")
-    return { ymd, service, hours: null, note, warning: "Pas de version claire pour ce jour : vérifie ta feuille." };
+    return { ymd, service, hours: null, breaks: [], note, warning: "Pas de version claire pour ce jour : vérifie ta feuille." };
   const entries = selection.version.entries;
   const start = entries[0];
   const end = entries.find((e) => e.kind === "end") ?? entries.at(-1);
   const hours = start && end ? `${clock(start.start)} – ${clock(end.start)}` : null;
-  return { ymd, service, hours, note, warning: null };
+  const breaks = entries.flatMap((e, i) => {
+    if (e.kind !== "break") return [];
+    const next = entries[i + 1];
+    return [`Pause ${clock(e.start)}${next ? ` – ${clock(next.start)}` : ""} à ${e.place}`];
+  });
+  return { ymd, service, hours, breaks, note, warning: null };
 }
 
 export function Week() {
   const now = useToday();
   const { duties } = useDuties();
   const network = useNetwork();
-
   const today = useMemo(() => {
     const ymd = toServiceDate(now);
     return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
   }, [now]);
-  const days = useMemo(() => weekDays(today).map((ymd) => describeDay(ymd, duties, network)), [today, duties, network]);
+  // A service chosen in another tab changes this number and renders the week
+  // again; seven days are cheap enough to describe on every render.
+  useStorageChanges(SERVICE_KEY_PREFIX);
+  const days = weekDays(today).map((ymd) => describeDay(ymd, duties, network));
 
   return (
     <section aria-labelledby="week-title">
@@ -88,6 +99,11 @@ export function Week() {
                     <>
                       <span className="week-service">Service {d.service}</span>
                       {d.hours && <span className="week-hours">{d.hours}</span>}
+                      {d.breaks.map((b) => (
+                        <span key={b} className="week-break">
+                          {b}
+                        </span>
+                      ))}
                       {d.note && <span className="week-note">{d.note}</span>}
                       {d.warning && <span className="week-warning">{d.warning}</span>}
                     </>
@@ -99,6 +115,12 @@ export function Week() {
           );
         })}
       </ul>
+      {network.state === "ok" && (
+        <p className="muted week-source">
+          Horaires TEC version {network.source.feed_version}, valables du {shortDate.format(ymdToDate(network.source.feed_start))} au{" "}
+          {shortDate.format(ymdToDate(network.source.feed_end))}. {network.source.modified}
+        </p>
+      )}
     </section>
   );
 }

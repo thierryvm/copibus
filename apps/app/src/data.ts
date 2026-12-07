@@ -114,8 +114,11 @@ export type Network =
   | { state: "error" }
   | { state: "ok"; source: Source; services: Service[]; packages: LinePackage[] };
 
+/** A stalled download must end in an error the driver can retry, not endless loading. */
+const NETWORK_TIMEOUT_MS = 20_000;
+
 async function fetchJson(path: string): Promise<unknown> {
-  const res = await fetch(`/data/${path}`);
+  const res = await fetch(`/data/${path}`, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -207,5 +210,68 @@ export function currentStepIndex(starts: readonly (number | null)[], nowSec: num
   return current;
 }
 
-/** Day prepared for offline driving: `ymd:service:complete`. */
-export const PREPARED_KEY = "copibus.prepared.v1";
+/** Before v2, one key held the last prepared day only. */
+const PREPARED_KEY_V1 = "copibus.prepared.v1";
+/** One key per prepared day and service: `copibus.prepared.v2.<ymd>:<service>`. */
+export const PREPARED_PREFIX = "copibus.prepared.v2.";
+
+/** A day prepared for offline driving, and a few cached files that prove it still is. */
+export interface Prepared {
+  complete: boolean;
+  probes: string[];
+}
+
+export function preparedKey(ymd: string, service: string): string {
+  return `${PREPARED_PREFIX}${ymd}:${service}`;
+}
+
+/** The stored record, or null when absent or not one. */
+export function parsePrepared(raw: string | null): Prepared | null {
+  if (raw === null) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== "object" || value === null) return null;
+    const { complete, probes } = value as Record<string, unknown>;
+    if (typeof complete !== "boolean" || !Array.isArray(probes) || !probes.every((p) => typeof p === "string")) return null;
+    return { complete, probes: probes as string[] };
+  } catch {
+    return null;
+  }
+}
+
+/** Prepared-day keys dated before `todayYmd`: those days are over. */
+export function stalePreparedKeys(keys: readonly string[], todayYmd: string): string[] {
+  return keys.filter((k) => k.startsWith(PREPARED_PREFIX) && k.slice(PREPARED_PREFIX.length, PREPARED_PREFIX.length + 8) < todayYmd);
+}
+
+export function readPrepared(ymd: string, service: string): Prepared | null {
+  return parsePrepared(readStorage(preparedKey(ymd, service)));
+}
+
+/** Saves a prepared day and drops the records of past days. */
+export function savePrepared(ymd: string, service: string, record: Prepared, todayYmd: string): void {
+  writeStorage(preparedKey(ymd, service), JSON.stringify(record));
+  writeStorage(PREPARED_KEY_V1, null);
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i) ?? "");
+    for (const key of stalePreparedKeys(keys, todayYmd)) writeStorage(key, null);
+  } catch {
+    // Storage unreadable: nothing to prune.
+  }
+}
+
+/**
+ * A number that grows whenever another tab of the app changes a key starting
+ * with `prefix`, so a view can read that storage again.
+ */
+export function useStorageChanges(prefix: string): number {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith(prefix)) setVersion((n) => n + 1);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [prefix]);
+  return version;
+}

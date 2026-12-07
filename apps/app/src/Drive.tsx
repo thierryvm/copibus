@@ -676,9 +676,10 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
           </>
         )}
         <div className="drive-eve">
-          <button type="button" className="drive-eve-btn" aria-label="Ève répète" onClick={() => say(stepSentence(step))}>
+          {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
+          <span className="drive-eve-face" aria-hidden="true">
             <img src="/mascotte/parle.jpg" alt="" draggable={false} />
-          </button>
+          </span>
           <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step)} »</p>
         </div>
       </section>

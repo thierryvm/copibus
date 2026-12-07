@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, currentStepIndex, weekDays } from "./data.ts";
+import { PREPARED_PREFIX, clock, currentStepIndex, parsePrepared, preparedKey, stalePreparedKeys, weekDays } from "./data.ts";
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {
@@ -60,5 +60,22 @@ describe("currentStepIndex", () => {
   });
   it("handles a sheet without times", () => {
     expect(currentStepIndex([null, null], 8 * 3600, null)).toBe(0);
+  });
+});
+
+describe("prepared day records", () => {
+  it("keys a record by day and service", () => {
+    expect(preparedKey("20261208", "203")).toBe(`${PREPARED_PREFIX}20261208:203`);
+  });
+  it("reads a valid record and rejects anything else", () => {
+    expect(parsePrepared('{"complete":true,"probes":["a"]}')).toEqual({ complete: true, probes: ["a"] });
+    expect(parsePrepared(null)).toBeNull();
+    expect(parsePrepared("not json")).toBeNull();
+    expect(parsePrepared('{"complete":"yes","probes":[]}')).toBeNull();
+    expect(parsePrepared('{"complete":true,"probes":[1]}')).toBeNull();
+  });
+  it("finds the records of past days only", () => {
+    const keys = [preparedKey("20261207", "201"), preparedKey("20261208", "203"), preparedKey("20261209", "205"), "copibus.other"];
+    expect(stalePreparedKeys(keys, "20261208")).toEqual([preparedKey("20261207", "201")]);
   });
 });

@@ -35,7 +35,7 @@ import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { secondsSinceMidnight } from "./clock.ts";
-import { prepareDay } from "./prefetch.ts";
+import { prepareDay, probesPresent } from "./prefetch.ts";
 import { useOnline } from "./useOnline.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
@@ -47,11 +47,11 @@ import {
   clock,
   formatYmd,
   savedOrPlannedService,
-  PREPARED_KEY,
+  readPrepared,
+  savePrepared,
   clearRequestedDay,
   currentStepIndex,
   peekRequestedDay,
-  readStorage,
   useDuties,
   useNetwork,
   writeStorage,
@@ -60,6 +60,9 @@ import {
 } from "./data.ts";
 
 const Drive = lazy(() => import("./Drive.tsx"));
+
+/** How often the open step follows the clock. */
+const AUTO_ADVANCE_MS = 30_000;
 
 const longDate = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -302,24 +305,40 @@ function GreenCard({ change }: { change: VehicleChange }) {
 type PrepState = { status: "idle" } | { status: "running"; percent: number } | { status: "done"; complete: boolean };
 
 function preparedState(ymd: string, service: string): PrepState {
-  const saved = readStorage(PREPARED_KEY);
-  if (saved === `${ymd}:${service}:1`) return { status: "done", complete: true };
-  if (saved === `${ymd}:${service}:0`) return { status: "done", complete: false };
-  return { status: "idle" };
+  const saved = readPrepared(ymd, service);
+  return saved ? { status: "done", complete: saved.complete } : { status: "idle" };
 }
+
+const localYmd = (d: Date): string =>
+  `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 
 /** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
 function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: string; service: string }) {
   const online = useOnline();
+  const today = useToday();
   const [state, setState] = useState<PrepState>(() => preparedState(ymd, service));
+
+  // The browser may have evicted the cache since: check a few saved files.
+  useEffect(() => {
+    const saved = readPrepared(ymd, service);
+    if (!saved) return;
+    let alive = true;
+    void probesPresent(saved.probes).then((present) => {
+      if (alive && !present) setState({ status: "idle" });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ymd, service]);
 
   async function run() {
     setState({ status: "running", percent: 0 });
     const result = await prepareDay(
-      legs.map((l) => l.line),
+      // A course without a shape still has its stops to cover.
+      legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
       (percent) => setState({ status: "running", percent }),
     );
-    writeStorage(PREPARED_KEY, `${ymd}:${service}:${result.complete ? 1 : 0}`);
+    savePrepared(ymd, service, { complete: result.complete, probes: result.probes }, localYmd(today));
     setState({ status: "done", complete: result.complete });
   }
 
@@ -358,6 +377,19 @@ function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: st
   );
 }
 
+/** The step under way now on that service day, or the first one. */
+function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
+  const parse = (t: string): number | null => {
+    try {
+      return parseServiceTime(t);
+    } catch {
+      return null;
+    }
+  };
+  const end = entries.find((e) => e.kind === "end");
+  return currentStepIndex(entries.map((e) => parse(e.start)), secondsSinceMidnight(ymd, Date.now()), end ? parse(end.start) : null);
+}
+
 function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day: Extract<DayCodeResult, { status: "known" }>; packages: readonly LinePackage[]; ymd: string }) {
   const entries = version.entries;
   const changes = useMemo(() => new Map(vehicleChanges(entries).map((c) => [c.index, c])), [entries]);
@@ -378,16 +410,14 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
   const end = entries.find((e) => e.kind === "end");
   const [driving, setDriving] = useState(false);
   // One step open at a time: the one under way today, the first one otherwise.
-  const [open, setOpen] = useState<number | null>(() => {
-    const parse = (t: string): number | null => {
-      try {
-        return parseServiceTime(t);
-      } catch {
-        return null;
-      }
-    };
-    return currentStepIndex(entries.map((e) => parse(e.start)), secondsSinceMidnight(ymd, Date.now()), end ? parse(end.start) : null);
-  });
+  // It follows the clock until the driver opens or closes a step himself.
+  const [open, setOpen] = useState<number | null>(() => stepNow(entries, ymd));
+  const [userChose, setUserChose] = useState(false);
+  useEffect(() => {
+    if (userChose) return;
+    const id = window.setInterval(() => setOpen(stepNow(entries, ymd)), AUTO_ADVANCE_MS);
+    return () => window.clearInterval(id);
+  }, [userChose, entries, ymd]);
 
   // Every found course of the day, for one GPX file the driver loads once.
   const legs = useMemo(
@@ -458,7 +488,10 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
           className="step-head"
           aria-expanded={isOpen}
           aria-controls={`step-${i}`}
-          onClick={() => setOpen(isOpen ? null : i)}
+          onClick={() => {
+            setUserChose(true);
+            setOpen(isOpen ? null : i);
+          }}
         >
           <span className="clock">{clock(entry.start)}</span>
           {badge && <span className={badge.className}>{badge.text}</span>}
@@ -546,7 +579,7 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
       </div>
       {legs.length > 0 && (
         <div className="day-gpx">
-          <PrepareDay legs={legs} ymd={ymd} service={version.service} />
+          <PrepareDay key={`${ymd}:${version.service}`} legs={legs} ymd={ymd} service={version.service} />
           <button
             type="button"
             className="btn btn-big btn-go"

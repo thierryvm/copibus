@@ -27,14 +27,11 @@ import {
 import { useWakeLock } from "./ScreenOn.tsx";
 import { sayNow as say } from "./Mascot.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
+import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
 
-/** Free vector tiles, no key, no cookie. The OSM attribution must stay visible. */
-/** Light by default (streets and names readable); dark on demand for night driving. */
-const STYLE_DAY = "https://tiles.openfreemap.org/styles/liberty";
-const STYLE_NIGHT = "https://tiles.openfreemap.org/styles/dark";
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
 const DONE_COLOR = "#8a94a6";
@@ -163,6 +160,21 @@ interface Feature {
   properties: Record<string, string | number | boolean>;
   geometry: Geometry;
 }
+/** What Ève says when a step begins; also shown under the next stop and repeated on demand. */
+function stepSentence(step: DriveStep<DriveLeg>): string {
+  if (step.kind === "course") {
+    const first = step.leg.stops[0];
+    const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
+    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}`;
+  }
+  if (step.kind === "transfer") {
+    return step.empty
+      ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
+      : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`;
+  }
+  return "Fin de service. Bon retour.";
+}
+
 const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
 const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
 
@@ -320,19 +332,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
     lastStepSaidRef.current = stepKey;
-    if (step.kind === "course") {
-      const first = step.leg.stops[0];
-      const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
-      say(`Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}`);
-    } else if (step.kind === "transfer") {
-      say(
-        step.empty
-          ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
-          : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`,
-      );
-    } else {
-      say("Fin de service. Bon retour.");
-    }
+    say(stepSentence(step));
   }, [step, idx]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
@@ -675,17 +675,26 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
+        <div className="drive-eve">
+          {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
+          <span className="drive-eve-face" aria-hidden="true">
+            <img src="/mascotte/parle.jpg" alt="" draggable={false} />
+          </span>
+          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step)} »</p>
+        </div>
       </section>
 
       <nav className="drive-actions">
         <button type="button" className="drive-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
         </button>
         <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
           Suivant
         </button>
         <button type="button" className="drive-btn" aria-pressed={muted} onClick={() => setMuted((m) => !m)}>
-          {muted ? "Voix en pause" : "Pause voix"}
+          <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
+          {muted ? "Voix coupée" : "Silence"}
         </button>
       </nav>
 

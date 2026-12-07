@@ -6,7 +6,6 @@ import {
   feedCovers,
   findCourseTrip,
   firstDutyDate,
-  plannedService,
   dayGpx,
   formatClock,
   gpxDocument,
@@ -14,8 +13,6 @@ import {
   haversine,
   headingAlong,
   parseDutyFile,
-  parseLinePackage,
-  parseNetworkIndex,
   parseServiceTime,
   previousServiceDate,
   selectDutyVersion,
@@ -25,156 +22,52 @@ import {
   tripGpx,
   vehicleChanges,
   type CourseMatch,
-  type DayCode,
   type DayCodeResult,
   type DutyEntry,
   type DutySelection,
   type DutyVersion,
   type LatLon,
   type LinePackage,
-  type Service,
-  type Source,
   type Stop,
   type VehicleChange,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
+import { secondsSinceMidnight } from "./clock.ts";
+import { prepareDay, probesPresent } from "./prefetch.ts";
+import { useOnline } from "./useOnline.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
+import {
+  DAY_CODE_LABELS,
+  DUTIES_KEY,
+  MAX_FILE_BYTES,
+  REGION,
+  SERVICE_KEY_PREFIX,
+  clock,
+  formatYmd,
+  savedOrPlannedService,
+  readPrepared,
+  savePrepared,
+  clearRequestedDay,
+  currentStepIndex,
+  peekRequestedDay,
+  useDuties,
+  useNetwork,
+  writeStorage,
+  ymdToDate,
+  type Duties,
+} from "./data.ts";
 
 const Drive = lazy(() => import("./Drive.tsx"));
 
-const DUTIES_KEY = "copibus.duties";
-const SERVICE_KEY_PREFIX = "copibus.service.";
-/** Duty files are small; anything larger is not one. */
-const MAX_FILE_BYTES = 512 * 1024;
-/** TEC Liège-Verviers region, the one the Banneux depot belongs to. */
-const REGION = "L";
-
-function readStorage(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string | null): boolean {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-type Duties = { state: "none" } | { state: "invalid" } | { state: "ok"; versions: DutyVersion[] };
-
-/** The duty file shipped with the app, so a driver finds their services without importing anything. */
-const BUNDLED_DUTIES_PATH = "duties.json";
-
-/** A slow network must not leave the driver on "loading" forever. */
-const BUNDLED_TIMEOUT_MS = 10_000;
-
-/**
- * The shipped duty file as text: undefined while loading, null when missing,
- * unreadable or too slow to come. `retry` fetches it again.
- */
-function useBundledDuties(): { text: string | null | undefined; retry: () => void } {
-  const [text, setText] = useState<string | null | undefined>(undefined);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    fetch(`/data/${BUNDLED_DUTIES_PATH}`, { signal: AbortSignal.timeout(BUNDLED_TIMEOUT_MS) })
-      .then((res) => (res.ok ? res.text() : null))
-      .then((body) => {
-        if (alive) setText(body !== null && body.length <= MAX_FILE_BYTES ? body : null);
-      })
-      .catch(() => {
-        if (alive) setText(null);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
-  const retry = () => {
-    setText(undefined);
-    setAttempt((n) => n + 1);
-  };
-  return { text, retry };
-}
-
-function parseStored(raw: string | null): Duties {
-  if (raw === null) return { state: "none" };
-  try {
-    return { state: "ok", versions: parseDutyFile(JSON.parse(raw)) };
-  } catch {
-    return { state: "invalid" };
-  }
-}
-
-type Network =
-  | { state: "loading" }
-  | { state: "error" }
-  | { state: "ok"; source: Source; services: Service[]; packages: LinePackage[] };
-
-async function fetchJson(path: string): Promise<unknown> {
-  const res = await fetch(`/data/${path}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
-
-/**
- * Every line package: the day code depends on the whole network, and the
- * courses of a service are looked up in the timetables.
- */
-function useNetwork(): Network {
-  const [network, setNetwork] = useState<Network>({ state: "loading" });
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const index = parseNetworkIndex(await fetchJson("index.json"));
-      const packages = await Promise.all(index.lines.map(async (l) => parseLinePackage(await fetchJson(l.file))));
-      return { source: index.source, services: packages.flatMap((p) => p.services), packages };
-    })()
-      .then((value) => alive && setNetwork({ state: "ok", ...value }))
-      .catch(() => alive && setNetwork({ state: "error" }));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return network;
-}
-
-const DAY_CODE_LABELS: Record<DayCode, string> = {
-  N3: "jour scolaire",
-  ME: "mercredi scolaire",
-  VA: "congé scolaire",
-  SA: "samedi",
-  DI: "dimanche",
-  FE: "jour férié",
-};
-
+/** How often the open step follows the clock. */
+const AUTO_ADVANCE_MS = 30_000;
 
 const longDate = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-function ymdToDate(ymd: string): Date {
-  return new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
-}
-
 function ymdToInput(ymd: string): string {
   return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
-}
-
-function formatYmd(ymd: string): string {
-  return `${ymd.slice(6, 8)}/${ymd.slice(4, 6)}/${ymd.slice(0, 4)}`;
-}
-
-/** Times past midnight are written 24:xx, 25:xx on the sheet; show the clock time. */
-function clock(hhmm: string): string {
-  const [h = "0", m = "00"] = hhmm.split(":");
-  return `${String(Number(h) % 24).padStart(2, "0")}:${m}`;
 }
 
 function SelectionAlert({ selection, service, ymd }: { selection: Exclude<DutySelection, { status: "found" }>; service: string; ymd: string }) {
@@ -409,6 +302,94 @@ function GreenCard({ change }: { change: VehicleChange }) {
   );
 }
 
+type PrepState = { status: "idle" } | { status: "running"; percent: number } | { status: "done"; complete: boolean };
+
+function preparedState(ymd: string, service: string): PrepState {
+  const saved = readPrepared(ymd, service);
+  return saved ? { status: "done", complete: saved.complete } : { status: "idle" };
+}
+
+const localYmd = (d: Date): string =>
+  `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+
+/** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
+function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: string; service: string }) {
+  const online = useOnline();
+  const today = useToday();
+  const [state, setState] = useState<PrepState>(() => preparedState(ymd, service));
+
+  // The browser may have evicted the cache since: check a few saved files.
+  useEffect(() => {
+    const saved = readPrepared(ymd, service);
+    if (!saved) return;
+    let alive = true;
+    void probesPresent(saved.probes).then((present) => {
+      if (alive && !present) setState({ status: "idle" });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ymd, service]);
+
+  async function run() {
+    setState({ status: "running", percent: 0 });
+    const result = await prepareDay(
+      // A course without a shape still has its stops to cover.
+      legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
+      (percent) => setState({ status: "running", percent }),
+    );
+    savePrepared(ymd, service, { complete: result.complete, probes: result.probes }, localYmd(today));
+    setState({ status: "done", complete: result.complete });
+  }
+
+  const label =
+    state.status === "running"
+      ? `Téléchargement… ${state.percent} %`
+      : state.status === "done" && state.complete
+        ? "Journée prête, même sans réseau"
+        : "Préparer ma journée (carte, tracés, voix)";
+  return (
+    <div className={`prep prep-${state.status}${state.status === "done" && state.complete ? " prep-ready" : ""}`}>
+      <button
+        type="button"
+        className="btn btn-big btn-prep"
+        disabled={state.status === "running" || !online}
+        aria-busy={state.status === "running"}
+        onClick={() => void run()}
+      >
+        {state.status === "running" && (
+          <span className="prep-bar" aria-hidden="true" style={{ width: `${state.percent}%` }} />
+        )}
+        <span className="prep-label">{label}</span>
+      </button>
+      <p className="muted small" role="status">
+        {!online && state.status !== "done"
+          ? "Pas de réseau : connecte-toi (wifi du dépôt) pour préparer la journée."
+          : state.status === "done" && !state.complete
+            ? "Journée préparée en partie : une partie de la carte n'a pas pu être téléchargée. Garde du réseau en route, ou réessaie."
+            : state.status === "done"
+              ? "Carte et tracés gardés sur le téléphone. Touche encore pour les rafraîchir."
+              : state.status === "running"
+                ? "Reste sur cet écran, au wifi si possible."
+                : "À faire au dépôt, au wifi : la carte suivra même sans réseau."}
+      </p>
+    </div>
+  );
+}
+
+/** The step under way now on that service day, or the first one. */
+function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
+  const parse = (t: string): number | null => {
+    try {
+      return parseServiceTime(t);
+    } catch {
+      return null;
+    }
+  };
+  const end = entries.find((e) => e.kind === "end");
+  return currentStepIndex(entries.map((e) => parse(e.start)), secondsSinceMidnight(ymd, Date.now()), end ? parse(end.start) : null);
+}
+
 function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day: Extract<DayCodeResult, { status: "known" }>; packages: readonly LinePackage[]; ymd: string }) {
   const entries = version.entries;
   const changes = useMemo(() => new Map(vehicleChanges(entries).map((c) => [c.index, c])), [entries]);
@@ -428,6 +409,15 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
   );
   const end = entries.find((e) => e.kind === "end");
   const [driving, setDriving] = useState(false);
+  // One step open at a time: the one under way today, the first one otherwise.
+  // It follows the clock until the driver opens or closes a step himself.
+  const [open, setOpen] = useState<number | null>(() => stepNow(entries, ymd));
+  const [userChose, setUserChose] = useState(false);
+  useEffect(() => {
+    if (userChose) return;
+    const id = window.setInterval(() => setOpen(stepNow(entries, ymd)), AUTO_ADVANCE_MS);
+    return () => window.clearInterval(id);
+  }, [userChose, entries, ymd]);
 
   // Every found course of the day, for one GPX file the driver loads once.
   const legs = useMemo(
@@ -488,14 +478,29 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
     const hlpFrom = prevMatch?.status === "found" ? (prevMatch.trip.times[prevMatch.trip.times.length - 1]?.stop ?? null) : null;
     const badge = STEP_BADGES[entry.kind];
     const change = changes.get(i);
+    const isOpen = open === i;
+    const summary =
+      entry.kind === "end" ? `Fin à ${entry.place}` : entry.kind === "break" ? `Pause à ${entry.place}` : next ? `${entry.place} → ${next.place}` : entry.place;
     return (
-      <li key={i} className={`step step-${entry.kind}`}>
-        <div className="step-time">
+      <li key={i} className={`step step-${entry.kind}${isOpen ? " is-open" : ""}`}>
+        <button
+          type="button"
+          className="step-head"
+          aria-expanded={isOpen}
+          aria-controls={`step-${i}`}
+          onClick={() => {
+            setUserChose(true);
+            setOpen(isOpen ? null : i);
+          }}
+        >
           <span className="clock">{clock(entry.start)}</span>
           {badge && <span className={badge.className}>{badge.text}</span>}
-          {entry.vehicle && <span className="muted small">bus {entry.vehicle}</span>}
-        </div>
-        <div className="step-body">
+          <span className="step-summary">{summary}</span>
+          {(change || otherPole) && <span className="step-flag" aria-label="À lire">!</span>}
+          <span className="step-chevron" aria-hidden="true" />
+        </button>
+        <div id={`step-${i}`} className="step-body" hidden={!isOpen}>
+          {entry.vehicle && <p className="muted small">Bus {entry.vehicle}</p>}
           {change && <GreenCard change={change} />}
           {entry.kind === "end" ? (
             <p>
@@ -574,6 +579,7 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
       </div>
       {legs.length > 0 && (
         <div className="day-gpx">
+          <PrepareDay key={`${ymd}:${version.service}`} legs={legs} ymd={ymd} service={version.service} />
           <button
             type="button"
             className="btn btn-big btn-go"
@@ -588,24 +594,28 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
           <p className="muted small">
             Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
           </p>
-          <button
-            type="button"
-            className="btn btn-big"
-            onClick={() => {
-              const title = `Service ${version.service} ${formatYmd(ymd)}`;
-              downloadGpx(title, dayGpx(title, legs));
-            }}
-          >
-            GPX de la journée
-          </button>
-          <p className="muted small">
-            Un seul fichier avec {legs.length === 1 ? "la course" : `les ${legs.length} courses`} du service : tracés et
-            arrêts nommés avec leurs heures. Ouvre-le une fois dans OsmAnd ou Organic Maps, hors ligne.
-            {legs.length < courseCount && <> {courseCount - legs.length} course(s) introuvable(s) dans l'horaire TEC n'y sont pas.</>}
-            {shapeless > 0 && <> {shapeless} course(s) sans tracé connu : seulement leurs arrêts.</>}
-          </p>
+          <details className="more">
+            <summary>Fichier GPX pour une autre appli</summary>
+            <button
+              type="button"
+              className="btn btn-big"
+              onClick={() => {
+                const title = `Service ${version.service} ${formatYmd(ymd)}`;
+                downloadGpx(title, dayGpx(title, legs));
+              }}
+            >
+              GPX de la journée
+            </button>
+            <p className="muted small">
+              Un seul fichier avec {legs.length === 1 ? "la course" : `les ${legs.length} courses`} du service : tracés et
+              arrêts nommés avec leurs heures. Ouvre-le une fois dans OsmAnd ou Organic Maps, hors ligne.
+              {legs.length < courseCount && <> {courseCount - legs.length} course(s) introuvable(s) dans l'horaire TEC n'y sont pas.</>}
+              {shapeless > 0 && <> {shapeless} course(s) sans tracé connu : seulement leurs arrêts.</>}
+            </p>
+          </details>
         </div>
       )}
+      <h2 className="eyebrow eyebrow-plain steps-title">Ma journée, étape par étape</h2>
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
@@ -678,19 +688,7 @@ function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: 
 
 export function Today() {
   const now = useToday();
-  const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
-  const { text: bundled, retry: retryBundled } = useBundledDuties();
-  // An import made in another tab of the app applies here too.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === DUTIES_KEY || e.key === null) setRaw(readStorage(DUTIES_KEY));
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-  // A file the driver imported wins over the one shipped with the app.
-  const imported = raw !== null;
-  const duties = useMemo(() => parseStored(raw ?? bundled ?? null), [raw, bundled]);
+  const { setRaw, bundled, retryBundled, duties, imported } = useDuties();
 
   const defaultYmd = useMemo(() => {
     const today = toServiceDate(now);
@@ -699,7 +697,9 @@ export function Today() {
     // On a day off (a Sunday), open on the next day a service could run.
     return (duties.state === "ok" && firstDutyDate(duties.versions, today)) || today;
   }, [now, duties]);
-  const [pickedYmd, setPickedYmd] = useState<string | null>(null);
+  // A day picked on the week screen; forgotten once shown, so the next visit opens on today.
+  const [pickedYmd, setPickedYmd] = useState<string | null>(peekRequestedDay);
+  useEffect(clearRequestedDay, []);
   const ymd = pickedYmd ?? defaultYmd;
   const [storageError, setStorageError] = useState(false);
 
@@ -709,15 +709,12 @@ export function Today() {
   // The chosen service belongs to one date: never carry yesterday's choice over.
   // A saved choice counts only while the services still list it (a new file
   // may drop it); otherwise the service read for that exact date is the one.
-  const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
   const chosen =
     serviceYmd === ymd
       ? service
-      : saved !== null && services.includes(saved)
-        ? saved
-        : duties.state === "ok"
-          ? plannedService(duties.versions, ymd)
-          : null;
+      : duties.state === "ok"
+        ? savedOrPlannedService(duties.versions, services, ymd)
+        : null;
 
   const network = useNetwork();
 
@@ -763,7 +760,7 @@ export function Today() {
         selection.status === "found" && day.status === "known" ? (
           <>
             <ScreenOnCard />
-            <DutySheet version={selection.version} day={day} packages={network.packages} ymd={ymd} />
+            <DutySheet key={`${ymd}:${selection.version.service}`} version={selection.version} day={day} packages={network.packages} ymd={ymd} />
           </>
         ) : selection.status === "found" ? null : (
           <SelectionAlert selection={selection} service={chosen} ymd={ymd} />

@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useRef, useState } from "react";
 
 export type MascotState = "repos" | "ecoute" | "parle" | "reflechit" | "encourage" | "alerte";
-
-const STATES: readonly MascotState[] = ["repos", "ecoute", "parle", "reflechit", "encourage", "alerte"];
 
 /** Default name of the voice assistant. */
 export const NAME = "EVE";
@@ -35,8 +33,60 @@ export function sayNow(text: string): void {
 }
 
 /**
- * Voice-assistant button. The picture changes with the state; while speaking, an LED mouth
- * drawn over the picture opens and closes, nudged by the speech engine's word boundaries.
+ * Eve's living face, drawn over the validated body picture (repos.jpg, 360 px square).
+ * The picture's own LED eyes and mouth are covered by a patch of visor colour, then redrawn
+ * as SVG so they can blink, glance, talk and react; CSS picks the expression from the
+ * `s-<state>` class of the parent. `mouthRef` receives the talking mouth, scaled by `--o`.
+ */
+export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
+  const id = useId();
+  const visor = `eve-v${id}`;
+  const glow = `eve-g${id}`;
+  return (
+    <svg className="eve-face" viewBox="0 0 360 360" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id={visor}>
+          <stop offset="0" stopColor="#020f26" />
+          <stop offset="0.75" stopColor="#020f26" />
+          <stop offset="1" stopColor="#020f26" stopOpacity="0" />
+        </radialGradient>
+        <filter id={glow} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="2.2" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {/* The face on the picture is tilted 5 degrees: draw on the same slant. */}
+      <g transform="rotate(-5 205 185)">
+        <ellipse cx="205" cy="186" rx="80" ry="38" fill={`url(#${visor})`} />
+        <g filter={`url(#${glow})`} fill="#5fe6ff" stroke="#5fe6ff" strokeLinecap="round">
+          <g className="eve-eyes">
+            <ellipse className="eve-eo" cx="168" cy="178" rx="13" ry="15" stroke="none" />
+            <ellipse className="eve-eo" cx="243" cy="178" rx="13" ry="15" stroke="none" />
+            <path className="eve-ea" d="M154 183 q14 -18 28 0 M229 183 q14 -18 28 0" strokeWidth="6" fill="none" />
+          </g>
+          <path className="eve-ms" d="M196 200 q10 8 20 0" strokeWidth="5" fill="none" />
+          <ellipse ref={mouthRef} className="eve-mo" cx="206" cy="200" rx="9" ry="8" stroke="none" />
+          <ellipse className="eve-mw" cx="206" cy="204" rx="4.5" ry="4" stroke="none" />
+        </g>
+      </g>
+      {/* Small signs beside the head, one per state, in place of the pictures' symbols. */}
+      <g className="eve-sign" fill="none" strokeLinecap="round" strokeWidth="9">
+        <path className="eve-sg-parle" d="M300 150 q14 25 0 50 M322 135 q24 40 0 80" stroke="#5fe6ff" />
+        <path className="eve-sg-ecoute" d="M292 92 l10 -18 M312 104 l18 -12 M316 128 l22 -2" stroke="#5fe6ff" />
+        <path className="eve-sg-encourage" d="M292 92 l10 -18 M312 104 l18 -12 M316 128 l22 -2" stroke="#5fe6ff" />
+        <path className="eve-sg-reflechit" d="M296 82 q0 -24 22 -24 q22 0 22 20 q0 14 -18 22 v12 M322 134 v1" stroke="#5fe6ff" />
+        <path className="eve-sg-alerte" d="M318 62 l30 54 h-60 z M318 80 v16 M318 106 v1" stroke="#ff5a4e" strokeLinejoin="round" strokeWidth="7" />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * Voice-assistant button: Eve's living face (see EveFace); while speaking, the mouth opens
+ * and closes, nudged by the speech engine's word boundaries.
  */
 /** Longest the greeting may take before the speech engine is assumed stuck. */
 const SPEECH_TIMEOUT_MS = 15000;
@@ -45,7 +95,7 @@ const ALERT_MS = 1500;
 export function Mascot() {
   const [state, setState] = useState<MascotState>("repos");
   const [status, setStatus] = useState("");
-  const mouthRef = useRef<HTMLElement>(null);
+  const mouthRef = useRef<SVGEllipseElement>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const alertRef = useRef<number | undefined>(undefined);
   const watchdogRef = useRef<number | undefined>(undefined);
@@ -161,19 +211,8 @@ export function Mascot() {
         onClick={onClick}
       >
         <span className="frame">
-          {STATES.map((s) => (
-            <img
-              key={s}
-              src={`/mascotte/${s}.jpg`}
-              alt=""
-              data-s={s}
-              className={s === state ? undefined : "off"}
-              draggable={false}
-            />
-          ))}
-          <span className="mouth" aria-hidden="true">
-            <i ref={mouthRef} />
-          </span>
+          <img src="/mascotte/repos.jpg" alt="" draggable={false} />
+          <EveFace mouthRef={mouthRef} />
         </span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">

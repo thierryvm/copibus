@@ -3,14 +3,33 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { brusselsNow } from "./clock.ts";
 import { nextStep, dutySummary } from "./duty.ts";
-import { handleMcp, parseEveData, type EveContext } from "./index.ts";
+import { handleMcp, parseEveData, type EveContext, type EveData } from "./index.ts";
+import type { DutyVersion, IsoWeekday } from "@copibus/core";
 import { weatherLabel, weatherSentence } from "./weather.ts";
 
 const DATA_DIR = join(import.meta.dirname, "..", "..", "..", "apps", "app", "public", "data");
-const data = await parseEveData(async (p) => JSON.parse(await readFile(join(DATA_DIR, p), "utf8")));
+const loaded = await parseEveData(async (p) => JSON.parse(await readFile(join(DATA_DIR, p), "utf8")));
+
+// The public file holds no personal planning: the tests plan their own week
+// (synthetic week, not a real assignment: Mon 23/11 → 207, Tue 24/11 → 203,
+// Wed 25/11 → 201) from the generic versions.
+function planned(genericId: string, ymd: string, day: IsoWeekday): DutyVersion {
+  const generic = loaded.versions.find((v) => v.id === genericId);
+  if (!generic) throw new Error(`missing generic version ${genericId}`);
+  return { ...generic, id: `${generic.service}-${ymd}`, date: ymd, days: [day] };
+}
+const data: EveData = {
+  ...loaded,
+  versions: [
+    planned("207-NSA", "20261123", 1),
+    planned("203-NSA", "20261124", 2),
+    planned("201-NS3", "20261125", 3),
+    ...loaded.versions,
+  ],
+};
 const TOKEN = "t".repeat(40);
 
-function ctx(now = new Date("2026-12-08T07:00:00Z")): EveContext {
+function ctx(now = new Date("2026-11-24T07:00:00Z")): EveContext {
   return {
     token: TOKEN,
     loadData: async () => data,
@@ -95,33 +114,33 @@ describe("protocol", () => {
 
 describe("duty answers", () => {
   it("uses Brussels time", () => {
-    expect(brusselsNow(new Date("2026-12-07T23:30:00Z"))).toEqual({ ymd: "20261208", seconds: 30 * 60 });
+    expect(brusselsNow(new Date("2026-11-23T23:30:00Z"))).toEqual({ ymd: "20261124", seconds: 30 * 60 });
   });
-  it("gives the next step of the planned duty (Tuesday 8/12, 08:00 local)", () => {
-    const text = nextStep(data, { ymd: "20261208", seconds: 8 * 3600 }, undefined);
+  it("gives the next step of the planned duty (Tuesday 24/11, 08:00 local)", () => {
+    const text = nextStep(data, { ymd: "20261124", seconds: 8 * 3600 }, undefined);
     expect(text).toMatch(/^Service 203\. En cours : /);
     expect(text).toContain("Ensuite dans");
     expect(text.split("\n")).toHaveLength(2);
   });
   it("announces the start before the duty begins", () => {
-    expect(nextStep(data, { ymd: "20261208", seconds: 4 * 3600 }, undefined)).toMatch(/^Service 203 : prise dans 1 h 48\. 05:48/);
+    expect(nextStep(data, { ymd: "20261124", seconds: 4 * 3600 }, undefined)).toMatch(/^Service 203 : prise dans 1 h 48\. 05:48/);
   });
   it("points to the next duty when today's is over", () => {
-    expect(nextStep(data, { ymd: "20261208", seconds: 20 * 3600 }, undefined)).toMatch(/^Plus rien aujourd'hui\. Prochain : service 203 mercredi 9\/12/);
+    expect(nextStep(data, { ymd: "20261124", seconds: 20 * 3600 }, undefined)).toMatch(/^Plus rien aujourd'hui\. Prochain : service 201 mercredi 25\/11/);
   });
   it("asks for the service number when none is planned", () => {
-    expect(dutySummary(data, "20261211", undefined)).toMatch(/^Aucun service planifié/);
+    expect(dutySummary(data, "20261127", undefined)).toMatch(/^Aucun service planifié/);
   });
   it("summarises a weekday version picked from the TEC day code", () => {
-    const text = dutySummary(data, "20261211", "207");
-    expect(text).toMatch(/^Service 207, vendredi 11\/12, /);
+    const text = dutySummary(data, "20261127", "207");
+    expect(text).toMatch(/^Service 207, vendredi 27\/11, /);
     expect(text).toContain("en ligne 362-103");
   });
   it("links courses to the TEC trip (headsign and arrival)", () => {
-    expect(dutySummary(data, "20261208", undefined)).toMatch(/en ligne 65-10 depuis .+ → .+ \(arr\. \d\d:\d\d\)/);
+    expect(dutySummary(data, "20261124", undefined)).toMatch(/en ligne 65-10 depuis .+ → .+ \(arr\. \d\d:\d\d\)/);
   });
   it("flags a bus change", () => {
-    expect(dutySummary(data, "20261208", undefined)).toContain("CHANGEMENT de bus : 505049");
+    expect(dutySummary(data, "20261124", undefined)).toContain("CHANGEMENT de bus : 505049");
   });
 });
 
@@ -134,7 +153,7 @@ describe("weather", () => {
   it("warns about ice", () => {
     const s = weatherSentence("Banneux", {
       current: { temperature_2m: 0.4, weather_code: 61, wind_speed_10m: 12, precipitation: 0.3 },
-      hourly: { time: ["2026-12-08T09:00"], temperature_2m: [0], weather_code: [61], precipitation_probability: [80] },
+      hourly: { time: ["2026-11-24T09:00"], temperature_2m: [0], weather_code: [61], precipitation_probability: [80] },
     });
     expect(s).toBe("Banneux : 0 °C, pluie, vent 12 km/h. Pluie probable vers 9 h. ATTENTION : risque de verglas.");
   });

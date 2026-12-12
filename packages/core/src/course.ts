@@ -1,7 +1,12 @@
 /**
  * Links a duty course ("L-N": bus line L, trip number N) to the GTFS trip it
  * names. The match is exact and never guessed: a course resolves only when a
- * single running trip carries that line and that trip number.
+ * single running trip of that line's route carries that trip number.
+ *
+ * A public line number is not an identity (Wallonia has four "65" and six
+ * "10"), so the number is first turned into a route_id through a table limited
+ * to the depot's lines. A package whose route_id is not that one never matches,
+ * even when it shares the number.
  */
 import { tripsOn, type LinePackage, type Trip } from "./network.ts";
 
@@ -9,6 +14,14 @@ export interface CourseRef {
   readonly line: string;
   readonly number: string;
 }
+
+/** Public line number → GTFS route_id, for the lines the Banneux depot drives. */
+export const DEPOT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  "64": "gr:tec:L0064-24183",
+  "65": "gr:tec:L0065-24185",
+  "362": "gr:tec:L0362-24188",
+  "465": "gr:tec:L0465-24189",
+});
 
 const COURSE = /^([0-9A-Za-z]+)-([0-9]+)$/;
 
@@ -36,17 +49,20 @@ export type CourseMatch =
  * Finds the trip of `course` running on service date `ymd` among the loaded
  * packages. `startSeconds` (the task's start, seconds after midnight) only
  * breaks a tie between several trips with the same number; it never picks a
- * trip on its own.
+ * trip on its own. `routes` maps a line number to its route_id; a number
+ * missing from it is an unknown line.
  */
 export function findCourseTrip(
   packages: readonly LinePackage[],
   course: string,
   ymd: string,
   startSeconds?: number,
+  routes: Readonly<Record<string, string>> = DEPOT_ROUTES,
 ): CourseMatch {
   const ref = parseCourse(course);
   if (!ref) return { status: "invalid-course" };
-  const lines = packages.filter((p) => p.route.short_name === ref.line);
+  const routeId = Object.hasOwn(routes, ref.line) ? routes[ref.line] : undefined;
+  const lines = routeId === undefined ? [] : packages.filter((p) => p.route.id === routeId);
   if (lines.length === 0) return { status: "unknown-line", line: ref.line };
 
   let hits: { trip: Trip; pkg: LinePackage }[] = [];

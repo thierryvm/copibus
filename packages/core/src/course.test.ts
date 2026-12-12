@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findCourseTrip, parseCourse } from "./course.ts";
+import { DEPOT_ROUTES, findCourseTrip, parseCourse } from "./course.ts";
 import { LINE_PACKAGE_FORMAT, type LinePackage, type Service } from "./network.ts";
 
 // Invented line and trips; the service shape mirrors the TEC feed.
@@ -52,7 +52,9 @@ describe("parseCourse", () => {
 });
 
 describe("findCourseTrip", () => {
-  const l64 = line("64", "r64", [
+  const R64 = "gr:tec:L0064-24183";
+  const R65 = "gr:tec:L0065-24185";
+  const l64 = line("64", R64, [
     [0, 0, 25_200, 0, 0, "B1", "t1", "12"], // 07:00
     [0, 0, 28_800, 0, 0, "B1", "t2", "14"], // 08:00
   ]);
@@ -62,7 +64,7 @@ describe("findCourseTrip", () => {
     expect(m.status).toBe("found");
     if (m.status !== "found") return;
     expect(m.trip.id).toBe("t2");
-    expect(m.pkg.route.id).toBe("r64");
+    expect(m.pkg.route.id).toBe(R64);
     expect(m.departsAtStart).toBe(true);
   });
 
@@ -89,14 +91,44 @@ describe("findCourseTrip", () => {
     expect(findCourseTrip([l64], "HLP", MONDAY).status).toBe("invalid-course");
   });
 
-  it("uses the start time only to break a tie between two lines with the same number", () => {
-    // Two routes share the public number "10" in Wallonia: never pick one blindly.
-    const a = line("10", "rA", [[0, 0, 25_200, 0, 0, "B1", "a1", "5"]]);
-    const b = line("10", "rB", [[0, 0, 30_000, 0, 0, "B2", "b1", "5"]]);
-    expect(findCourseTrip([a, b], "10-5", MONDAY)).toEqual({ status: "ambiguous", count: 2 });
-    const m = findCourseTrip([a, b], "10-5", MONDAY, 30_000);
+  it("uses the start time only to break a tie between two trips with the same number", () => {
+    // Same route, same trip number twice on one day: never pick one blindly.
+    const twice = line("64", R64, [
+      [0, 0, 25_200, 0, 0, "B1", "a1", "5"],
+      [0, 0, 30_000, 0, 0, "B2", "b1", "5"],
+    ]);
+    expect(findCourseTrip([twice], "64-5", MONDAY)).toEqual({ status: "ambiguous", count: 2 });
+    const m = findCourseTrip([twice], "64-5", MONDAY, 30_000);
     expect(m.status).toBe("found");
-    if (m.status === "found") expect(m.pkg.route.id).toBe("rB");
-    expect(findCourseTrip([a, b], "10-5", MONDAY, 12_345)).toEqual({ status: "ambiguous", count: 2 });
+    if (m.status === "found") expect(m.trip.id).toBe("b1");
+    expect(findCourseTrip([twice], "64-5", MONDAY, 12_345)).toEqual({ status: "ambiguous", count: 2 });
+  });
+
+  it("knows the depot lines by route_id", () => {
+    expect(DEPOT_ROUTES).toEqual({
+      "64": R64,
+      "65": R65,
+      "362": "gr:tec:L0362-24188",
+      "465": "gr:tec:L0465-24189",
+    });
+  });
+
+  it("never attaches a course to another route that shares the line number", () => {
+    // Wallonia has four "65": only the depot's route may carry the course.
+    const other65 = line("65", "gr:tec:L0065-99999", [[0, 0, 25_200, 0, 0, "X1", "x1", "12"]]);
+    const depot65 = line("65", R65, [[0, 0, 25_200, 0, 0, "B1", "d1", "12"]]);
+    expect(findCourseTrip([other65], "65-12", MONDAY)).toEqual({ status: "unknown-line", line: "65" });
+    const m = findCourseTrip([other65, depot65], "65-12", MONDAY, 25_200);
+    expect(m.status).toBe("found");
+    if (m.status !== "found") return;
+    expect(m.trip.id).toBe("d1");
+    expect(m.pkg.route.id).toBe(R65);
+  });
+
+  it("reports a line number outside the depot table as unknown", () => {
+    const l10 = line("10", "gr:tec:L0010-11111", [[0, 0, 25_200, 0, 0, "B1", "t1", "5"]]);
+    expect(findCourseTrip([l10], "10-5", MONDAY)).toEqual({ status: "unknown-line", line: "10" });
+    const m = findCourseTrip([l10], "10-5", MONDAY, undefined, { "10": "gr:tec:L0010-11111" });
+    expect(m.status).toBe("found");
   });
 });

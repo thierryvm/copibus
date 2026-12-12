@@ -195,7 +195,7 @@ function useDeadheads(): ReadonlyMap<string, Deadhead> {
           const v = value as { status?: unknown; note?: unknown; polyline?: unknown };
           if (typeof v.polyline !== "string") continue;
           out.set(key, {
-            status: typeof v.status === "string" ? v.status : "computed",
+            status: typeof v.status === "string" ? v.status : "unknown",
             note: typeof v.note === "string" ? v.note : null,
             line: decodePolyline(v.polyline, 6),
           });

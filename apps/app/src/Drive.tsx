@@ -3,9 +3,13 @@ import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJS
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
+  BANNEUX_DEPOT,
   OFF_ROUTE_M,
+  decodePolyline,
+  depotVisits,
   distanceToStop,
   driveSteps,
+  nearRoute,
   formatDistance,
   formatClock,
   headingAlong,
@@ -14,6 +18,7 @@ import {
   pointAlong,
   projectOnLine,
   stepAt,
+  activeStep,
   stopLabel,
   stopsAlong,
   spokenDistance,
@@ -21,6 +26,7 @@ import {
   streetViewUrl,
   type DayLeg,
   type DriveStep,
+  type DutyEntry,
   type LatLon,
   type StopTime,
 } from "@copibus/core";
@@ -147,10 +153,63 @@ function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], n
 
 function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
   if (step.kind === "course") return atTerminus ? { label: "Terminus", tone: "pause" } : { label: "En ligne", tone: "line" };
+  if (step.kind === "depot") return { label: step.phase === "prise" ? "Prise de service" : "Coupure au dépôt", tone: "pause" };
   if (step.kind === "transfer") {
+    if (step.role === "out") return { label: "À vide · sortie du dépôt", tone: "empty" };
+    if (step.role === "in") return { label: "À vide · retour au dépôt", tone: "empty" };
+    if (quaiChange(step)) return { label: "Changement de quai", tone: "pause" };
     return step.empty ? { label: "À vide · pas de voyageurs", tone: "empty" } : { label: "Coupure au terminus", tone: "pause" };
   }
   return { label: "Fin de service", tone: "pause" };
+}
+
+/** Same station, another quai: unload on one side, load on the other (Guillemins C then D). */
+function quaiChange(step: { readonly from: StopTime; readonly to: StopTime }): { from: string; to: string } | null {
+  const a = step.from.stop;
+  const b = step.to.stop;
+  if (a.id === b.id || !a.quai || !b.quai || a.quai === b.quai) return null;
+  const sameStation = (a.parent !== null && a.parent === b.parent) || (a.parent_name !== null && a.parent_name === b.parent_name) || a.name === b.name;
+  return sameStation ? { from: a.quai, to: b.quai } : null;
+}
+
+/** One empty run computed ahead of time (Valhalla, bus profile), keyed "fromStopId>toStopId". */
+export interface Deadhead {
+  readonly status: string;
+  readonly note: string | null;
+  readonly line: readonly LatLon[];
+}
+
+/** The day's empty-run routes; missing or unreadable, the map draws a straight line. */
+function useDeadheads(): ReadonlyMap<string, Deadhead> {
+  const [map, setMap] = useState<ReadonlyMap<string, Deadhead>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    fetch("/data/deadheads.json")
+      .then((r) => (r.ok ? (r.json() as Promise<unknown>) : null))
+      .then((data) => {
+        if (!alive || typeof data !== "object" || data === null) return;
+        const raw = (data as { deadheads?: unknown }).deadheads;
+        if (typeof raw !== "object" || raw === null) return;
+        const out = new Map<string, Deadhead>();
+        for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+          const v = value as { status?: unknown; note?: unknown; polyline?: unknown };
+          if (typeof v.polyline !== "string") continue;
+          out.set(key, {
+            status: typeof v.status === "string" ? v.status : "computed",
+            note: typeof v.note === "string" ? v.note : null,
+            line: decodePolyline(v.polyline, 6),
+          });
+        }
+        setMap(out);
+      })
+      .catch(() => {
+        // Offline before the first visit: straight lines until the file is cached.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return map;
 }
 
 /** The few GeoJSON shapes this screen draws (the full types are not a direct dependency). */
@@ -161,30 +220,57 @@ interface Feature {
   geometry: Geometry;
 }
 /** What Ève says when a step begins; also shown under the next stop and repeated on demand. */
-function stepSentence(step: DriveStep<DriveLeg>): string {
+function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>): string {
+  if (step.kind === "depot") {
+    const leave = spokenClock(step.end);
+    if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
+    const to = next?.kind === "transfer" ? ` puis descends à vide jusqu'à ${next.to.stop.name}` : "";
+    return `Prise de service. Va chercher ton bus au dépôt de Banneux${to}. Départ du dépôt à ${leave}.`;
+  }
   if (step.kind === "course") {
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}`;
   }
   if (step.kind === "transfer") {
+    if (step.role === "out") return `Sortie du dépôt, à vide, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`;
+    if (step.role === "in") return "Retour au dépôt à vide.";
+    const quai = quaiChange(step);
+    if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.`;
     return step.empty
       ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
       : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`;
   }
-  return "Fin de service. Bon retour.";
+  return step.at?.stop.id === BANNEUX_DEPOT.id ? "Fin de service. Ramène le bus au dépôt de Banneux. Bon retour." : "Fin de service. Bon retour.";
 }
 
 const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
 const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
 
-export default function Drive({ legs, ymd, service, onClose }: { legs: readonly DriveLeg[]; ymd: string; service: string; onClose: () => void }) {
-  const steps = useMemo(() => driveSteps(legs), [legs]);
+export default function Drive({
+  legs,
+  entries,
+  ymd,
+  service,
+  startAt,
+  onClose,
+}: {
+  legs: readonly DriveLeg[];
+  /** The duty sheet's lines, to place the depot (taking up service, breaks, end of day). */
+  entries: readonly DutyEntry[];
+  ymd: string;
+  service: string;
+  /** Step to open on ("Guider à partir d'ici"); otherwise the clock decides. */
+  startAt?: number;
+  onClose: () => void;
+}) {
+  const steps = useMemo(() => driveSteps(legs, { stop: BANNEUX_DEPOT, visits: depotVisits(entries) }), [legs, entries]);
+  const deadheads = useDeadheads();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [sim, setSim] = useState<{ base: number; t0: number } | null>(null);
-  const [manual, setManual] = useState<number | null>(null);
+  const [manual, setManual] = useState<number | null>(startAt ?? null);
   const [muted, setMuted] = useState(false);
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
@@ -197,7 +283,17 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   const [picked, setPicked] = useState<{ step: number; stop: number } | null>(null);
 
   const nowSec = sim ? sim.base + ((nowMs - sim.t0) / 1000) * SIM_SPEED : secondsSinceMidnight(ymd, nowMs);
-  const timeIdx = stepAt(steps, nowSec);
+  // Another day than today (preparing tomorrow, replaying Tuesday): the clock
+  // means nothing for it, so the day starts at its first step.
+  const otherDay = !sim && ymd !== localYmd(nowMs);
+  const clockIdx = otherDay ? 0 : stepAt(steps, nowSec);
+  // A late bus is still on its course when the clock says it should be done:
+  // the course keeps the screen (and the GPS) until it reaches its last stop.
+  const heldStep = fix !== null && !sim ? steps[fix.step] : undefined;
+  const heldEnd = heldStep?.kind === "course" ? alongsByLeg.get(heldStep.leg)?.at(-1) : undefined;
+  const timeIdx = activeStep(steps, nowSec, clockIdx, fix && fix.accuracy <= POOR_ACCURACY_M
+    ? { step: fix.step, offM: fix.off, remainingM: heldEnd !== undefined && fix.along !== null ? heldEnd - fix.along : null }
+    : null);
   const idx = Math.min(manual ?? timeIdx, steps.length - 1);
   const step = steps[idx];
   const leg = step?.kind === "course" ? step.leg : null;
@@ -228,7 +324,9 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
       ? pointAlong(leg.line, along)
       : step?.kind === "transfer"
         ? [step.from.stop.lat, step.from.stop.lon]
-        : null;
+        : step?.kind === "depot"
+          ? [step.at.stop.lat, step.at.stop.lon]
+          : null;
   // Effects key on the coordinates, not on a fresh array each render.
   const busLat = busPos ? busPos[0] : null;
   const busLon = busPos ? busPos[1] : null;
@@ -332,8 +430,8 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
     lastStepSaidRef.current = stepKey;
-    say(stepSentence(step));
-  }, [step, idx]);
+    say(stepSentence(step, steps[idx + 1]));
+  }, [step, idx, steps]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
@@ -483,10 +581,21 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   // Route and stops of the current step; the camera frames them when there is no bus to follow.
   const line = useMemo((): readonly LatLon[] => {
     if (step?.kind === "course") return step.leg.line;
-    if (step?.kind === "transfer") return [[step.from.stop.lat, step.from.stop.lon], [step.to.stop.lat, step.to.stop.lon]];
+    if (step?.kind === "transfer") {
+      const routed = deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`)?.line;
+      return routed && routed.length > 1 ? routed : [[step.from.stop.lat, step.from.stop.lon], [step.to.stop.lat, step.to.stop.lon]];
+    }
     return [];
-  }, [step]);
-  const lineStops = useMemo((): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : []), [step]);
+  }, [step, deadheads]);
+  const deadhead = step?.kind === "transfer" ? deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`) : undefined;
+  const lineStops = useMemo(
+    (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : []),
+    [step],
+  );
+  // Follow the bus only near this step's route: at home the day before, the
+  // phone's position says nothing about the run, so the map shows the step.
+  const nearHere = busLat !== null && busLon !== null && (sim !== null || nearRoute(line, lineStops, [busLat, busLon]));
+  const following = follow && nearHere && !before;
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
@@ -524,7 +633,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     if (!mapReady || !map || framedRef.current === idx) return;
     // While the camera follows the bus, the step counts as framed: a later pan
     // by the driver must not be undone by a jump to the whole route.
-    if (busLat !== null && follow) {
+    if (following) {
       framedRef.current = idx;
       return;
     }
@@ -539,7 +648,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
       e = Math.max(e, lon);
     }
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0 });
-  }, [mapReady, idx, line, lineStops, busLat, follow]);
+  }, [mapReady, idx, line, lineStops, following]);
 
   // The bus and, while following, the camera: bus low on the screen, facing the road.
   useEffect(() => {
@@ -548,7 +657,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
     (map.getSource("bus") as GeoJSONSource | undefined)?.setData(
       featureCollection(busLat !== null && busLon !== null ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [busLon, busLat] } }] : []),
     );
-    if (busLat === null || busLon === null || !follow) return;
+    if (busLat === null || busLon === null || !following) return;
     const h = map.getContainer().clientHeight;
     map.easeTo({
       center: [busLon, busLat],
@@ -559,7 +668,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
       duration: sim ? 250 : 900,
       easing: (t) => t,
     });
-  }, [mapReady, busLat, busLon, busHeading, follow, sim]);
+  }, [mapReady, busLat, busLon, busHeading, following, sim]);
 
   if (!step) return null;
 
@@ -572,7 +681,13 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
   const badge = leg?.route ?? null;
   const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
   const destination =
-    step.kind === "course" ? `→ ${step.leg.headsign}` : step.kind === "transfer" ? `vers ${stopLabel(step.to.stop)}` : `Service ${service} terminé`;
+    step.kind === "course"
+      ? `→ ${step.leg.headsign}`
+      : step.kind === "transfer"
+        ? `vers ${stopLabel(step.to.stop)}`
+        : step.kind === "depot"
+          ? "Dépôt de Banneux"
+          : `Service ${service} terminé`;
 
   const startSim = (at: number) => {
     setManual(null);
@@ -630,12 +745,30 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
               Voir l'arrêt (Street View)
             </a>
             <p className="muted small">S'ouvre dans Google Maps. À regarder à l'arrêt, pas en roulant.</p>
+            {leg && (
+              <button
+                type="button"
+                className="btn btn-big"
+                onClick={() => {
+                  setPicked(null);
+                  if (sim) startSim(pickedStop.departure - 20);
+                  else {
+                    // Driving from here: stay on this course and follow the bus.
+                    setManual(idx);
+                    setFollow(true);
+                    framedRef.current = -1;
+                  }
+                }}
+              >
+                Guider à partir d'ici
+              </button>
+            )}
             <button type="button" className="btn btn-ghost" onClick={() => setPicked(null)}>
               Fermer
             </button>
           </div>
         )}
-        {!follow && busPos && (
+        {!following && nearHere && !before && (
           <button type="button" className="btn drive-recenter" onClick={() => { setManual(null); setFollow(true); }}>
             Recentrer
           </button>
@@ -668,6 +801,15 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
             <p className="drive-label">Prochain départ · {untilLabel(step.to.departure - nowSec, ymd, localYmd(nowMs))}</p>
             <p className="drive-stop">{stopLabel(step.to.stop)}</p>
             <p className="drive-time clock">{formatClock(step.to.departure)}</p>
+            {deadhead && deadhead.status !== "confirmed" && (
+              <p className="muted small">Tracé calculé, à confirmer{deadhead.note ? ` : ${deadhead.note}` : "."}</p>
+            )}
+          </>
+        ) : step.kind === "depot" ? (
+          <>
+            <p className="drive-label">{step.phase === "prise" ? "Prise de service" : "Coupure"} · départ du dépôt {untilLabel(step.end - nowSec, ymd, localYmd(nowMs))}</p>
+            <p className="drive-stop">Dépôt de Banneux</p>
+            <p className="drive-time clock">{formatClock(step.end)}</p>
           </>
         ) : (
           <>
@@ -680,7 +822,7 @@ export default function Drive({ legs, ymd, service, onClose }: { legs: readonly 
           <span className="drive-eve-face" aria-hidden="true">
             <img src="/mascotte/parle.jpg" alt="" draggable={false} />
           </span>
-          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step)} »</p>
+          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1])} »</p>
         </div>
       </section>
 

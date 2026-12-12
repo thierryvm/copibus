@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APPROACH_MAX_M, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, stepAt, stopsAlong } from "./drive.ts";
+import { activeStep, HOLD_MAX_S, APPROACH_MAX_M, BANNEUX_DEPOT, depotVisits, nearRoute, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, stepAt, stopsAlong } from "./drive.ts";
 import type { DayLeg, LatLon } from "./geo.ts";
 import type { StopTime } from "./network.ts";
 
@@ -65,6 +65,102 @@ describe("driveSteps", () => {
   });
 });
 
+describe("driveSteps with the depot", () => {
+  const visits = [
+    { phase: "prise" as const, start: 5 * 3600 + 48 * 60, leave: 5 * 3600 + 58 * 60 },
+    { phase: "coupure" as const, start: 6 * 3600 + 40 * 60, leave: 7 * 3600 + 40 * 60 },
+    { phase: "fin" as const, start: 9 * 3600, leave: 9 * 3600 },
+  ];
+  // legA 06:00-06:10, legC 08:00-08:15: prise, out, A, in, coupure, out, C, in, fin.
+  const steps = driveSteps([legA, legC], { stop: BANNEUX_DEPOT, visits });
+
+  it("takes the bus out of the depot, back for the break, out again and home", () => {
+    expect(steps.map((s) => (s.kind === "transfer" ? `transfer:${s.role}` : s.kind === "depot" ? `depot:${s.phase}` : s.kind))).toEqual([
+      "depot:prise",
+      "transfer:out",
+      "course",
+      "transfer:in",
+      "depot:coupure",
+      "transfer:out",
+      "course",
+      "transfer:in",
+      "end",
+    ]);
+  });
+
+  it("times the depot runs from the duty and the timetable", () => {
+    expect(steps[0]).toMatchObject({ start: 5 * 3600 + 48 * 60, end: 5 * 3600 + 58 * 60 });
+    expect(steps[1]).toMatchObject({ start: 5 * 3600 + 58 * 60, end: 6 * 3600, empty: true });
+    expect(steps[3]).toMatchObject({ start: 6 * 3600 + 600, end: 6 * 3600 + 40 * 60, empty: true });
+    expect(steps[5]).toMatchObject({ start: 7 * 3600 + 40 * 60, end: 8 * 3600 });
+  });
+
+  it("ends the day at the depot, not at the last stop", () => {
+    const end = steps[steps.length - 1];
+    expect(end).toMatchObject({ kind: "end", start: 9 * 3600 });
+    expect(end?.kind === "end" && end.at?.stop.id).toBe(BANNEUX_DEPOT.id);
+  });
+
+  it("runs from and to the depot's own place", () => {
+    const out = steps[1];
+    const back = steps[3];
+    expect(out?.kind === "transfer" && out.from.stop.id).toBe(BANNEUX_DEPOT.id);
+    expect(out?.kind === "transfer" && out.to.stop.id).toBe("a1");
+    expect(back?.kind === "transfer" && back.from.stop.id).toBe("a3");
+    expect(back?.kind === "transfer" && back.to.stop.id).toBe(BANNEUX_DEPOT.id);
+  });
+
+  it("points the clock at the depot before the service when preparing the day", () => {
+    expect(stepAt(steps, -3600)).toBe(0);
+  });
+
+  it("keeps the old shape without visits", () => {
+    expect(driveSteps([legA, legC], { stop: BANNEUX_DEPOT, visits: [] }).map((s) => s.kind)).toEqual(["course", "transfer", "course", "end"]);
+  });
+});
+
+describe("depotVisits", () => {
+  const e = (start: string, kind: "COM" | "HLP" | "break" | "end" | "other", place: string) => ({ start, kind, place, vehicle: null });
+
+  it("reads taking up service, the break and the end at the depot from the sheet", () => {
+    const entries = [
+      e("05:48", "other", "Banneux Dépôt"),
+      e("05:58", "HLP", "Banneux Dépôt"),
+      e("06:23", "COM", "Sprimont Fond Leval"),
+      e("08:17", "HLP", "Theux St-Roch"),
+      e("08:28", "break", "Banneux Dépôt"),
+      e("12:45", "HLP", "Banneux Dépôt"),
+      e("13:10", "COM", "Aywaille Gare SNCB"),
+      e("17:57", "end", "Banneux Dépôt"),
+    ];
+    const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
+    expect(depotVisits(entries)).toEqual([
+      { phase: "prise", start: h(5, 48), leave: h(5, 58) },
+      { phase: "coupure", start: h(8, 28), leave: h(12, 45) },
+      { phase: "fin", start: h(17, 57), leave: h(17, 57) },
+    ]);
+  });
+
+  it("keeps breaks and ends elsewhere out of the depot", () => {
+    expect(depotVisits([e("06:00", "COM", "Liège"), e("09:00", "break", "Liège Guillemins"), e("12:00", "end", "Aywaille")])).toEqual([]);
+  });
+});
+
+describe("nearRoute", () => {
+  it("follows the bus on or beside the route", () => {
+    expect(nearRoute(north, legA.stops, [50.535, 5.791])).toBe(true);
+  });
+
+  it("ignores a phone far away, at home preparing the day", () => {
+    expect(nearRoute(north, legA.stops, [50.47, 5.72])).toBe(false);
+  });
+
+  it("uses the stops when the step has no line", () => {
+    expect(nearRoute([], legA.stops, [50.5301, 5.7901])).toBe(true);
+    expect(nearRoute([], [], [50.53, 5.79])).toBe(false);
+  });
+});
+
 describe("stepAt", () => {
   const steps = driveSteps([legA, legB, legC]);
 
@@ -80,6 +176,33 @@ describe("stepAt", () => {
 
   it("lands on the end once the last course is over", () => {
     expect(stepAt(steps, 23 * 3600)).toBe(steps.length - 1);
+  });
+});
+
+describe("activeStep", () => {
+  const steps = driveSteps([legA, legB, legC]);
+  const first = steps[0];
+  const end0 = first?.kind === "course" ? first.end : 0;
+  const late = end0 + 120;
+  const clock = stepAt(steps, late);
+
+  it("keeps a late course while the bus is on its line short of the end", () => {
+    expect(clock).toBeGreaterThan(0);
+    expect(activeStep(steps, late, clock, { step: 0, remainingM: 800, offM: 20 })).toBe(0);
+  });
+
+  it("lets the clock win once the course is arrived, off its line, or far too late", () => {
+    expect(activeStep(steps, late, clock, { step: 0, remainingM: 10, offM: 20 })).toBe(clock);
+    expect(activeStep(steps, late, clock, { step: 0, remainingM: 800, offM: 400 })).toBe(clock);
+    expect(activeStep(steps, end0 + HOLD_MAX_S + 1, stepAt(steps, end0 + HOLD_MAX_S + 1), { step: 0, remainingM: 800, offM: 20 })).toBe(
+      stepAt(steps, end0 + HOLD_MAX_S + 1),
+    );
+    expect(activeStep(steps, late, clock, null)).toBe(clock);
+  });
+
+  it("never holds a transfer or a step ahead of the clock", () => {
+    expect(activeStep(steps, 7 * 3600 + 60, 2, { step: 1, remainingM: 800, offM: 20 })).toBe(2);
+    expect(activeStep(steps, late, clock, { step: clock, remainingM: 800, offM: 20 })).toBe(clock);
   });
 });
 

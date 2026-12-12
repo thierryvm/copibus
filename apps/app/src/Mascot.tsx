@@ -36,12 +36,26 @@ export function sayNow(text: string): void {
  * Eve's living face, drawn over the validated body picture (repos.jpg, 360 px square).
  * The picture's own LED eyes and mouth are covered by a patch of visor colour, then redrawn
  * as SVG so they can blink, glance, talk and react; CSS picks the expression from the
- * `s-<state>` class of the parent. `mouthRef` receives the talking mouth, scaled by `--o`.
+ * `s-<state>` class of an ancestor. `mouthRef` receives the talking mouth, scaled by `--o`.
+ *
+ * Every part that CSS moves is drawn around its own (0, 0) inside a wrapper placed with the
+ * transform attribute: CSS then scales and turns it around that point with the default
+ * transform origin, the same in WebKit and Blink, and never touches the attribute transforms.
  */
 export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
   const id = useId();
   const visor = `eve-v${id}`;
   const glow = `eve-g${id}`;
+  const eye = (side: "l" | "r", x: number) => (
+    <g transform={`translate(${x} 178)`}>
+      <g className={`eve-eye eve-${side}`}>
+        <g className="eve-lid">
+          <ellipse className="eve-eo" rx="13" ry="15" stroke="none" />
+        </g>
+        <path className="eve-ea" d="M-14 5 q14 -18 28 0" strokeWidth="6" fill="none" />
+      </g>
+    </g>
+  );
   return (
     <svg className="eve-face" viewBox="0 0 360 360" aria-hidden="true" focusable="false">
       <defs>
@@ -50,7 +64,7 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
           <stop offset="0.75" stopColor="#020f26" />
           <stop offset="1" stopColor="#020f26" stopOpacity="0" />
         </radialGradient>
-        <filter id={glow} x="-20%" y="-20%" width="140%" height="140%">
+        <filter id={glow} x="-30%" y="-30%" width="160%" height="160%">
           <feGaussianBlur stdDeviation="2.2" result="b" />
           <feMerge>
             <feMergeNode in="b" />
@@ -63,13 +77,18 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
         <ellipse cx="205" cy="186" rx="80" ry="38" fill={`url(#${visor})`} />
         <g filter={`url(#${glow})`} fill="#5fe6ff" stroke="#5fe6ff" strokeLinecap="round">
           <g className="eve-eyes">
-            <ellipse className="eve-eo" cx="168" cy="178" rx="13" ry="15" stroke="none" />
-            <ellipse className="eve-eo" cx="243" cy="178" rx="13" ry="15" stroke="none" />
-            <path className="eve-ea" d="M154 183 q14 -18 28 0 M229 183 q14 -18 28 0" strokeWidth="6" fill="none" />
+            {eye("l", 168)}
+            {eye("r", 243)}
           </g>
-          <path className="eve-ms" d="M196 200 q10 8 20 0" strokeWidth="5" fill="none" />
-          <ellipse ref={mouthRef} className="eve-mo" cx="206" cy="200" rx="9" ry="8" stroke="none" />
-          <ellipse className="eve-mw" cx="206" cy="204" rx="4.5" ry="4" stroke="none" />
+          {/* Brows only show for worry (alert) and doubt (thinking). */}
+          <path className="eve-bw" d="M151 157 l26 -7 M234 150 l26 7" strokeWidth="5" fill="none" />
+          <path className="eve-bt" d="M156 158 h24 M230 152 q13 -9 26 0" strokeWidth="5" fill="none" />
+          <g transform="translate(206 192)">
+            <path className="eve-ms" d="M-10 8 q10 8 20 0" strokeWidth="5" fill="none" />
+            <ellipse ref={mouthRef} className="eve-mo" cy="8" rx="9" ry="8" stroke="none" />
+            <ellipse className="eve-mw" cy="12" rx="4.5" ry="4" stroke="none" />
+            <path className="eve-mh" d="M-9 12 l18 -3" strokeWidth="5" fill="none" />
+          </g>
         </g>
       </g>
       {/* Small signs beside the head, one per state, in place of the pictures' symbols. */}
@@ -154,6 +173,26 @@ export function Mascot() {
     },
     [],
   );
+
+  // Preview aid: `?eve=demo` in the address plays every expression in turn, to check them on a phone.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("eve") !== "demo") return;
+    const order: MascotState[] = ["repos", "ecoute", "reflechit", "parle", "encourage", "alerte"];
+    let i = 0;
+    const id = window.setInterval(() => {
+      i = (i + 1) % order.length;
+      const next = order[i] ?? "repos";
+      setState(next);
+      if (next === "parle") startBabble();
+      else stopBabble();
+    }, 3500);
+    return () => {
+      window.clearInterval(id);
+      stopBabble();
+    };
+    // Runs once: the helpers only touch refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onClick = () => {
     // Older browsers lack the Web Speech API: the type says otherwise, so widen it.

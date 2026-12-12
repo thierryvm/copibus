@@ -3,11 +3,29 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { brusselsNow } from "./clock.ts";
 import { nextStep, dutySummary } from "./duty.ts";
-import { handleMcp, parseEveData, type EveContext } from "./index.ts";
+import { handleMcp, parseEveData, type EveContext, type EveData } from "./index.ts";
+import type { DutyVersion, IsoWeekday } from "@copibus/core";
 import { weatherLabel, weatherSentence } from "./weather.ts";
 
 const DATA_DIR = join(import.meta.dirname, "..", "..", "..", "apps", "app", "public", "data");
-const data = await parseEveData(async (p) => JSON.parse(await readFile(join(DATA_DIR, p), "utf8")));
+const loaded = await parseEveData(async (p) => JSON.parse(await readFile(join(DATA_DIR, p), "utf8")));
+
+// The public file holds no personal planning: the tests plan their own week
+// (Mon 7/12 → 202, Tue 8/12 → 203, Wed 9/12 → 203) from the generic versions.
+function planned(genericId: string, ymd: string, day: IsoWeekday): DutyVersion {
+  const generic = loaded.versions.find((v) => v.id === genericId);
+  if (!generic) throw new Error(`missing generic version ${genericId}`);
+  return { ...generic, id: `${generic.service}-${ymd}`, date: ymd, days: [day] };
+}
+const data: EveData = {
+  ...loaded,
+  versions: [
+    planned("202-NSA", "20261207", 1),
+    planned("203-NSA", "20261208", 2),
+    planned("203-NS3", "20261209", 3),
+    ...loaded.versions,
+  ],
+};
 const TOKEN = "t".repeat(40);
 
 function ctx(now = new Date("2026-12-08T07:00:00Z")): EveContext {

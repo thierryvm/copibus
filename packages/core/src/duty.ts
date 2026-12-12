@@ -149,9 +149,10 @@ export function selectDutyVersion(
 /**
  * The versions of a service that apply on a date, for showing that day's day
  * mask next to the service number. With a day code, the same rules as
- * `selectDutyVersion` (several when they are ambiguous). Without one (feed not
- * loaded), by exact date first, then by weekday and validity. Never merges
- * versions: each keeps its own mask.
+ * `selectDutyVersion` (several when they are ambiguous). With an unresolved day
+ * code, only a version read for that exact date. Without the feed, by exact
+ * date first, then by weekday and validity. Never merges versions: each keeps
+ * its own mask.
  */
 export function serviceVersionsOn(
   versions: readonly DutyVersion[],
@@ -168,6 +169,9 @@ export function serviceVersionsOn(
   const own = versions.filter((v) => v.service === service);
   const exact = own.filter((v) => v.date === ymd);
   if (exact.length > 0) return exact;
+  // The feed is loaded but the day code is unresolved: the weekday alone could
+  // name a version that does not run that day, so show none.
+  if (day !== null) return [];
   const weekday = isoWeekdayOfYmd(ymd);
   return own.filter(
     (v) =>

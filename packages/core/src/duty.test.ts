@@ -382,6 +382,24 @@ describe("serviceVersionsOn", () => {
     expect(serviceVersionsOn([...ALL, dated], "201", "20261210", null)).toEqual([dated]);
   });
 
+  it("leaves out other services' versions running the same day", () => {
+    const other: DutyVersion = { ...NSA, id: "203-NSA", service: "203" };
+    expect(serviceVersionsOn([...ALL, other], "201", "20261210", dayCodeOn(FEED, "20261210", "L"))).toEqual([NSA]);
+    expect(serviceVersionsOn([...ALL, other], "201", "20261210", null)).toEqual([NSA]);
+  });
+
+  it("leaves out a same-weekday version whose day code does not match", () => {
+    const holiday = v201("201-VA", [1, 2, 3, 4, 5], "VA");
+    expect(serviceVersionsOn([...ALL, holiday], "201", "20261210", dayCodeOn(FEED, "20261210", "L"))).toEqual([NSA]);
+  });
+
+  it("shows no weekday version when the loaded feed leaves the day code unresolved", () => {
+    const unknown = { status: "unknown", reason: "no-service" } as const;
+    expect(serviceVersionsOn(ALL, "201", "20261213", unknown)).toEqual([]);
+    const dated: DutyVersion = { ...NT7, id: "201-20261213", date: "20261213" };
+    expect(serviceVersionsOn([...ALL, dated], "201", "20261213", unknown)).toEqual([dated]);
+  });
+
   it("returns every candidate when versions overlap, without merging them", () => {
     const twin = { ...NSA, id: "201-NSA-bis" };
     expect(serviceVersionsOn([...ALL, twin], "201", "20261210", dayCodeOn(FEED, "20261210", "L"))).toEqual([NSA, twin]);

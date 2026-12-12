@@ -6,6 +6,8 @@ import {
   plannedService,
   selectDutyVersion,
   vehicleChanges,
+  versionFitsDay,
+  timetableDateFor,
   type DutyEntry,
   type DutyVersion,
 } from "./duty.ts";
@@ -269,5 +271,38 @@ describe("plannedService", () => {
     // would only open an error, so the driver picks instead.
     const again: DutyVersion = { ...dated("203", "20261209"), id: "203-20261209-b" };
     expect(plannedService([dated("203", "20261209"), again], "20261209")).toBeNull();
+  });
+});
+
+describe("versionFitsDay and timetableDateFor", () => {
+  const sunday: DutyVersion = { id: "201-NT7", service: "201", days: [7], dayCode: "DI", entries: [] };
+  const school: DutyVersion = { id: "201-NSA", service: "201", days: [1, 2, 4, 5], dayCode: "N3", entries: [] };
+  const dated: DutyVersion = { id: "202-20261207", service: "202", days: [1], dayCode: "N3", date: "20261207", entries: [] };
+
+  it("accepts a version only on a day of its code and weekday", () => {
+    expect(versionFitsDay(sunday, "20261213", dayCodeOn(FEED, "20261213", "L"))).toBe(true);
+    expect(versionFitsDay(sunday, "20261212", dayCodeOn(FEED, "20261212", "L"))).toBe(false);
+    expect(versionFitsDay(school, "20261214", dayCodeOn(FEED, "20261214", "L"))).toBe(true);
+    expect(versionFitsDay(school, "20261221", dayCodeOn(FEED, "20261221", "L"))).toBe(false);
+  });
+
+  it("accepts a dated version on its own date only", () => {
+    expect(versionFitsDay(dated, "20261207", { status: "unknown", reason: "no-service" })).toBe(true);
+    expect(versionFitsDay(dated, "20261214", dayCodeOn(FEED, "20261214", "L"))).toBe(false);
+  });
+
+  it("keeps the picked date when the version fits it", () => {
+    expect(timetableDateFor(sunday, FEED, "20261213", "L")).toBe("20261213");
+  });
+
+  it("borrows the closest fitting date, later first", () => {
+    // Saturday 12 December: Sunday 13 is one day later, Sunday 6 six days earlier.
+    expect(timetableDateFor(sunday, FEED, "20261212", "L")).toBe("20261213");
+    // Monday 21 December is a holiday: the school version falls back to Friday 18.
+    expect(timetableDateFor(school, FEED, "20261221", "L")).toBe("20261218");
+  });
+
+  it("returns null when nothing fits within the horizon", () => {
+    expect(timetableDateFor(dated, FEED, "20261214", "L", 3)).toBeNull();
   });
 });

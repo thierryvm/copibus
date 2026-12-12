@@ -214,3 +214,44 @@ export function vehicleChanges(entries: readonly DutyEntry[]): VehicleChange[] {
   });
   return changes;
 }
+
+/** Whether a version applies on a date of the given day code, by the same rules as `selectDutyVersion`. */
+export function versionFitsDay(version: DutyVersion, ymd: string, day: DayCodeResult): boolean {
+  if (version.date !== undefined) return version.date === ymd;
+  if (day.status !== "known" || day.special) return false;
+  return (
+    version.dayCode === day.code &&
+    version.days.includes(isoWeekdayOfYmd(ymd)) &&
+    (version.validFrom === undefined || version.validFrom <= ymd) &&
+    (version.validTo === undefined || ymd <= version.validTo)
+  );
+}
+
+function shiftYmdBy(ymd: string, days: number): string {
+  const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)) + days));
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${d.getUTCFullYear()}${mm}${dd}`;
+}
+
+/**
+ * The date whose timetable a version runs on, for a driver who picked that
+ * version by hand on `ymd`: `ymd` itself when the version fits it, otherwise
+ * the closest date that fits (later dates first at equal distance), looking at
+ * most `horizon` days either way. Null when no date in range fits: the courses
+ * of the version cannot then be looked up in the TEC timetables.
+ */
+export function timetableDateFor(
+  version: DutyVersion,
+  services: readonly Service[],
+  ymd: string,
+  region: string,
+  horizon = 42,
+): string | null {
+  for (let offset = 0; offset <= horizon; offset++) {
+    for (const candidate of offset === 0 ? [ymd] : [shiftYmdBy(ymd, offset), shiftYmdBy(ymd, -offset)]) {
+      if (versionFitsDay(version, candidate, dayCodeOn(services, candidate, region))) return candidate;
+    }
+  }
+  return null;
+}

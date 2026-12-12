@@ -13,6 +13,8 @@ import {
 
 export const DUTIES_KEY = "copibus.duties";
 export const SERVICE_KEY_PREFIX = "copibus.service.";
+/** The version the driver picked by hand for a date, by its id. */
+export const VERSION_KEY_PREFIX = "copibus.version.";
 /** Duty files are small; anything larger is not one. */
 export const MAX_FILE_BYTES = 512 * 1024;
 /** TEC Liège-Verviers region, the one the Banneux depot belongs to. */

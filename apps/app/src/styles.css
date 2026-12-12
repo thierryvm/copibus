@@ -236,6 +236,11 @@ h2, h3 { font-family: var(--font-display); }
 }
 .service-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .service-picker .line-chip { min-width: 64px; justify-content: center; font-weight: 700; }
+.service-chip, .version-chip { flex-direction: column; gap: 2px; }
+.chip-days { font-size: 0.72rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.version-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
+.version-chip { align-items: flex-start; min-width: 96px; }
+.note { margin-bottom: 16px; border-color: var(--accent); }
 .danger { color: var(--danger); }
 .duty-import { margin-top: 20px; }
 .duty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -443,6 +448,31 @@ h2, h3 { font-family: var(--font-display); }
   .drive-next { grid-column: 2; grid-row: 2; align-self: start; }
   .drive-actions { grid-column: 2; grid-row: 3; }
   .drive-menu { left: auto; right: 12px; width: min(396px, calc(100% - 24px)); }
+}
+/* Phone held sideways: little height, so map on the left and a compact driver column on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .drive {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 44%);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .drive-map { grid-column: 1; grid-row: 1 / -1; margin: 6px 0 6px 6px; }
+  .drive-top { grid-column: 2; grid-row: 1; gap: 8px; padding: 6px 8px; margin: 6px 6px 0; border-radius: 18px; }
+  .drive-exit { min-width: 44px; min-height: 44px; padding: 2px 4px; }
+  .drive-exit-text { display: none; }
+  .drive-badge { min-width: 44px; height: 44px; padding: 0 6px; font-size: 1.2rem; }
+  .drive-mode { font-size: 0.75rem; }
+  .drive-dest { font-size: 1rem; }
+  .drive-gps .clock { font-size: 1.05rem; }
+  .drive-next { grid-column: 2; grid-row: 2; align-self: start; margin: 6px 6px 0; padding: 8px 12px; border-radius: 20px; overflow: auto; max-height: 100%; }
+  .drive-label { font-size: 0.75rem; }
+  .drive-stop, .drive-time { font-size: 1.25rem; }
+  .drive-eve { margin-top: 6px; padding-top: 6px; gap: 8px; }
+  .drive-eve-face { width: 40px; height: 40px; }
+  .drive-eve-line { font-size: 0.85rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .drive-actions { grid-column: 2; grid-row: 3; gap: 6px; padding: 6px; }
+  .drive-btn { min-height: 56px; font-size: 0.95rem; }
+  .drive-btn-main { font-size: 1.1rem; }
+  .drive-menu { left: auto; right: 6px; bottom: calc(env(safe-area-inset-bottom) + 72px); width: min(360px, calc(100% - 12px)); max-height: calc(100% - 84px); overflow: auto; }
 }
 /* Attribution stays (licence), folded into MapLibre's small "i" in the top corner, away from the buttons. */
 .drive-map .maplibregl-ctrl-bottom-right { top: 0; bottom: auto; }

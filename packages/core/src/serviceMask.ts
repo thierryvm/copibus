@@ -23,6 +23,20 @@ export function parseDayMask(mask: string): IsoWeekday[] {
   return days;
 }
 
+/** Inverse of parseDayMask: [1, 2, 4, 5] gives "12*45**", the form printed on the sheet. */
+export function formatDayMask(days: readonly IsoWeekday[]): string {
+  let mask = "";
+  for (let i = 1; i <= 7; i++) mask += days.includes(i as IsoWeekday) ? String(i) : "*";
+  return mask;
+}
+
+const SHORT_DAY_NAMES = ["lu", "ma", "me", "je", "ve", "sa", "di"] as const;
+
+/** French short names of the days, in weekday order: [1, 2, 4, 5] gives "lu ma je ve". */
+export function dayNames(days: readonly IsoWeekday[]): string {
+  return SHORT_DAY_NAMES.filter((_, i) => days.includes((i + 1) as IsoWeekday)).join(" ");
+}
+
 export function parseObs(obs: string): ServiceObs {
   const parts = obs.split("|").map((part) => part.trim());
   const [signCode, mask] = parts;

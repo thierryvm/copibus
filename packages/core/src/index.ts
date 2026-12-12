@@ -1,5 +1,5 @@
 export { parseServiceTime, formatClock } from "./time.ts";
-export { parseDayMask, parseObs, isoWeekday, isoWeekdayOfYmd, runsOn } from "./serviceMask.ts";
+export { parseDayMask, formatDayMask, dayNames, parseObs, isoWeekday, isoWeekdayOfYmd, runsOn } from "./serviceMask.ts";
 export type { IsoWeekday, ServiceObs } from "./serviceMask.ts";
 export {
   LINE_PACKAGE_FORMAT,
@@ -29,7 +29,7 @@ export type {
   StopTime,
   Trip,
 } from "./network.ts";
-export { DAY_CODES, parseTecServiceId, dayCodeOn, selectDutyVersion, vehicleChanges, firstDutyDate, plannedService } from "./duty.ts";
+export { DAY_CODES, parseTecServiceId, dayCodeOn, selectDutyVersion, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor } from "./duty.ts";
 export type {
   DayCode,
   TecServiceId,

@@ -547,6 +547,131 @@
    ]
   },
   {
+   "id": "201-NT7",
+   "service": "201",
+   "days": [
+    7
+   ],
+   "dayCode": "DI",
+   "entries": [
+    {
+     "start": "08:24",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "08:34",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505041"
+    },
+    {
+     "start": "08:39",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505041",
+     "line": "64",
+     "course": "64-2"
+    },
+    {
+     "start": "09:40",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505041",
+     "line": "65",
+     "course": "65-1"
+    },
+    {
+     "start": "10:38",
+     "kind": "COM",
+     "place": "Remouchamps Gare",
+     "vehicle": "505041",
+     "line": "65",
+     "course": "65-6"
+    },
+    {
+     "start": "12:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505041",
+     "line": "64",
+     "course": "64-5"
+    },
+    {
+     "start": "13:09",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505041",
+     "line": "64",
+     "course": "64-8"
+    },
+    {
+     "start": "14:13",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505041",
+     "line": "65",
+     "course": "65-7"
+    },
+    {
+     "start": "15:13",
+     "kind": "HLP",
+     "place": "Remouchamps Gare",
+     "vehicle": "505041"
+    },
+    {
+     "start": "15:33",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure"
+    },
+    {
+     "start": "17:47",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "17:57",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505040"
+    },
+    {
+     "start": "18:12",
+     "kind": "COM",
+     "place": "Remouchamps Gare",
+     "vehicle": "505040",
+     "line": "65",
+     "course": "65-16"
+    },
+    {
+     "start": "19:30",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505040",
+     "line": "64",
+     "course": "64-15"
+    },
+    {
+     "start": "20:10",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505040"
+    },
+    {
+     "start": "20:20",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
    "id": "203-NSA",
    "service": "203",
    "days": [

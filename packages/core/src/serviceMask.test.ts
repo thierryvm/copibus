@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, runsOn } from "./serviceMask.ts";
+import { dayNames, formatDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, runsOn } from "./serviceMask.ts";
 
 describe("parseDayMask", () => {
   it("reads Monday, Tuesday, Thursday, Friday", () => {
@@ -53,5 +53,30 @@ describe("isoWeekdayOfYmd", () => {
   });
   it.each(["2026127", "20261332", "20260230", "abcdefgh"])("rejects %j", (ymd) => {
     expect(() => isoWeekdayOfYmd(ymd)).toThrow(RangeError);
+  });
+});
+
+describe("formatDayMask", () => {
+  it("prints the mask as on the service sheet", () => {
+    expect(formatDayMask([1, 2, 4, 5])).toBe("12*45**");
+    expect(formatDayMask([3])).toBe("**3****");
+    expect(formatDayMask([7])).toBe("******7");
+    expect(formatDayMask([])).toBe("*******");
+  });
+
+  it("round-trips with parseDayMask whatever the input order", () => {
+    expect(formatDayMask([5, 1, 4, 2])).toBe("12*45**");
+    for (const mask of ["1234567", "12*45**", "*****67"]) {
+      expect(formatDayMask(parseDayMask(mask))).toBe(mask);
+    }
+  });
+});
+
+describe("dayNames", () => {
+  it("lists French short day names in weekday order", () => {
+    expect(dayNames([1, 2, 4, 5])).toBe("lu ma je ve");
+    expect(dayNames([7])).toBe("di");
+    expect(dayNames([6, 3])).toBe("me sa");
+    expect(dayNames([])).toBe("");
   });
 });

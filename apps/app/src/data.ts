@@ -182,9 +182,17 @@ export type Network =
 /** A stalled download must end in an error the driver can retry, not endless loading. */
 const NETWORK_TIMEOUT_MS = 20_000;
 
-async function fetchJson(path: string): Promise<unknown> {
+/** A response the server answered with an error status; the status decides whether to retry. */
+export class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+    this.name = "HttpError";
+  }
+}
+
+export async function fetchJson(path: string): Promise<unknown> {
   const res = await fetch(`/data/${path}`, { signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new HttpError(res.status);
   return res.json();
 }
 
@@ -192,19 +200,31 @@ async function fetchJson(path: string): Promise<unknown> {
 export const RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
 
 /**
+ * Network failures, timeouts and server errors may pass; a missing file
+ * (404) or another client error will not, so it fails at once.
+ */
+export function isTransient(err: unknown): boolean {
+  if (!(err instanceof HttpError)) return true;
+  return err.status >= 500 || err.status === 408 || err.status === 429;
+}
+
+/**
  * Runs a task again after each delay until it succeeds; the last error is
- * rethrown. All or nothing stays the rule above: a partial network would
- * give a wrong day code, so retrying is the only safe recovery.
+ * rethrown, and an error that retrying cannot fix is rethrown at once.
+ * All or nothing stays the rule above: a partial network would give a
+ * wrong day code, so retrying is the only safe recovery.
  */
 export async function withRetry<T>(
   task: () => Promise<T>,
   delays: readonly number[] = RETRY_DELAYS_MS,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  shouldRetry: (err: unknown) => boolean = isTransient,
 ): Promise<T> {
   for (const delay of delays) {
     try {
       return await task();
-    } catch {
+    } catch (err) {
+      if (!shouldRetry(err)) throw err;
       await wait(delay);
     }
   }

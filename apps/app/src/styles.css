@@ -129,44 +129,72 @@ h2, h3 { font-family: var(--font-display); }
 @keyframes m-shake { 25% { translate: -3px; } 75% { translate: 3px; } }
 @keyframes m-alarm { 50% { box-shadow: 0 0 26px color-mix(in srgb, var(--glow) 70%, transparent); } }
 
-/* Eve's living face (EveFace): the expression follows the s-<state> class of an ancestor. */
+/* Eve's living face (EveFace): the expression follows the s-<state> class of an ancestor.
+   Parts moved here are drawn around their own (0, 0), so the default transform origin is right. */
 .mascot .frame { animation: eve-float 4.2s ease-in-out infinite; }
 .eve-face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.eve-face * { transform-box: fill-box; transform-origin: center; }
-.eve-face .eve-eo { animation: eve-blink 4.6s infinite; transition: transform 0.25s ease, opacity 0.2s; }
-.eve-face .eve-eo + .eve-eo { animation-delay: 0.04s; }
-.eve-face .eve-eyes { animation: eve-look 9s ease-in-out infinite; transition: transform 0.3s ease; }
-.eve-face .eve-ea, .eve-face .eve-mo, .eve-face .eve-mw, .eve-face .eve-sign > * { opacity: 0; }
-.eve-face .eve-ea, .eve-face .eve-ms, .eve-face .eve-mo, .eve-face .eve-mw, .eve-face .eve-sign > * { transition: opacity 0.2s; }
-.eve-face .eve-mo { transform-origin: 50% 0; transform: scaleY(var(--o, 0.25)); transition: transform 70ms ease-out, opacity 0.2s; }
-/* Speaking: happy eyes, talking mouth, sound waves. */
+.eve-face .eve-eyes, .eve-face .eve-eye { transition: transform 0.3s ease; }
+.eve-face .eve-eyes { animation: eve-look 9s ease-in-out infinite; }
+.eve-face .eve-lid { animation: eve-blink 4.6s infinite; }
+.eve-face .eve-r .eve-lid { animation-delay: 0.04s; }
+.eve-face .eve-ea, .eve-face .eve-bw, .eve-face .eve-bt, .eve-face .eve-mo, .eve-face .eve-mw,
+.eve-face .eve-mh, .eve-face .eve-sign > * { opacity: 0; }
+.eve-face .eve-eo, .eve-face .eve-ea, .eve-face .eve-bw, .eve-face .eve-bt, .eve-face .eve-ms,
+.eve-face .eve-mo, .eve-face .eve-mw, .eve-face .eve-mh, .eve-face .eve-sign > * { transition: opacity 0.2s; }
+.eve-face .eve-mo { transform: scaleY(var(--o, 0.25)); transition: transform 70ms ease-out, opacity 0.2s; }
+
+/* Speaking: smiling eyes, talking mouth, sound waves going out. */
 .s-parle .eve-eo, .s-encourage .eve-eo { opacity: 0; }
 .s-parle .eve-ea, .s-encourage .eve-ea { opacity: 1; }
 .s-parle .eve-ms { opacity: 0; }
-.s-parle .eve-mo, .s-parle .eve-sg-parle { opacity: 1; }
-/* Listening: wide eyes looking at you. */
-.s-ecoute .eve-eyes, .s-alerte .eve-eyes { animation: none; }
-.s-ecoute .eve-eo { transform: scale(1.15); animation: none; }
-.s-ecoute .eve-sg-ecoute, .s-encourage .eve-sg-encourage { opacity: 1; }
-/* Thinking: eyes up to the side, question mark. */
-.s-reflechit .eve-eyes { animation: none; transform: translate(-6px, -5px); }
-.s-reflechit .eve-sg-reflechit { opacity: 1; }
-/* Alert: big round eyes, small worried mouth, warning sign. */
-.s-alerte .eve-eo { transform: scale(1.12, 1.22); animation: none; }
+.s-parle .eve-mo { opacity: 1; }
+.s-parle .eve-sg-parle { opacity: 1; animation: eve-pulse 0.9s ease-in-out infinite; }
+/* Listening: wide eyes, leaning in, slow blinks, the sign beating like sound. */
+.s-ecoute .eve-eyes { animation: none; transform: translate(3px, -1px); }
+.s-ecoute .eve-eye { transform: scale(1.15); }
+.s-ecoute .eve-lid { animation-duration: 3.2s; }
+.s-ecoute .eve-sg-ecoute { opacity: 1; animation: eve-pulse 1.2s ease-in-out infinite; }
+/* Thinking, in two steps that loop: a look up to the left, then up to the right;
+   one brow raised, a doubtful mouth, the question mark blinking. */
+.s-reflechit .eve-eyes { animation: eve-think 2.6s ease-in-out infinite; }
+.s-reflechit .eve-eye { transform: scale(0.92); }
+.s-reflechit .eve-lid { animation: none; }
+.s-reflechit .eve-ms { opacity: 0; }
+.s-reflechit .eve-bt, .s-reflechit .eve-mh { opacity: 1; }
+.s-reflechit .eve-sg-reflechit { opacity: 1; animation: eve-pulse 1.3s ease-in-out infinite; }
+/* Encouraging: smiling eyes, a hop, sparkles twinkling. */
+.s-encourage .eve-sg-encourage { opacity: 1; animation: eve-pulse 0.6s ease-in-out 3; }
+/* Alert, in two steps: first surprise (eyes pop, a quick double blink),
+   then worry (brows up in the middle, small round mouth), the warning sign flashing. */
+.s-alerte .eve-eyes { animation: none; }
+.s-alerte .eve-eye { animation: eve-pop 0.5s ease-out both; }
+.s-alerte .eve-lid { animation: eve-double-blink 0.5s 0.5s ease-in-out 1; }
 .s-alerte .eve-ms { opacity: 0; }
-.s-alerte .eve-mw, .s-alerte .eve-sg-alerte { opacity: 1; }
+.s-alerte .eve-mw { opacity: 1; }
+.s-alerte .eve-bw { opacity: 1; transition-delay: 0.4s; }
+.s-alerte .eve-sg-alerte { opacity: 1; animation: eve-flash 0.8s ease-in-out infinite; }
+
 @keyframes eve-float { 50% { transform: translateY(-2px) rotate(0.6deg); } }
 @keyframes eve-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes eve-double-blink { 0%, 40%, 100% { transform: scaleY(1); } 20%, 60% { transform: scaleY(0.1); } 80% { transform: scaleY(1); } }
 @keyframes eve-look {
   0%, 28%, 100% { transform: none; }
   34%, 48% { transform: translateX(-7px); }
   54%, 70% { transform: translate(6px, -2px); }
   76% { transform: none; }
 }
+@keyframes eve-think {
+  0%, 100% { transform: translate(-7px, -6px); }
+  40%, 55% { transform: translate(7px, -7px); }
+}
+@keyframes eve-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1.12, 1.22); } }
+@keyframes eve-pulse { 50% { opacity: 0.35; } }
+@keyframes eve-flash { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) {
   .mascot, .mascot::after, .mascot .frame, .eve-face * { animation: none !important; }
   .eve-face * { transition: none !important; }
   .eve-face .eve-mo { transform: scaleY(0.7) !important; }
+  .s-alerte .eve-eye { transform: scale(1.12, 1.22); }
   .mascot:active { scale: none; opacity: 0.8; }
 }
 

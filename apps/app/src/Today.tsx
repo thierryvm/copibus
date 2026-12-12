@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  dayCodeOn,
   decodePolyline,
   dutyServices,
   feedCovers,
@@ -16,10 +15,9 @@ import {
   headingAlong,
   parseDutyFile,
   parseServiceTime,
+  planDutyDay,
   previousServiceDate,
-  selectDutyVersion,
   stopLabel,
-  timetableDateFor,
   streetViewUrl,
   toServiceDate,
   tripGpx,
@@ -27,6 +25,7 @@ import {
   type CourseMatch,
   type DayCode,
   type DutyEntry,
+  type DutyPlan,
   type DutySelection,
   type DutyVersion,
   type IsoWeekday,
@@ -54,6 +53,7 @@ import {
   savedOrPlannedService,
   readPrepared,
   savePrepared,
+  preparedSlot,
   clearRequestedDay,
   currentStepIndex,
   peekRequestedDay,
@@ -310,8 +310,8 @@ function GreenCard({ change }: { change: VehicleChange }) {
 
 type PrepState = { status: "idle" } | { status: "running"; percent: number } | { status: "done"; complete: boolean };
 
-function preparedState(ymd: string, service: string): PrepState {
-  const saved = readPrepared(ymd, service);
+function preparedState(ymd: string, slot: string): PrepState {
+  const saved = readPrepared(ymd, slot);
   return saved ? { status: "done", complete: saved.complete } : { status: "idle" };
 }
 
@@ -326,14 +326,14 @@ function shiftYmd(ymd: string, days: number): string {
 }
 
 /** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
-function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: string; service: string }) {
+function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: string; slot: string }) {
   const online = useOnline();
   const today = useToday();
-  const [state, setState] = useState<PrepState>(() => preparedState(ymd, service));
+  const [state, setState] = useState<PrepState>(() => preparedState(ymd, slot));
 
   // The browser may have evicted the cache since: check a few saved files.
   useEffect(() => {
-    const saved = readPrepared(ymd, service);
+    const saved = readPrepared(ymd, slot);
     if (!saved) return;
     let alive = true;
     void probesPresent(saved.probes).then((present) => {
@@ -342,7 +342,7 @@ function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: st
     return () => {
       alive = false;
     };
-  }, [ymd, service]);
+  }, [ymd, slot]);
 
   async function run() {
     setState({ status: "running", percent: 0 });
@@ -351,7 +351,7 @@ function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: st
       legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
       (percent) => setState({ status: "running", percent }),
     );
-    savePrepared(ymd, service, { complete: result.complete, probes: result.probes }, localYmd(today));
+    savePrepared(ymd, slot, { complete: result.complete, probes: result.probes }, localYmd(today));
     setState({ status: "done", complete: result.complete });
   }
 
@@ -597,7 +597,7 @@ function DutySheet({ version, dayCode, packages, ymd, timetableYmd }: { version:
       </div>
       {legs.length > 0 && (
         <div className="day-gpx">
-          <PrepareDay key={`${ymd}:${version.service}`} legs={legs} ymd={ymd} service={version.service} />
+          <PrepareDay key={`${ymd}:${version.id}`} legs={legs} ymd={ymd} slot={preparedSlot(version.service, version.id)} />
           <button
             type="button"
             className="btn btn-big btn-go"
@@ -750,23 +750,37 @@ export function Today() {
 
   // A version picked by hand for this date, by its id; null lets Copibus choose.
   const [versionPick, setVersionPick] = useState<{ ymd: string; id: string | null } | null>(null);
+  // Another tab may change the saved version: drop the in-memory pick so the
+  // next render reads storage again.
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key === null || e.key.startsWith(VERSION_KEY_PREFIX)) setVersionPick(null);
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const pickedVersionId = versionPick?.ymd === ymd ? versionPick.id : readStorage(VERSION_KEY_PREFIX + ymd);
   const serviceVersions = duties.state === "ok" && chosen !== null ? duties.versions.filter((v) => v.service === chosen) : [];
   const pickedVersion = serviceVersions.find((v) => v.id === pickedVersionId) ?? null;
 
   function chooseService(next: string) {
-    writeStorage(SERVICE_KEY_PREFIX + ymd, next);
+    const saved = writeStorage(SERVICE_KEY_PREFIX + ymd, next);
     setService(next);
     setServiceYmd(ymd);
     // A version belongs to one service: a new service starts from Copibus's choice.
-    writeStorage(VERSION_KEY_PREFIX + ymd, null);
+    setStorageError(!(writeStorage(VERSION_KEY_PREFIX + ymd, null) && saved));
     setVersionPick({ ymd, id: null });
   }
 
   function chooseVersion(id: string | null) {
-    writeStorage(VERSION_KEY_PREFIX + ymd, id);
+    setStorageError(!writeStorage(VERSION_KEY_PREFIX + ymd, id));
     setVersionPick({ ymd, id });
   }
+
+  const plan: DutyPlan | null =
+    duties.state === "ok" && chosen !== null && network.state === "ok"
+      ? planDutyDay(duties.versions, chosen, ymd, network.services, REGION, feedCovers(network.source, ymd), pickedVersion?.id ?? null)
+      : null;
 
   let body: ReactNode = null;
   if (duties.state === "ok" && chosen !== null) {
@@ -780,7 +794,7 @@ export function Today() {
           <p>Copibus ne peut pas savoir quel type de jour on est. Fie-toi à ta feuille de service papier.</p>
         </div>
       );
-    else if (!feedCovers(network.source, ymd))
+    else if (plan?.status === "out-of-range")
       body = (
         <div className="card alert" role="alert">
           <p>
@@ -792,53 +806,52 @@ export function Today() {
           </p>
         </div>
       );
-    else {
-      const day = dayCodeOn(network.services, ymd, REGION);
-      const selection: DutySelection = pickedVersion
-        ? { status: "found", version: pickedVersion }
-        : selectDutyVersion(duties.versions, chosen, ymd, day);
-      if (selection.status !== "found") body = <SelectionAlert selection={selection} service={chosen} ymd={ymd} />;
-      else {
-        const version = selection.version;
-        const timetableYmd = timetableDateFor(version, network.services, ymd, REGION);
-        body =
-          timetableYmd === null ? (
-            <div className="card alert" role="alert">
+    else if (plan?.status === "unselected") body = <SelectionAlert selection={plan.selection} service={chosen} ymd={ymd} />;
+    else if (plan?.status === "no-timetable")
+      body = (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Pas d'horaires TEC pour cette version</strong>
+          </p>
+          <p>
+            Aucun jour des horaires chargés ne correspond à cette version ({DAY_CODE_LABELS[plan.version.dayCode]}). Copibus ne peut pas
+            retrouver ses courses ni sa carte.
+          </p>
+        </div>
+      );
+    else if (plan?.status === "ready") {
+      const { version, timetableYmd } = plan;
+      body = (
+        <>
+          {timetableYmd !== ymd && (
+            <div className="card note" role="status">
               <p>
-                <strong>Pas d'horaires TEC pour cette version</strong>
+                <strong>Version choisie à la main</strong>
               </p>
               <p>
-                Aucun jour des horaires chargés ne correspond à cette version ({DAY_CODE_LABELS[version.dayCode]}). Copibus ne peut pas
-                retrouver ses courses ni sa carte.
+                Cette version ne roule pas normalement le {formatYmd(ymd)}. Courses, arrêts et carte viennent des horaires TEC du{" "}
+                {longDate.format(ymdToDate(timetableYmd))}, un jour du même type.
               </p>
             </div>
-          ) : (
-            <>
-              {timetableYmd !== ymd && (
-                <div className="card note" role="status">
-                  <p>
-                    <strong>Version choisie à la main</strong>
-                  </p>
-                  <p>
-                    Cette version ne roule pas normalement le {formatYmd(ymd)}. Courses, arrêts et carte viennent des horaires TEC du{" "}
-                    {longDate.format(ymdToDate(timetableYmd))}, un jour du même type.
-                  </p>
-                </div>
-              )}
-              <ScreenOnCard />
-              <DutySheet
-                key={`${ymd}:${version.id}`}
-                version={version}
-                dayCode={version.dayCode}
-                packages={network.packages}
-                ymd={ymd}
-                timetableYmd={timetableYmd}
-              />
-            </>
-          );
-      }
+          )}
+          <ScreenOnCard />
+          <DutySheet
+            key={`${ymd}:${version.id}`}
+            version={version}
+            dayCode={version.dayCode}
+            packages={network.packages}
+            ymd={ymd}
+            timetableYmd={timetableYmd}
+          />
+        </>
+      );
     }
   }
+  // With a single version the picker stays hidden, unless the driver forced
+  // it or Copibus cannot use it on this date: then "Auto" and the version
+  // remain reachable to undo or force the choice.
+  const showVersionPicker =
+    serviceVersions.length > 1 || (serviceVersions.length === 1 && (pickedVersion !== null || (plan !== null && plan.status !== "ready")));
 
   return (
     <section aria-labelledby="today-title">
@@ -858,7 +871,7 @@ export function Today() {
           <p>
             <strong>Enregistrement impossible</strong>
           </p>
-          <p>Le téléphone refuse de garder les services (navigation privée ?). Ils seront perdus en fermant l'app.</p>
+          <p>Le téléphone refuse de garder tes choix (navigation privée ?). Ils seront perdus en fermant l'app.</p>
         </div>
       )}
 
@@ -905,7 +918,7 @@ export function Today() {
             })}
           </div>
           {chosen === null && <p className="muted">Choisis ton service pour ce jour.</p>}
-          {serviceVersions.length > 1 && (
+          {showVersionPicker && (
             <div className="version-picker" role="group" aria-label={`Version du service ${chosen}`}>
               <button type="button" className="line-chip version-chip" aria-pressed={pickedVersion === null} onClick={() => chooseVersion(null)}>
                 <span>Auto</span>

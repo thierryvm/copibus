@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PREPARED_PREFIX, clock, currentStepIndex, parsePrepared, preparedKey, stalePreparedKeys, weekDays } from "./data.ts";
+import { PREPARED_PREFIX, clock, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, weekDays } from "./data.ts";
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {
@@ -64,8 +64,10 @@ describe("currentStepIndex", () => {
 });
 
 describe("prepared day records", () => {
-  it("keys a record by day and service", () => {
-    expect(preparedKey("20261208", "203")).toBe(`${PREPARED_PREFIX}20261208:203`);
+  it("keys a record by day, service and version", () => {
+    expect(preparedKey("20261208", preparedSlot("203", "203-NSA"))).toBe(`${PREPARED_PREFIX}20261208:203:203-NSA`);
+    // Two versions of one service on one day keep separate records.
+    expect(preparedKey("20261208", preparedSlot("203", "203-NSA"))).not.toBe(preparedKey("20261208", preparedSlot("203", "203-NT7")));
   });
   it("reads a valid record and rejects anything else", () => {
     expect(parsePrepared('{"complete":true,"probes":["a"]}')).toEqual({ complete: true, probes: ["a"] });

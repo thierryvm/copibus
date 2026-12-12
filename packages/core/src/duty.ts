@@ -255,3 +255,41 @@ export function timetableDateFor(
   }
   return null;
 }
+
+/** What the day screen can show for one service on one date. */
+export type DutyPlan =
+  | { readonly status: "ready"; readonly version: DutyVersion; readonly timetableYmd: string }
+  | { readonly status: "out-of-range" }
+  | { readonly status: "unselected"; readonly selection: Exclude<DutySelection, { status: "found" }> }
+  | { readonly status: "no-timetable"; readonly version: DutyVersion };
+
+/**
+ * Resolves the version shown for `service` on `ymd` and the date whose TEC
+ * timetable gives its courses. A version picked by hand (`pickedId`) is tried
+ * first, even outside the loaded timetables, since a date of the same kind may
+ * still be inside them. Without one, a date the timetables do not cover is
+ * reported as such before any version is chosen.
+ */
+export function planDutyDay(
+  versions: readonly DutyVersion[],
+  service: string,
+  ymd: string,
+  services: readonly Service[],
+  region: string,
+  feedCovers: boolean,
+  pickedId: string | null,
+): DutyPlan {
+  const picked = pickedId === null ? undefined : versions.find((v) => v.service === service && v.id === pickedId);
+  if (picked) {
+    const timetableYmd = timetableDateFor(picked, services, ymd, region);
+    if (timetableYmd !== null) return { status: "ready", version: picked, timetableYmd };
+    return feedCovers ? { status: "no-timetable", version: picked } : { status: "out-of-range" };
+  }
+  if (!feedCovers) return { status: "out-of-range" };
+  const selection = selectDutyVersion(versions, service, ymd, dayCodeOn(services, ymd, region));
+  if (selection.status !== "found") return { status: "unselected", selection };
+  const timetableYmd = timetableDateFor(selection.version, services, ymd, region);
+  return timetableYmd === null
+    ? { status: "no-timetable", version: selection.version }
+    : { status: "ready", version: selection.version, timetableYmd };
+}

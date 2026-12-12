@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DutyVersion } from "@copibus/core";
-import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, versionsOverlap, weekDays } from "./data.ts";
+import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, versionsOverlap, weekDays, withRetry, HttpError, isTransient } from "./data.ts";
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {
@@ -142,5 +142,75 @@ describe("versionsOverlap", () => {
     expect(versionsOverlap({ ...base, validTo: "20261218" }, { ...base, validFrom: "20261219" })).toBe(false);
     expect(versionsOverlap({ ...base, date: "20261213" }, { ...base, date: "20261213" })).toBe(true);
     expect(versionsOverlap({ ...base, date: "20261213" }, base)).toBe(false);
+  });
+});
+
+describe("withRetry", () => {
+  const noWait = (waited: number[]) => (ms: number) => {
+    waited.push(ms);
+    return Promise.resolve();
+  };
+
+  it("returns the first success after transient failures", async () => {
+    const waited: number[] = [];
+    let calls = 0;
+    const task = () => {
+      calls += 1;
+      return calls < 3 ? Promise.reject(new Error("offline")) : Promise.resolve("index");
+    };
+    await expect(withRetry(task, [1_000, 3_000], noWait(waited))).resolves.toBe("index");
+    expect(calls).toBe(3);
+    expect(waited).toEqual([1_000, 3_000]);
+  });
+
+  it("does not wait when the first attempt succeeds", async () => {
+    const waited: number[] = [];
+    await expect(withRetry(() => Promise.resolve(1), [1_000], noWait(waited))).resolves.toBe(1);
+    expect(waited).toEqual([]);
+  });
+
+  it("rethrows the last error once every attempt failed", async () => {
+    const waited: number[] = [];
+    let calls = 0;
+    const task = () => {
+      calls += 1;
+      return Promise.reject(new Error(`fail ${calls}`));
+    };
+    await expect(withRetry(task, [10, 20], noWait(waited))).rejects.toThrow("fail 3");
+    expect(calls).toBe(3);
+  });
+
+  it("fails at once on a missing file, without waiting", async () => {
+    const waited: number[] = [];
+    let calls = 0;
+    const task = () => {
+      calls += 1;
+      return Promise.reject(new HttpError(404));
+    };
+    await expect(withRetry(task, [1_000, 3_000], noWait(waited))).rejects.toThrow("HTTP 404");
+    expect(calls).toBe(1);
+    expect(waited).toEqual([]);
+  });
+
+  it("retries a server error until it passes", async () => {
+    const waited: number[] = [];
+    let calls = 0;
+    const task = () => {
+      calls += 1;
+      return calls < 2 ? Promise.reject(new HttpError(503)) : Promise.resolve("ok");
+    };
+    await expect(withRetry(task, [1_000, 3_000], noWait(waited))).resolves.toBe("ok");
+    expect(waited).toEqual([1_000]);
+  });
+});
+
+describe("isTransient", () => {
+  it("retries network faults, timeouts, throttling and server errors only", () => {
+    expect(isTransient(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isTransient(new HttpError(500))).toBe(true);
+    expect(isTransient(new HttpError(408))).toBe(true);
+    expect(isTransient(new HttpError(429))).toBe(true);
+    expect(isTransient(new HttpError(404))).toBe(false);
+    expect(isTransient(new HttpError(403))).toBe(false);
   });
 });

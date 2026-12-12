@@ -13,22 +13,17 @@ import {
   type NetworkIndexEntry,
   type Trip,
 } from "@copibus/core";
+import { fetchJson, withRetry } from "./data.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 
 type Load<T> = { state: "loading" } | { state: "error" } | { state: "ok"; value: T };
-
-async function fetchJson(path: string): Promise<unknown> {
-  const res = await fetch(`/data/${path}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
 
 function useLoad<T>(path: string | null, parse: (json: unknown) => T): Load<T> | null {
   const [result, setResult] = useState<{ path: string; load: Load<T> } | null>(null);
   useEffect(() => {
     if (path === null) return;
     let alive = true;
-    fetchJson(path)
+    withRetry(() => fetchJson(path))
       .then((json) => alive && setResult({ path, load: { state: "ok", value: parse(json) } }))
       .catch(() => alive && setResult({ path, load: { state: "error" } }));
     return () => {

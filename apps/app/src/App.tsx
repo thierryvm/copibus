@@ -90,14 +90,13 @@ export function App() {
       </header>
       <UpdatePrompt />
       <main className="content">
-        {tab === "today" && <Today />}
-        {tab === "week" && <Week />}
-        {tab === "lines" && (
-          <ErrorBoundary>
-            <Lines />
-          </ErrorBoundary>
-        )}
-        {tab === "me" && <Me />}
+        {/* Keyed by tab: a crash on one screen must not lock the driver out of the others. */}
+        <ErrorBoundary key={tab}>
+          {tab === "today" && <Today />}
+          {tab === "week" && <Week />}
+          {tab === "lines" && <Lines />}
+          {tab === "me" && <Me />}
+        </ErrorBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation principale">
         {TABS.slice(0, 2).map((t) => (

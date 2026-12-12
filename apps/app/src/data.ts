@@ -84,8 +84,24 @@ export function parseStored(raw: string | null): Duties {
 }
 
 /**
- * The driver's duties: an imported file wins over the shipped one. `raw` is
- * the imported text (null when none), `bundled` the shipped one's state.
+ * The shipped duties plus the imported ones. The shipped file is kept up to
+ * date and checked against the TEC data, so it wins when both hold a version
+ * with the same id; an import only adds versions the shipped file lacks.
+ * Before this, an old import hid every service shipped later. `added` counts
+ * the imported versions in use.
+ */
+export function combineDuties(imported: Duties, bundled: Duties): { duties: Duties; added: number } {
+  if (imported.state !== "ok") return { duties: imported.state === "none" ? bundled : imported, added: 0 };
+  if (bundled.state !== "ok") return { duties: imported, added: imported.versions.length };
+  const shipped = new Set(bundled.versions.map((v) => v.id));
+  const extra = imported.versions.filter((v) => !shipped.has(v.id));
+  return { duties: { state: "ok", versions: [...bundled.versions, ...extra] }, added: extra.length };
+}
+
+/**
+ * The driver's duties: the shipped file plus an optional import (see
+ * `combineDuties`). `raw` is the imported text (null when none), `bundled`
+ * the shipped one's state.
  */
 export function useDuties() {
   const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
@@ -98,8 +114,8 @@ export function useDuties() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const duties = useMemo(() => parseStored(raw ?? bundled ?? null), [raw, bundled]);
-  return { raw, setRaw, bundled, retryBundled, duties, imported: raw !== null };
+  const { duties, added } = useMemo(() => combineDuties(parseStored(raw), parseStored(bundled ?? null)), [raw, bundled]);
+  return { raw, setRaw, bundled, retryBundled, duties, added, imported: raw !== null };
 }
 
 /**

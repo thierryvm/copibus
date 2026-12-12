@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PREPARED_PREFIX, clock, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, weekDays } from "./data.ts";
+import type { DutyVersion } from "@copibus/core";
+import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, weekDays } from "./data.ts";
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {
@@ -79,5 +80,31 @@ describe("prepared day records", () => {
   it("finds the records of past days only", () => {
     const keys = [preparedKey("20261207", "201"), preparedKey("20261208", "203"), preparedKey("20261209", "205"), "copibus.other"];
     expect(stalePreparedKeys(keys, "20261208")).toEqual([preparedKey("20261207", "201")]);
+  });
+});
+
+describe("combineDuties", () => {
+  const v = (id: string, service: string): DutyVersion => ({ id, service, days: [1], dayCode: "N3", entries: [] });
+  const ok = (...versions: DutyVersion[]) => ({ state: "ok" as const, versions });
+
+  it("keeps every shipped service when an old import lacks them", () => {
+    const shipped = ok(v("201-NT7", "201"), v("203-20261208", "203"));
+    const oldImport = ok(v("203-20261208", "203"), v("202-20261207", "202"));
+    const { duties, added } = combineDuties(oldImport, shipped);
+    expect(duties.state === "ok" && duties.versions.map((x) => x.id)).toEqual(["201-NT7", "203-20261208", "202-20261207"]);
+    expect(added).toBe(1);
+  });
+
+  it("lets the shipped version win over an imported one with the same id", () => {
+    const shippedVersion = { ...v("203-20261208", "203"), validFrom: "fixed" };
+    const { duties } = combineDuties(ok(v("203-20261208", "203")), ok(shippedVersion));
+    expect(duties.state === "ok" && duties.versions).toEqual([shippedVersion]);
+  });
+
+  it("falls back on whichever side is usable", () => {
+    const shipped = ok(v("201-NT7", "201"));
+    expect(combineDuties({ state: "none" }, shipped)).toEqual({ duties: shipped, added: 0 });
+    expect(combineDuties({ state: "invalid" }, shipped)).toEqual({ duties: { state: "invalid" }, added: 0 });
+    expect(combineDuties(shipped, { state: "none" })).toEqual({ duties: shipped, added: 1 });
   });
 });

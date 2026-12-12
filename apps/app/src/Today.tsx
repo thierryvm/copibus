@@ -98,7 +98,7 @@ function SelectionAlert({ selection, service, ymd }: { selection: Exclude<DutySe
       title = "Aucune version pour ce jour";
       text =
         selection.reason === "unknown-service"
-          ? `Le service ${service} n'est pas dans tes services importés.`
+          ? `Le service ${service} n'est pas dans tes services.`
           : selection.reason === "special-day"
             ? `Le ${formatYmd(ymd)} est un jour spécial (${DAY_CODE_LABELS[selection.dayCode]}, horaire particulier). Seule une version lue pour cette date précise peut servir.`
             : `Aucune version du service ${service} ne couvre ce jour (${DAY_CODE_LABELS[selection.dayCode]}).`;
@@ -649,7 +649,17 @@ function DutySheet({ version, dayCode, packages, ymd, timetableYmd }: { version:
   );
 }
 
-function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: boolean; onChange: (raw: string | null) => void }) {
+function ImportCard({
+  duties,
+  imported,
+  added,
+  onChange,
+}: {
+  duties: Duties;
+  imported: boolean;
+  added: number;
+  onChange: (raw: string | null) => void;
+}) {
   const [error, setError] = useState<string | null>(null);
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -674,8 +684,9 @@ function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: 
     <div className="card duty-import">
       {duties.state === "ok" && imported && (
         <p>
-          {dutyServices(duties.versions).length} service(s) importé(s), {duties.versions.length} version(s). Ils restent
-          sur ce téléphone.
+          {added > 0
+            ? `Ton fichier ajoute ${added} version(s) aux services préchargés. Il reste sur ce téléphone.`
+            : "Ton fichier n'ajoute rien : tous ses services sont déjà préchargés. Tu peux le retirer."}
         </p>
       )}
       {duties.state === "ok" && !imported && (
@@ -692,12 +703,12 @@ function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: 
       )}
       <div className="duty-actions">
         <label className="btn btn-file">
-          {imported ? "Remplacer mes services" : "Importer mes services"}
+          {imported ? "Remplacer mon fichier" : "Importer mes services"}
           <input type="file" accept="application/json,.json" onChange={onFile} />
         </label>
         {imported && (
           <button type="button" className="btn btn-ghost" onClick={() => onChange(null)}>
-            Revenir aux services préchargés
+            Retirer mon fichier
           </button>
         )}
       </div>
@@ -707,7 +718,7 @@ function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: 
 
 export function Today() {
   const now = useToday();
-  const { setRaw, bundled, retryBundled, duties, imported } = useDuties();
+  const { setRaw, bundled, retryBundled, duties, added, imported } = useDuties();
 
   const defaultYmd = useMemo(() => {
     const today = toServiceDate(now);
@@ -942,8 +953,8 @@ export function Today() {
         </>
       )}
 
-      {!imported && bundled === undefined && <p className="muted">Chargement de tes services…</p>}
-      {!imported && bundled === null && (
+      {bundled === undefined && <p className="muted">Chargement de tes services…</p>}
+      {bundled === null && (
         <div className="card alert" role="alert">
           <p>
             <strong>Services préchargés indisponibles</strong>
@@ -954,7 +965,7 @@ export function Today() {
           </button>
         </div>
       )}
-      <ImportCard duties={duties} imported={imported} onChange={changeDuties} />
+      <ImportCard duties={duties} imported={imported} added={added} onChange={changeDuties} />
     </section>
   );
 }

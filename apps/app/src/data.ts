@@ -188,6 +188,29 @@ async function fetchJson(path: string): Promise<unknown> {
   return res.json();
 }
 
+/** Pauses before each new attempt: a flaky 4G link often recovers within seconds. */
+export const RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
+
+/**
+ * Runs a task again after each delay until it succeeds; the last error is
+ * rethrown. All or nothing stays the rule above: a partial network would
+ * give a wrong day code, so retrying is the only safe recovery.
+ */
+export async function withRetry<T>(
+  task: () => Promise<T>,
+  delays: readonly number[] = RETRY_DELAYS_MS,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<T> {
+  for (const delay of delays) {
+    try {
+      return await task();
+    } catch {
+      await wait(delay);
+    }
+  }
+  return task();
+}
+
 /**
  * Every line package: the day code depends on the whole network, and the
  * courses of a service are looked up in the timetables.
@@ -197,8 +220,10 @@ export function useNetwork(): Network {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const index = parseNetworkIndex(await fetchJson("index.json"));
-      const packages = await Promise.all(index.lines.map(async (l) => parseLinePackage(await fetchJson(l.file))));
+      const index = parseNetworkIndex(await withRetry(() => fetchJson("index.json")));
+      const packages = await Promise.all(
+        index.lines.map(async (l) => parseLinePackage(await withRetry(() => fetchJson(l.file)))),
+      );
       return { source: index.source, services: packages.flatMap((p) => p.services), packages };
     })()
       .then((value) => alive && setNetwork({ state: "ok", ...value }))

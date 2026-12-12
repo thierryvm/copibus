@@ -309,7 +309,11 @@ function GreenCard({ change }: { change: VehicleChange }) {
   );
 }
 
-type PrepState = { status: "idle" } | { status: "running"; percent: number } | { status: "done"; complete: boolean };
+type PrepState =
+  | { status: "idle" }
+  | { status: "running"; percent: number }
+  | { status: "done"; complete: boolean }
+  | { status: "failed" };
 
 function preparedState(ymd: string, slot: string): PrepState {
   const saved = readPrepared(ymd, slot);
@@ -347,13 +351,19 @@ function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: strin
 
   async function run() {
     setState({ status: "running", percent: 0 });
-    const result = await prepareDay(
-      // A course without a shape still has its stops to cover.
-      legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
-      (percent) => setState({ status: "running", percent }),
-    );
-    savePrepared(ymd, slot, { complete: result.complete, probes: result.probes }, localYmd(today));
-    setState({ status: "done", complete: result.complete });
+    try {
+      const result = await prepareDay(
+        // A course without a shape still has its stops to cover.
+        legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
+        (percent) => setState({ status: "running", percent }),
+      );
+      savePrepared(ymd, slot, { complete: result.complete, probes: result.probes }, localYmd(today));
+      setState({ status: "done", complete: result.complete });
+    } catch (error) {
+      // Never leave the button stuck on "running": say it failed and let the driver retry.
+      console.error(error);
+      setState({ status: "failed" });
+    }
   }
 
   const label =
@@ -379,7 +389,9 @@ function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: strin
       <p className="muted small" role="status">
         {!online && state.status !== "done"
           ? "Pas de réseau : connecte-toi (wifi ou données mobiles) pour préparer la journée."
-          : state.status === "done" && !state.complete
+          : state.status === "failed"
+            ? "Le téléchargement a échoué. Touche le bouton pour réessayer."
+            : state.status === "done" && !state.complete
             ? "Journée préparée en partie : une partie de la carte n'a pas pu être téléchargée. Garde du réseau en route, ou réessaie."
             : state.status === "done"
               ? "Carte et tracés gardés sur le téléphone. Touche encore pour les rafraîchir."

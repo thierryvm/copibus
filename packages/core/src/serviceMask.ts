@@ -37,6 +37,31 @@ export function dayNames(days: readonly IsoWeekday[]): string {
   return SHORT_DAY_NAMES.filter((_, i) => days.includes((i + 1) as IsoWeekday)).join(" ");
 }
 
+const FULL_DAY_NAMES: Readonly<Record<IsoWeekday, string>> = {
+  1: "lundi", 2: "mardi", 3: "mercredi", 4: "jeudi", 5: "vendredi", 6: "samedi", 7: "dimanche",
+};
+const SHORT_DAY_NAME: Readonly<Record<IsoWeekday, string>> = {
+  1: "lu", 2: "ma", 3: "me", 4: "je", 5: "ve", 6: "sa", 7: "di",
+};
+
+/**
+ * Days written for a reader rather than as the sheet's mask: a single day gets its full
+ * name ("dimanche"), a run of three days or more is collapsed ("lu à ve"), other sets
+ * use short names ("lu ma je ve").
+ */
+export function readableDays(days: readonly IsoWeekday[]): string {
+  const sorted = [...new Set(days)].sort((x, y) => x - y);
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  if (first === undefined || last === undefined) return "aucun jour";
+  if (sorted.length === 7) return "tous les jours";
+  if (sorted.length === 1) return FULL_DAY_NAMES[first];
+  if (sorted.length >= 3 && last - first === sorted.length - 1) {
+    return `${SHORT_DAY_NAME[first]} à ${SHORT_DAY_NAME[last]}`;
+  }
+  return dayNames(sorted);
+}
+
 export function parseObs(obs: string): ServiceObs {
   const parts = obs.split("|").map((part) => part.trim());
   const [signCode, mask] = parts;

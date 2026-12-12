@@ -83,9 +83,58 @@ export function parseStored(raw: string | null): Duties {
   }
 }
 
+/** Validity ranges [from, to] intersect; an open end is unbounded. */
+function rangesOverlap(a: DutyVersion, b: DutyVersion): boolean {
+  return (a.validFrom ?? "") <= (b.validTo ?? "99999999") && (b.validFrom ?? "") <= (a.validTo ?? "99999999");
+}
+
 /**
- * The driver's duties: an imported file wins over the shipped one. `raw` is
- * the imported text (null when none), `bundled` the shipped one's state.
+ * True when `selectDutyVersion` could pick both versions for one date: same
+ * service and either the same exact date, or (both undated) the same day code,
+ * a shared weekday and overlapping validity.
+ */
+export function versionsOverlap(a: DutyVersion, b: DutyVersion): boolean {
+  if (a.service !== b.service) return false;
+  if (a.date !== undefined || b.date !== undefined) return a.date === b.date;
+  return a.dayCode === b.dayCode && a.days.some((d) => b.days.includes(d)) && rangesOverlap(a, b);
+}
+
+export interface CombinedDuties {
+  readonly duties: Duties;
+  /** Imported versions in use on top of the shipped ones (0 when the import stands alone). */
+  readonly added: number;
+  /** The saved import could not be read; the shipped duties are used instead when usable. */
+  readonly importInvalid: boolean;
+  /** A readable import is used alone, the shipped duties being unusable. */
+  readonly standalone: boolean;
+}
+
+/**
+ * The shipped duties plus the imported ones. The shipped file is kept up to
+ * date and checked against the TEC data, so it wins: an imported version is
+ * dropped when it has the id of a shipped version of the same service, or when
+ * both could apply on the same date (that would make the day ambiguous). An
+ * import only adds what the shipped file lacks. Before this, an old import hid
+ * every service shipped later. An unreadable import never hides the shipped
+ * duties.
+ */
+export function combineDuties(imported: Duties, bundled: Duties): CombinedDuties {
+  if (imported.state !== "ok") {
+    const importInvalid = imported.state === "invalid";
+    return { duties: importInvalid && bundled.state !== "ok" ? imported : bundled, added: 0, importInvalid, standalone: false };
+  }
+  if (bundled.state !== "ok") return { duties: imported, added: 0, importInvalid: false, standalone: true };
+  const shipped = bundled.versions;
+  const extra = imported.versions.filter(
+    (v) => !shipped.some((s) => (s.service === v.service && s.id === v.id) || versionsOverlap(s, v)),
+  );
+  return { duties: { state: "ok", versions: [...shipped, ...extra] }, added: extra.length, importInvalid: false, standalone: false };
+}
+
+/**
+ * The driver's duties: the shipped file plus an optional import (see
+ * `combineDuties`). `raw` is the imported text (null when none), `bundled`
+ * the shipped one's state.
  */
 export function useDuties() {
   const [raw, setRaw] = useState<string | null>(() => readStorage(DUTIES_KEY));
@@ -98,8 +147,22 @@ export function useDuties() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const duties = useMemo(() => parseStored(raw ?? bundled ?? null), [raw, bundled]);
-  return { raw, setRaw, bundled, retryBundled, duties, imported: raw !== null };
+  const { duties, added, importInvalid, standalone } = useMemo(
+    () => combineDuties(parseStored(raw), parseStored(bundled ?? null)),
+    [raw, bundled],
+  );
+  // While the shipped file is still loading, the import is not "alone" yet.
+  return {
+    raw,
+    setRaw,
+    bundled,
+    retryBundled,
+    duties,
+    added,
+    importInvalid,
+    standalone: standalone && bundled !== undefined,
+    imported: raw !== null,
+  };
 }
 
 /**

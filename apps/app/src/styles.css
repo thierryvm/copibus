@@ -506,3 +506,11 @@ h2, h3 { font-family: var(--font-display); }
   .week-day { grid-template-columns: 1fr auto; }
   .week-body { grid-column: 1 / -1; }
 }
+
+/* PC and tablet: keep the phone layout in a readable centred column instead of
+   stretching cards and buttons across the whole screen. Driving mode keeps its
+   own wide layout above. */
+@media (min-width: 700px) {
+  .content, .topbar, .banner { width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; }
+  .tabbar { max-width: 640px; margin-inline: auto; border-radius: 20px 20px 0 0; }
+}

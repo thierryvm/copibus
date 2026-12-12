@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PREPARED_PREFIX, clock, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, weekDays } from "./data.ts";
+import type { DutyVersion } from "@copibus/core";
+import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, versionsOverlap, weekDays } from "./data.ts";
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {
@@ -79,5 +80,67 @@ describe("prepared day records", () => {
   it("finds the records of past days only", () => {
     const keys = [preparedKey("20261207", "201"), preparedKey("20261208", "203"), preparedKey("20261209", "205"), "copibus.other"];
     expect(stalePreparedKeys(keys, "20261208")).toEqual([preparedKey("20261207", "201")]);
+  });
+});
+
+describe("combineDuties", () => {
+  const v = (id: string, service: string): DutyVersion => ({ id, service, days: [1], dayCode: "N3", entries: [] });
+  const ok = (...versions: DutyVersion[]) => ({ state: "ok" as const, versions });
+
+  it("keeps every shipped service when an old import lacks them", () => {
+    const shipped = ok(v("201-NT7", "201"), v("203-20261208", "203"));
+    const oldImport = ok(v("203-20261208", "203"), v("202-20261207", "202"));
+    const { duties, added } = combineDuties(oldImport, shipped);
+    expect(duties.state === "ok" && duties.versions.map((x) => x.id)).toEqual(["201-NT7", "203-20261208", "202-20261207"]);
+    expect(added).toBe(1);
+  });
+
+  it("lets the shipped version win over an imported one with the same id", () => {
+    const shippedVersion = { ...v("203-20261208", "203"), validFrom: "fixed" };
+    const { duties } = combineDuties(ok(v("203-20261208", "203")), ok(shippedVersion));
+    expect(duties.state === "ok" && duties.versions).toEqual([shippedVersion]);
+  });
+
+  it("falls back on whichever side is usable", () => {
+    const shipped = ok(v("201-NT7", "201"));
+    expect(combineDuties({ state: "none" }, shipped)).toEqual({ duties: shipped, added: 0, importInvalid: false, standalone: false });
+    expect(combineDuties(shipped, { state: "none" })).toEqual({ duties: shipped, added: 0, importInvalid: false, standalone: true });
+  });
+
+  it("keeps the shipped duties when the saved import is unreadable", () => {
+    const shipped = ok(v("201-NT7", "201"));
+    expect(combineDuties({ state: "invalid" }, shipped)).toEqual({ duties: shipped, added: 0, importInvalid: true, standalone: false });
+    expect(combineDuties({ state: "invalid" }, { state: "none" })).toEqual({
+      duties: { state: "invalid" },
+      added: 0,
+      importInvalid: true,
+      standalone: false,
+    });
+  });
+
+  it("drops an imported version that would make a shipped day ambiguous", () => {
+    const shipped = ok(v("201-NSA", "201"));
+    const clash = v("201-mine", "201"); // same service, day code and weekday
+    const otherDay = { ...v("201-sat", "201"), days: [6] as const, dayCode: "SA" as const };
+    const { duties, added } = combineDuties(ok(clash, otherDay), shipped);
+    expect(duties.state === "ok" && duties.versions.map((x) => x.id)).toEqual(["201-NSA", "201-sat"]);
+    expect(added).toBe(1);
+  });
+
+  it("keeps an imported version of another service even with a shipped id", () => {
+    const shipped = ok({ ...v("X1", "201"), days: [7] as const, dayCode: "DI" as const });
+    const { duties } = combineDuties(ok(v("X1", "202")), shipped);
+    expect(duties.state === "ok" && duties.versions.map((x) => x.service)).toEqual(["201", "202"]);
+  });
+});
+
+describe("versionsOverlap", () => {
+  const base: DutyVersion = { id: "a", service: "201", days: [1, 2], dayCode: "N3", entries: [] };
+  it("needs disjoint validity, weekdays or exact dates to tell versions apart", () => {
+    expect(versionsOverlap(base, { ...base, id: "b", days: [2, 3] })).toBe(true);
+    expect(versionsOverlap(base, { ...base, id: "b", days: [3] })).toBe(false);
+    expect(versionsOverlap({ ...base, validTo: "20261218" }, { ...base, validFrom: "20261219" })).toBe(false);
+    expect(versionsOverlap({ ...base, date: "20261213" }, { ...base, date: "20261213" })).toBe(true);
+    expect(versionsOverlap({ ...base, date: "20261213" }, base)).toBe(false);
   });
 });

@@ -5,7 +5,9 @@
  * stop. Pure functions, no browser APIs, so the app stays a thin layer.
  */
 import { haversine, type DayLeg, type LatLon } from "./geo.ts";
-import type { StopTime } from "./network.ts";
+import type { DutyEntry } from "./duty.ts";
+import type { Stop, StopTime } from "./network.ts";
+import { parseServiceTime } from "./time.ts";
 
 /** Two stops closer than this are the same place: a pause, not an empty run. */
 export const SAME_PLACE_M = 400;
@@ -13,6 +15,65 @@ export const SAME_PLACE_M = 400;
 export const PASSED_STOP_M = 15;
 /** Further than this from the line, the bus is off its route. */
 export const OFF_ROUTE_M = 150;
+
+/**
+ * The Banneux bus depot, Place du Village (public place, OpenStreetMap). It is
+ * not a TEC stop, so it gets its own id that no GTFS stop can take.
+ */
+export const BANNEUX_DEPOT: Stop = {
+  id: "depot:banneux",
+  name: "Banneux Dépôt",
+  lat: 50.5413,
+  lon: 5.7388,
+  quai: null,
+  parent: null,
+  parent_name: null,
+};
+
+/** A time at the depot: taking up service, a break, or the end of the day. */
+export interface DepotVisit {
+  readonly phase: "prise" | "coupure" | "fin";
+  /** Seconds after midnight the visit starts (service taken, bus brought back). */
+  readonly start: number;
+  /** Seconds after midnight the bus leaves the depot; ignored for "fin". */
+  readonly leave: number;
+}
+
+const DEPOT_PLACE = /d[ée]p[ôo]t/i;
+
+const timeOf = (hhmm: string | undefined): number | null => {
+  if (hhmm === undefined) return null;
+  try {
+    return parseServiceTime(hhmm);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Where the duty sheet sends the driver to the depot: taking up service (a
+ * line at the depot before any run), breaks spent at the depot, and the end of
+ * the day there. The bus leaves at the next line's time.
+ */
+export function depotVisits(entries: readonly DutyEntry[]): DepotVisit[] {
+  const visits: DepotVisit[] = [];
+  let started = false;
+  entries.forEach((e, i) => {
+    const atDepot = DEPOT_PLACE.test(e.place);
+    const start = timeOf(e.start);
+    const leave = timeOf(entries[i + 1]?.start) ?? start;
+    if (start !== null && leave !== null && atDepot) {
+      if (!started && e.kind === "other") visits.push({ phase: "prise", start, leave });
+      else if (e.kind === "break") visits.push({ phase: "coupure", start, leave });
+      else if (e.kind === "end") visits.push({ phase: "fin", start, leave: start });
+    }
+    if (e.kind === "COM" || e.kind === "HLP") started = true;
+  });
+  return visits;
+}
+
+/** Why an empty run is driven: between two courses, out of the depot, back to it. */
+export type TransferRole = "between" | "out" | "in";
 
 export type DriveStep<L extends DayLeg = DayLeg> =
   | { readonly kind: "course"; readonly leg: L; readonly start: number; readonly end: number }
@@ -24,37 +85,122 @@ export type DriveStep<L extends DayLeg = DayLeg> =
       readonly end: number;
       /** True when the next course starts elsewhere: drive empty, no passengers. */
       readonly empty: boolean;
+      readonly role: TransferRole;
+    }
+  | {
+      readonly kind: "depot";
+      readonly phase: "prise" | "coupure";
+      readonly at: StopTime;
+      readonly start: number;
+      readonly end: number;
     }
   | { readonly kind: "end"; readonly at: StopTime | null; readonly start: number };
 
 const where = (t: StopTime): LatLon => [t.stop.lat, t.stop.lon];
 
-/** Courses in order, a transfer between each pair, and the end of service. */
-export function driveSteps<L extends DayLeg>(legs: readonly L[]): DriveStep<L>[] {
+const atDepot = (depot: Stop, time: number): StopTime => ({ stop: depot, arrival: time, departure: time, dist_m: 0 });
+
+type Item<L> = { readonly leg: L; readonly first: StopTime; readonly last: StopTime } | { readonly visit: DepotVisit };
+
+const itemStart = <L>(i: Item<L>): number => ("visit" in i ? i.visit.start : i.first.departure);
+
+/**
+ * Courses in order, the empty runs between them, and the end of service. With
+ * depot visits (taking up service, breaks, end of the day at the depot), the
+ * steps also take the bus out of the depot and back to it, so the driver always
+ * sees where the day starts, pauses, resumes and ends.
+ */
+export function driveSteps<L extends DayLeg>(
+  legs: readonly L[],
+  depot?: { readonly stop: Stop; readonly visits: readonly DepotVisit[] },
+): DriveStep<L>[] {
+  const items: Item<L>[] = [];
+  for (const leg of legs) {
+    const first = leg.stops[0];
+    const last = leg.stops[leg.stops.length - 1];
+    if (first && last) items.push({ leg, first, last });
+  }
+  for (const visit of depot?.visits ?? []) items.push({ visit });
+  // Stable sort: a visit and a course at the same minute keep the visit first
+  // only when it was listed first, which never happens (legs come first) unless
+  // the visit truly starts earlier.
+  items.sort((a, b) => itemStart(a) - itemStart(b));
+
   const steps: DriveStep<L>[] = [];
-  const usable = legs.filter((l) => l.stops.length > 0);
   let lastStop: StopTime | null = null;
-  for (let i = 0; i < usable.length; i++) {
-    const leg = usable[i];
-    const first = leg?.stops[0];
-    const last = leg?.stops[leg.stops.length - 1];
-    if (!leg || !first || !last) continue;
-    steps.push({ kind: "course", leg, start: first.departure, end: last.arrival });
-    lastStop = last;
-    const next = usable[i + 1]?.stops[0];
-    if (next) {
+  let ended = false;
+  for (let i = 0; i < items.length && !ended; i++) {
+    const item = items[i];
+    if (!item) continue;
+    const next = items[i + 1];
+    if ("visit" in item) {
+      const { visit } = item;
+      const stop = depot?.stop;
+      if (!stop) continue;
+      if (visit.phase === "fin") {
+        steps.push({ kind: "end", at: atDepot(stop, visit.start), start: visit.start });
+        ended = true;
+        continue;
+      }
+      steps.push({ kind: "depot", phase: visit.phase, at: atDepot(stop, visit.start), start: visit.start, end: visit.leave });
+      lastStop = atDepot(stop, visit.leave);
+      if (next && !("visit" in next)) {
+        steps.push({
+          kind: "transfer",
+          from: lastStop,
+          to: next.first,
+          start: visit.leave,
+          end: next.first.departure,
+          empty: true,
+          role: "out",
+        });
+      }
+      continue;
+    }
+    steps.push({ kind: "course", leg: item.leg, start: item.first.departure, end: item.last.arrival });
+    lastStop = item.last;
+    if (!next) continue;
+    if ("visit" in next) {
+      const stop = depot?.stop;
+      if (!stop) continue;
       steps.push({
         kind: "transfer",
-        from: last,
-        to: next,
-        start: last.arrival,
-        end: next.departure,
-        empty: haversine(where(last), where(next)) > SAME_PLACE_M,
+        from: item.last,
+        to: atDepot(stop, next.visit.start),
+        start: item.last.arrival,
+        end: next.visit.start,
+        empty: true,
+        role: "in",
+      });
+    } else {
+      steps.push({
+        kind: "transfer",
+        from: item.last,
+        to: next.first,
+        start: item.last.arrival,
+        end: next.first.departure,
+        empty: haversine(where(item.last), where(next.first)) > SAME_PLACE_M,
+        role: "between",
       });
     }
   }
-  steps.push({ kind: "end", at: lastStop, start: lastStop ? lastStop.arrival : 0 });
+  if (!ended) steps.push({ kind: "end", at: lastStop, start: lastStop ? lastStop.arrival : 0 });
   return steps;
+}
+
+/**
+ * True when the GPS position is close enough to the step's route (its line or
+ * its stops) that following the bus on the map makes sense. Far away (at home,
+ * preparing the day), the map shows the step itself instead of the phone.
+ */
+export const NEAR_ROUTE_M = 1500;
+
+export function nearRoute(line: readonly LatLon[], stops: readonly StopTime[], pos: LatLon, maxM = NEAR_ROUTE_M): boolean {
+  if (line.length > 0) {
+    const p = projectOnLine(line, pos);
+    if (p && p.off <= maxM) return true;
+  }
+  return stops.some((s) => haversine(where(s), pos) <= maxM);
 }
 
 /**
@@ -68,6 +214,41 @@ export function stepAt<L extends DayLeg>(steps: readonly DriveStep<L>[], nowSec:
     if (nowSec < s.end) return i;
   }
   return Math.max(0, steps.length - 1);
+}
+
+/** How long a late course keeps the screen after its planned arrival. */
+export const HOLD_MAX_S = 30 * 60;
+/** Closer than this to the last stop, the course counts as arrived. */
+export const ARRIVED_M = 30;
+
+/** The last GPS fix, as matched to the step it was projected on. */
+export interface HeldFix {
+  readonly step: number;
+  /** Metres left to the course's last stop, or null when unknown. */
+  readonly remainingM: number | null;
+  /** Metres from the course line, or null when unknown. */
+  readonly offM: number | null;
+}
+
+/**
+ * The step to show: the clock's, unless the bus is still driving an earlier
+ * course (late running). A course is held while the last fix is on its line,
+ * short of its last stop, and no more than HOLD_MAX_S past its planned end.
+ */
+export function activeStep<L extends DayLeg>(
+  steps: readonly DriveStep<L>[],
+  nowSec: number,
+  clockIdx: number,
+  last: HeldFix | null,
+  offRouteM: number = OFF_ROUTE_M,
+): number {
+  if (!last || last.step >= clockIdx) return clockIdx;
+  const held = steps[last.step];
+  if (held?.kind !== "course") return clockIdx;
+  if (nowSec > held.end + HOLD_MAX_S) return clockIdx;
+  if (last.offM === null || last.offM > offRouteM) return clockIdx;
+  if (last.remainingM === null || last.remainingM <= ARRIVED_M) return clockIdx;
+  return last.step;
 }
 
 export interface LineProjection {

@@ -243,7 +243,11 @@ h2, h3 { font-family: var(--font-display); }
 .btn-prep:disabled { opacity: 1; cursor: default; }
 .prep-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 25%, transparent); transition: width .3s; }
 .prep-label { position: relative; }
-.prep-ready .btn-prep { border-color: var(--ok); color: var(--ok); }
+.prep-ready .btn-prep { border-color: var(--ok); color: var(--text); }
+.prep-ready .prep-bar { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.day-shift { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.day-shift .btn { flex: 1 1 auto; min-height: 44px; }
+.day-shift .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
 .more { margin-top: 8px; }
 .more summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); cursor: pointer; }
 .more .btn { margin-top: 4px; }

@@ -312,6 +312,13 @@ function preparedState(ymd: string, service: string): PrepState {
 const localYmd = (d: Date): string =>
   `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 
+/** The day `days` after (or before) a YYYYMMDD day, in local time. */
+function shiftYmd(ymd: string, days: number): string {
+  const d = ymdToDate(ymd);
+  d.setDate(d.getDate() + days);
+  return localYmd(d);
+}
+
 /** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
 function PrepareDay({ legs, ymd, service }: { legs: readonly DriveLeg[]; ymd: string; service: string }) {
   const online = useOnline();
@@ -525,9 +532,9 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
           )}
           {entry.note && <p className="note">{entry.note}</p>}
           {otherPole && (
-            <p className="warn">
-              Tu es arrivé à <strong>{stopLabel(otherPole.from)}</strong> ; cette course part de{" "}
-              <strong>{stopLabel(otherPole.to)}</strong>. Change de poteau.
+            <p className="note">
+              Dépose à <strong>{stopLabel(otherPole.from)}</strong>, puis va à <strong>{stopLabel(otherPole.to)}</strong> pour
+              charger.
             </p>
           )}
           {hlpTarget && (
@@ -619,7 +626,7 @@ function DutySheet({ version, day, packages, ymd }: { version: DutyVersion; day:
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} ymd={ymd} service={version.service} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">
@@ -792,8 +799,22 @@ export function Today() {
 
       {duties.state === "ok" && (
         <>
+          <div className="day-shift" role="group" aria-label="Changer de jour">
+            <button type="button" className="btn btn-ghost" aria-label="Jour précédent" onClick={() => setPickedYmd(shiftYmd(ymd, -1))}>
+              ‹ Veille
+            </button>
+            <button type="button" className="btn btn-ghost" aria-pressed={ymd === localYmd(now)} onClick={() => setPickedYmd(localYmd(now))}>
+              Aujourd'hui
+            </button>
+            <button type="button" className="btn btn-ghost" aria-pressed={ymd === shiftYmd(localYmd(now), 1)} onClick={() => setPickedYmd(shiftYmd(localYmd(now), 1))}>
+              Demain
+            </button>
+            <button type="button" className="btn btn-ghost" aria-label="Jour suivant" onClick={() => setPickedYmd(shiftYmd(ymd, 1))}>
+              Lendemain ›
+            </button>
+          </div>
           <label className="field">
-            <span className="muted small">Jour</span>
+            <span className="muted small">Autre jour</span>
             <input
               type="date"
               value={ymdToInput(ymd)}

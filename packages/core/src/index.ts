@@ -53,6 +53,10 @@ export {
   APPROACH_MAX_M,
   driveSteps,
   stepAt,
+  activeStep,
+  HOLD_MAX_S,
+  ARRIVED_M,
+  type HeldFix,
   projectOnLine,
   stopsAlong,
   nextStopIndex,
@@ -63,7 +67,11 @@ export {
   formatDistance,
   spokenDistance,
   splitLine,
+  BANNEUX_DEPOT,
+  depotVisits,
+  nearRoute,
+  NEAR_ROUTE_M,
 } from "./drive.ts";
-export type { DriveStep, LineProjection } from "./drive.ts";
+export type { DriveStep, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
 export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
 export type { Tile, TilePlan } from "./tiles.ts";

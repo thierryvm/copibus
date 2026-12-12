@@ -377,14 +377,14 @@ function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: strin
       </button>
       <p className="muted small" role="status">
         {!online && state.status !== "done"
-          ? "Pas de réseau : connecte-toi (wifi du dépôt) pour préparer la journée."
+          ? "Pas de réseau : connecte-toi (wifi ou données mobiles) pour préparer la journée."
           : state.status === "done" && !state.complete
             ? "Journée préparée en partie : une partie de la carte n'a pas pu être téléchargée. Garde du réseau en route, ou réessaie."
             : state.status === "done"
               ? "Carte et tracés gardés sur le téléphone. Touche encore pour les rafraîchir."
               : state.status === "running"
-                ? "Reste sur cet écran, au wifi si possible."
-                : "À faire au dépôt, au wifi : la carte suivra même sans réseau."}
+                ? "Reste sur cet écran jusqu'à la fin."
+                : "À faire avant de partir, en wifi ou en 4G/5G : la carte suivra même sans réseau."}
       </p>
     </div>
   );

@@ -8,6 +8,7 @@ import {
   vehicleChanges,
   versionFitsDay,
   timetableDateFor,
+  planDutyDay,
   type DutyEntry,
   type DutyVersion,
 } from "./duty.ts";
@@ -304,5 +305,39 @@ describe("versionFitsDay and timetableDateFor", () => {
 
   it("returns null when nothing fits within the horizon", () => {
     expect(timetableDateFor(dated, FEED, "20261214", "L", 3)).toBeNull();
+  });
+});
+
+describe("planDutyDay", () => {
+  const sunday: DutyVersion = { id: "201-NT7", service: "201", days: [7], dayCode: "DI", entries: [] };
+  const school: DutyVersion = { id: "201-NSA", service: "201", days: [1, 2, 4, 5], dayCode: "N3", entries: [] };
+  const versions = [sunday, school];
+
+  it("lets Copibus choose the version of the day", () => {
+    expect(planDutyDay(versions, "201", "20261213", FEED, "L", true, null)).toEqual({ status: "ready", version: sunday, timetableYmd: "20261213" });
+  });
+
+  it("uses a version picked by hand on another kind of day", () => {
+    expect(planDutyDay(versions, "201", "20261212", FEED, "L", true, "201-NT7")).toEqual({ status: "ready", version: sunday, timetableYmd: "20261213" });
+  });
+
+  it("reports the auto choice it could not make, so the driver can pick", () => {
+    const plan = planDutyDay([sunday], "201", "20261212", FEED, "L", true, null);
+    expect(plan.status).toBe("unselected");
+  });
+
+  it("borrows a covered date for a picked version on a date past the timetables", () => {
+    // Monday 15 February 2027 is after the feed's last day (9 February).
+    expect(planDutyDay(versions, "201", "20270215", FEED, "L", false, "201-NSA")).toEqual({ status: "ready", version: school, timetableYmd: "20270209" });
+    expect(planDutyDay(versions, "201", "20270215", FEED, "L", false, null)).toEqual({ status: "out-of-range" });
+  });
+
+  it("ignores a picked id that belongs to no version of the service", () => {
+    expect(planDutyDay(versions, "202", "20261213", FEED, "L", true, "201-NT7").status).toBe("unselected");
+  });
+
+  it("says when a picked version fits no loaded date", () => {
+    const dated: DutyVersion = { id: "201-20250101", service: "201", days: [3], dayCode: "N3", date: "20250101", entries: [] };
+    expect(planDutyDay([dated], "201", "20261216", FEED, "L", true, "201-20250101")).toEqual({ status: "no-timetable", version: dated });
   });
 });

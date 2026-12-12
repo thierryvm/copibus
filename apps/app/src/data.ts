@@ -223,8 +223,16 @@ export interface Prepared {
   probes: string[];
 }
 
-export function preparedKey(ymd: string, service: string): string {
-  return `${PREPARED_PREFIX}${ymd}:${service}`;
+export function preparedKey(ymd: string, slot: string): string {
+  return `${PREPARED_PREFIX}${ymd}:${slot}`;
+}
+
+/**
+ * What a prepared day is saved under besides its date: the service and the
+ * version, since two versions of one service run different courses and maps.
+ */
+export function preparedSlot(service: string, versionId: string): string {
+  return `${service}:${versionId}`;
 }
 
 /** The stored record, or null when absent or not one. */
@@ -246,13 +254,13 @@ export function stalePreparedKeys(keys: readonly string[], todayYmd: string): st
   return keys.filter((k) => k.startsWith(PREPARED_PREFIX) && k.slice(PREPARED_PREFIX.length, PREPARED_PREFIX.length + 8) < todayYmd);
 }
 
-export function readPrepared(ymd: string, service: string): Prepared | null {
-  return parsePrepared(readStorage(preparedKey(ymd, service)));
+export function readPrepared(ymd: string, slot: string): Prepared | null {
+  return parsePrepared(readStorage(preparedKey(ymd, slot)));
 }
 
 /** Saves a prepared day and drops the records of past days. */
-export function savePrepared(ymd: string, service: string, record: Prepared, todayYmd: string): void {
-  writeStorage(preparedKey(ymd, service), JSON.stringify(record));
+export function savePrepared(ymd: string, slot: string, record: Prepared, todayYmd: string): void {
+  writeStorage(preparedKey(ymd, slot), JSON.stringify(record));
   writeStorage(PREPARED_KEY_V1, null);
   try {
     const keys = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i) ?? "");

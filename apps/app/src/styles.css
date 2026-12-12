@@ -511,6 +511,6 @@ h2, h3 { font-family: var(--font-display); }
    stretching cards and buttons across the whole screen. Driving mode keeps its
    own wide layout above. */
 @media (min-width: 700px) {
-  .content, .topbar { width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; }
+  .content, .topbar, .banner { width: 100%; max-width: 640px; margin-inline: auto; box-sizing: border-box; }
   .tabbar { max-width: 640px; margin-inline: auto; border-radius: 20px 20px 0 0; }
 }

@@ -653,11 +653,14 @@ function ImportCard({
   duties,
   imported,
   added,
+  standalone,
   onChange,
 }: {
   duties: Duties;
   imported: boolean;
   added: number;
+  /** The import is used alone: the shipped duties are unavailable. */
+  standalone: boolean;
   onChange: (raw: string | null) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -684,7 +687,9 @@ function ImportCard({
     <div className="card duty-import">
       {duties.state === "ok" && imported && (
         <p>
-          {added > 0
+          {standalone
+            ? "Services préchargés indisponibles : j'utilise ton fichier seul. Il reste sur ce téléphone."
+            : added > 0
             ? `Ton fichier ajoute ${added} version(s) aux services préchargés. Il reste sur ce téléphone.`
             : "Ton fichier n'ajoute rien : tous ses services sont déjà préchargés. Tu peux le retirer."}
         </p>
@@ -718,7 +723,7 @@ function ImportCard({
 
 export function Today() {
   const now = useToday();
-  const { setRaw, bundled, retryBundled, duties, added, imported } = useDuties();
+  const { setRaw, bundled, retryBundled, duties, added, importInvalid, standalone, imported } = useDuties();
 
   const defaultYmd = useMemo(() => {
     const today = toServiceDate(now);
@@ -864,12 +869,15 @@ export function Today() {
       <p className="eyebrow">{longDate.format(ymdToDate(ymd))}</p>
       <h1 id="today-title">Mon service</h1>
 
-      {duties.state === "invalid" && (
+      {importInvalid && (
         <div className="card alert" role="alert">
           <p>
             <strong>Fichier de services illisible</strong>
           </p>
-          <p>Le fichier de services de ce téléphone n'est plus valide. Reviens aux services préchargés ou importe-le à nouveau.</p>
+          <p>
+            Le fichier de services de ce téléphone n'est plus valide
+            {duties.state === "ok" ? " : j'utilise les services préchargés." : "."} Retire-le ou importe-le à nouveau.
+          </p>
         </div>
       )}
       {storageError && (
@@ -953,7 +961,7 @@ export function Today() {
         </>
       )}
 
-      {bundled === undefined && <p className="muted">Chargement de tes services…</p>}
+      {bundled === undefined && duties.state !== "ok" && <p className="muted">Chargement de tes services…</p>}
       {bundled === null && (
         <div className="card alert" role="alert">
           <p>
@@ -965,7 +973,13 @@ export function Today() {
           </button>
         </div>
       )}
-      <ImportCard duties={duties} imported={imported} added={added} onChange={changeDuties} />
+      <ImportCard
+        duties={duties}
+        imported={imported}
+        added={added}
+        standalone={standalone}
+        onChange={changeDuties}
+      />
     </section>
   );
 }

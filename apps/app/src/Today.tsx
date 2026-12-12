@@ -28,7 +28,8 @@ import {
   type DutyPlan,
   type DutySelection,
   type DutyVersion,
-  type IsoWeekday,
+  dayCodeOn,
+  serviceVersionsOn,
   type LatLon,
   type LinePackage,
   type Stop,
@@ -704,13 +705,6 @@ function ImportCard({ duties, imported, onChange }: { duties: Duties; imported: 
   );
 }
 
-/** Every weekday some version of a service runs on. */
-function serviceDays(versions: readonly DutyVersion[], service: string): IsoWeekday[] {
-  const days = new Set<IsoWeekday>();
-  for (const v of versions) if (v.service === service) for (const d of v.days) days.add(d);
-  return [...days].sort((a, b) => a - b);
-}
-
 export function Today() {
   const now = useToday();
   const { setRaw, bundled, retryBundled, duties, imported } = useDuties();
@@ -742,6 +736,7 @@ export function Today() {
         : null;
 
   const network = useNetwork();
+  const chipDay = network.state === "ok" ? dayCodeOn(network.services, ymd, REGION) : null;
 
   function changeDuties(next: string | null) {
     setStorageError(!writeStorage(DUTIES_KEY, next));
@@ -901,18 +896,21 @@ export function Today() {
           </label>
           <div className="service-picker" role="group" aria-label="Mon service ce jour-là">
             {services.map((s) => {
-              const days = serviceDays(duties.versions, s);
+              // The mask of the version that runs on this date, never the union of all versions.
+              const onDay = serviceVersionsOn(duties.versions, s, ymd, chipDay);
+              const mask = onDay.length === 0 ? "pas ce jour" : onDay.map((v) => formatDayMask(v.days)).join(" / ");
+              const spoken = onDay.length === 0 ? "aucune version ce jour" : onDay.map((v) => dayNames(v.days)).join(" ou ");
               return (
                 <button
                   key={s}
                   type="button"
                   className="line-chip service-chip"
                   aria-pressed={chosen === s}
-                  aria-label={`Service ${s}, ${dayNames(days)}`}
+                  aria-label={`Service ${s}, ${spoken}`}
                   onClick={() => chooseService(s)}
                 >
                   <span>{s}</span>
-                  <span className="chip-days">{formatDayMask(days)}</span>
+                  <span className="chip-days">{mask}</span>
                 </button>
               );
             })}

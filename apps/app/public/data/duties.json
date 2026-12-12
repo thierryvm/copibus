@@ -140,7 +140,7 @@
      "vehicle": "505047"
     },
     {
-     "start": "08:28",
+     "start": "08:33",
      "kind": "break",
      "place": "Banneux Dépôt",
      "vehicle": null,
@@ -335,6 +335,96 @@
     },
     {
      "start": "18:07",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null
+    }
+   ]
+  },
+  {
+   "id": "202-NSA",
+   "service": "202",
+   "days": [
+    1,
+    2,
+    4,
+    5
+   ],
+   "dayCode": "N3",
+   "entries": [
+    {
+     "start": "05:44",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049",
+     "note": "Prise de service"
+    },
+    {
+     "start": "05:54",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505049"
+    },
+    {
+     "start": "06:05",
+     "kind": "COM",
+     "place": "Remouchamps Gare",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-8"
+    },
+    {
+     "start": "06:59",
+     "kind": "HLP",
+     "place": "Liège Guillemins Quai C",
+     "vehicle": "505049"
+    },
+    {
+     "start": "07:36",
+     "kind": "COM",
+     "place": "Ninane Place",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-20"
+    },
+    {
+     "start": "08:01",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505049"
+    },
+    {
+     "start": "08:25",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-13"
+    },
+    {
+     "start": "09:24",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505049",
+     "line": "65",
+     "course": "65-28"
+    },
+    {
+     "start": "10:25",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505049",
+     "line": "64",
+     "course": "64-5"
+    },
+    {
+     "start": "11:09",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505049"
+    },
+    {
+     "start": "11:15",
      "kind": "end",
      "place": "Banneux Dépôt",
      "vehicle": null
@@ -724,7 +814,7 @@
      "vehicle": "505047"
     },
     {
-     "start": "08:28",
+     "start": "08:33",
      "kind": "break",
      "place": "Banneux Dépôt",
      "vehicle": null,

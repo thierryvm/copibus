@@ -146,6 +146,38 @@ export function selectDutyVersion(
   return { status: "no-version", reason: "no-match", dayCode: day.code };
 }
 
+/**
+ * The versions of a service that apply on a date, for showing that day's day
+ * mask next to the service number. With a day code, the same rules as
+ * `selectDutyVersion` (several when they are ambiguous). Without one (feed not
+ * loaded), by exact date first, then by weekday and validity. Never merges
+ * versions: each keeps its own mask.
+ */
+export function serviceVersionsOn(
+  versions: readonly DutyVersion[],
+  service: string,
+  ymd: string,
+  day: DayCodeResult | null,
+): readonly DutyVersion[] {
+  if (day !== null && day.status === "known") {
+    const r = selectDutyVersion(versions, service, ymd, day);
+    if (r.status === "found") return [r.version];
+    if (r.status === "ambiguous") return r.candidates;
+    return [];
+  }
+  const own = versions.filter((v) => v.service === service);
+  const exact = own.filter((v) => v.date === ymd);
+  if (exact.length > 0) return exact;
+  const weekday = isoWeekdayOfYmd(ymd);
+  return own.filter(
+    (v) =>
+      v.date === undefined &&
+      v.days.includes(weekday) &&
+      (v.validFrom === undefined || v.validFrom <= ymd) &&
+      (v.validTo === undefined || ymd <= v.validTo),
+  );
+}
+
 function nextYmd(ymd: string): string {
   const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)) + 1));
   const mm = String(d.getUTCMonth() + 1).padStart(2, "0");

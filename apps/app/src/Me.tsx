@@ -115,10 +115,10 @@ function Toggle({ label, help, on, onChange }: { label: string; help: string; on
  * chosen; the others are listed so the choice is ready when their sheets come.
  */
 export const DEPOT_LIST: readonly { id: string; name: string; address: string; ready: boolean }[] = [
-  { id: "Banneux", name: "Banneux", address: "Place du Village, Louveigné", ready: true },
-  { id: "Sprimont", name: "Sprimont (Florzé)", address: "Autobus Liégeois, Grand'Route 77, Sprimont", ready: true },
+  { id: "Banneux", name: "Banneux", address: "Place du Village 9, 4141 Louveigné", ready: true },
+  { id: "Sprimont", name: "Sprimont (Florzé)", address: "Autobus Liégeois, Grand'Route 77, 4140 Sprimont", ready: true },
   { id: "Comblain", name: "Comblain-au-Pont", address: "Adresse à confirmer", ready: false },
-  { id: "Flemalle", name: "Flémalle", address: "Zoning industriel, adresse à confirmer", ready: false },
+  { id: "Flemalle", name: "Flémalle", address: "Eurobussing Wallonie, Chemin des Moissons 11, 4400 Flémalle (à vérifier)", ready: false },
 ];
 
 function DepotChoice({ current, onChoose }: { current: string; onChoose: (id: string) => void }) {

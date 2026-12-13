@@ -12,6 +12,7 @@ import {
   type NetworkIndex,
   type NetworkIndexEntry,
   type Trip,
+  displayStopName,
 } from "@copibus/core";
 import { fetchJson, withRetry } from "./data.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
@@ -59,10 +60,10 @@ function TripRow({ trip }: { trip: Trip }) {
           <span className="clock">{formatClock(first.departure)}</span>
           <span className="trip-main">
             <span>
-              départ {first.stop.name} {formatClock(first.departure)}
+              départ {displayStopName(first.stop.name)} {formatClock(first.departure)}
             </span>
             <span className="muted small">
-              → {last.stop.name} {formatClock(last.arrival)}
+              → {displayStopName(last.stop.name)} {formatClock(last.arrival)}
               {trip.shortName && <> · course {trip.shortName}</>}
             </span>
           </span>
@@ -72,7 +73,7 @@ function TripRow({ trip }: { trip: Trip }) {
             <li key={i}>
               <span className="clock">{formatClock(t.departure)}</span>
               <span>
-                {t.stop.name}
+                {displayStopName(t.stop.name)}
                 {t.stop.quai && <span className="muted small"> · quai {t.stop.quai}</span>}
               </span>
             </li>
@@ -121,7 +122,7 @@ function LineDay({ entry, pkg, ymd }: { entry: NetworkIndexEntry; pkg: LinePacka
         directions.map(([dir, list]) => (
           <section key={dir} className="direction" aria-label={`Direction ${list[0]?.headsign ?? dir}`}>
             <h3>
-              Vers {list[0]?.headsign ?? `direction ${dir}`} <span className="muted small">· {list.length} départs</span>
+              Vers {list[0] ? displayStopName(list[0].headsign) : `direction ${dir}`} <span className="muted small">· {list.length} départs</span>
             </h3>
             <ul className="trips">
               {list.map((t) => (

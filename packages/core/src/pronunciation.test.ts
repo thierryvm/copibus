@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spokenPlace, spokenText } from "./pronunciation.ts";
+import { spokenPlace, spokenText, displayStopName } from "./pronunciation.ts";
 
 describe("pronunciation", () => {
   it("says TEC stop names the way drivers do", () => {
@@ -27,5 +27,21 @@ describe("pronunciation, sentence end", () => {
   it("reads a town or an acronym right before the full stop", () => {
     expect(spokenText("Terminus : SPA.")).toBe("Terminus : Spa.");
     expect(spokenText("Terminus : Aywaille Gare SNCB.")).toBe("Terminus : Aïwaille Gare S N C B.");
+  });
+});
+
+describe("displayStopName", () => {
+  it("writes the town of a TEC stop name normally, accents included", () => {
+    expect(displayStopName("LIEGE Gare des Guillemins - Quai D")).toBe("Liège, Gare des Guillemins, quai D");
+    expect(displayStopName("REMOUCHAMPS Gare")).toBe("Remouchamps, Gare");
+    expect(displayStopName("LA REID Institut Provincial")).toBe("La Reid, Institut Provincial");
+    expect(displayStopName("BANNEUX Eglise")).toBe("Banneux, Église");
+    expect(displayStopName("GOMZE-ANDOUMONT Stinval")).toBe("Gomzé-Andoumont, Stinval");
+  });
+
+  it("leaves names already written normally", () => {
+    expect(displayStopName("Banneux Dépôt")).toBe("Banneux Dépôt");
+    expect(displayStopName("Aywaille Gare SNCB")).toBe("Aywaille Gare SNCB");
+    expect(displayStopName("SNCB Gare")).toBe("SNCB Gare");
   });
 });

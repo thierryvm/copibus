@@ -100,12 +100,12 @@ describe("buildOmDraft", () => {
     const draft = buildOmDraft(parseOmSheet([SHEET]), [l64], MONDAY);
     expect(draft.items.map((i) => [i.kind, i.start, i.course ?? "", i.place, i.vehicle, i.status])).toEqual([
       ["HLP", "06:45", "", "Banneux Dépôt", "123456", "ok"],
-      ["COM", "07:00", "64-12", "Alpha Place", "123456", "ok"],
-      ["COM", "07:30", "64-15", "Beta Gare SNCB", "123456", "check"],
-      ["HLP", "08:00", "", "Alpha Place", "123456", "ok"],
+      ["COM", "07:00", "64-12", "Alpha, Place", "123456", "ok"],
+      ["COM", "07:30", "64-15", "Beta, Gare SNCB", "123456", "check"],
+      ["HLP", "08:00", "", "Alpha, Place", "123456", "ok"],
       ["HLP", "10:50", "", "Banneux Dépôt", "654321", "ok"],
-      ["COM", "11:00", "64-18", "Alpha Place", "654321", "ok"],
-      ["HLP", "11:30", "", "Beta Gare SNCB", "654321", "ok"],
+      ["COM", "11:00", "64-18", "Alpha, Place", "654321", "ok"],
+      ["HLP", "11:30", "", "Beta, Gare SNCB", "654321", "ok"],
     ]);
     expect(draft.checks).toEqual([]);
   });
@@ -176,7 +176,7 @@ describe("helpers", () => {
   it("cleans places", () => {
     expect(cleanOmPlace("SPA Spa Pompea Ce ‘")).toBe("Spa Pompea");
     expect(cleanOmPlace(" Aywaille, Gare SNCB ")).toBe("Aywaille Gare SNCB");
-    expect(tidyStopName("LIEGE Gare des Guillemins")).toBe("Liège Gare des Guillemins");
+    expect(tidyStopName("LIEGE Gare des Guillemins")).toBe("Liège, Gare des Guillemins");
   });
 
   it("suggests the day code", () => {

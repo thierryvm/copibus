@@ -150,3 +150,33 @@ export function spokenText(text: string, dict: Readonly<Record<string, string>> 
 export function spokenPlace(name: string, dict: Readonly<Record<string, string>> = PRONUNCIATIONS): string {
   return spokenText(name.trim(), dict);
 }
+
+/** Words the TEC data writes without their accent; the screen shows them right. */
+const DISPLAY_ACCENTS: Readonly<Record<string, string>> = {
+  Eglise: "Église",
+  Ecole: "École",
+  Etoile: "Étoile",
+  Athenee: "Athénée",
+  Cimetiere: "Cimetière",
+  Pecherie: "Pêcherie",
+};
+
+// The town at the head of a TEC stop name, in capitals: "LIEGE", "LA REID", "GOMZE-ANDOUMONT".
+const HEAD_TOWN = /^(\p{Lu}[\p{Lu}'-]+(?:\s\p{Lu}[\p{Lu}'-]*)*)(?![\p{Ll}])(?:\s+(.*))?$/u;
+
+/**
+ * How a stop name is shown: "LIEGE Gare des Guillemins - Quai D" becomes
+ * "Liège, Gare des Guillemins, quai D", "REMOUCHAMPS Gare" becomes
+ * "Remouchamps, Gare". Names already written normally are left as they are.
+ */
+export function displayStopName(name: string): string {
+  let out = name.replace(/\s+/g, " ").trim();
+  const m = HEAD_TOWN.exec(out);
+  const head = m?.[1];
+  if (head && head !== "SNCB" && ACRONYMS[head] === undefined) {
+    const town = TOWNS[head] ?? head.split(" ").map(townCase).join(" ");
+    out = m[2] ? `${town}, ${m[2]}` : town;
+  }
+  out = out.replace(/\s+-\s+Quai\s+(\w+)/giu, ", quai $1");
+  return out.replace(/(?<![\p{L}])(Eglise|Ecole|Etoile|Athenee|Cimetiere|Pecherie)(?![\p{L}])/gu, (w) => DISPLAY_ACCENTS[w] ?? w);
+}

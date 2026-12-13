@@ -110,7 +110,7 @@ export {
   CONNECTION_RADIUS_M,
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
-export { spokenText, spokenPlace, PRONUNCIATIONS } from "./pronunciation.ts";
+export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
 export {
   TURN_FAR_M,
   TURN_FAR_MIN_M,

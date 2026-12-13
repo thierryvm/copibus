@@ -14,6 +14,8 @@ import type { DayCode, DutyEntry, DutyVersion } from "./duty.ts";
 import { FILMS } from "./films.ts";
 import { tripsOn, type LinePackage, type Trip } from "./network.ts";
 import type { IsoWeekday } from "./serviceMask.ts";
+import { stopLabel } from "./geo.ts";
+import { displayStopName } from "./pronunciation.ts";
 import { formatClock } from "./time.ts";
 
 export type OmPeriod = "scolaire" | "vacances" | "toujours";
@@ -277,23 +279,15 @@ export interface OmDraft {
   readonly checks: readonly string[];
 }
 
-const KEEP_CAPS = new Set(["SNCB", "TEC", "CHU", "ULG", "FN", "RN"]);
-
-/** "AYWAILLE Gare SNCB" → "Aywaille Gare SNCB": TEC writes the town in capitals. */
+/** "AYWAILLE Gare SNCB" → "Aywaille, Gare SNCB": the name as the screen shows it. */
 export function tidyStopName(name: string): string {
-  return name
-    .split(" ")
-    .map((w) => (w.length >= 2 && w === w.toUpperCase() && /\p{Lu}/u.test(w) && !KEEP_CAPS.has(w) ? w.charAt(0) + w.slice(1).toLowerCase() : w))
-    .join(" ")
-    .replace(/\bLiege\b/g, "Liège");
+  return displayStopName(name);
 }
 
 function stopName(trip: Trip, index: number): string {
   const stop = index < 0 ? trip.times.at(index)?.stop : trip.times[index]?.stop;
   if (!stop) return "";
-  const name = tidyStopName(stop.name);
-  if (!stop.quai || norm(stop.name).includes(`quai ${norm(stop.quai)}`)) return name;
-  return `${name} · quai ${stop.quai}`;
+  return stopLabel(stop);
 }
 
 function tripClock(seconds: number | undefined): string {

@@ -33,6 +33,7 @@ import { sayNow } from "./Mascot.tsx";
 import { AUTO_PREPARE_KEY, readFlag } from "./settings.ts";
 import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
+import { planHours, readPlanDay } from "./planning.ts";
 import { secondsSinceMidnight } from "./clock.ts";
 import { prepareDay, probesPresent } from "./prefetch.ts";
 import { useOnline } from "./useOnline.ts";
@@ -691,7 +692,10 @@ export function Today() {
       : null;
   const ready = plan?.status === "ready" ? plan : null;
   const matches = ready && network.state === "ok" ? cachedCourseMatches(ready.version, network.packages, ready.timetableYmd) : null;
-  const status = dayStatus(chosen, network.state, plan, matches);
+  const planned = readPlanDay(ymd);
+  const offCode = chosen === null && planned && "off" in planned ? planned.off : null;
+  const status = offCode !== null ? "off" : dayStatus(chosen, network.state, plan, matches);
+  const plannedHours = planned && "service" in planned && planned.service === chosen ? planHours(planned) : null;
   const shownVersion = plan?.status === "ready" || plan?.status === "no-timetable" ? plan.version : null;
 
   let body: ReactNode = null;
@@ -781,7 +785,15 @@ export function Today() {
       {duties.state === "ok" && (
         <>
           <DayNav ymd={ymd} todayYmd={todayYmd} onChange={setPickedYmd} />
-          <ServiceCard ymd={ymd} service={chosen} version={shownVersion} status={status} onOpen={() => setSheetOpen(true)} />
+          <ServiceCard
+            ymd={ymd}
+            service={chosen}
+            version={shownVersion}
+            status={status}
+            offCode={offCode}
+            plannedHours={plannedHours}
+            onOpen={() => setSheetOpen(true)}
+          />
           {status === "missing" && chosen !== null && (
             <div className="card warn-card" role="alert">
               <p>

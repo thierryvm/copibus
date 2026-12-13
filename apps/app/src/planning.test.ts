@@ -1,0 +1,42 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DutyVersion } from "@copibus/core";
+import { savedOrPlannedService } from "./data.ts";
+import { applyPlanning, parsePlanning, planHours, readPlanDay } from "./planning.ts";
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
+    dispatchEvent: () => true,
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const versions: DutyVersion[] = [{ id: "201-NT7", service: "201", days: [7], dayCode: "DI", entries: [] }];
+
+describe("planning link", () => {
+  it("reads services with hours and days without service, and drops the rest", () => {
+    const days = parsePlanning("20261213.201.0824.2020,20261214.RH,20261216.205.0643.1344,20261219.D,20261220.MALRH,2026121.5,20261340.201,x");
+    expect([...days.keys()]).toEqual(["20261213", "20261214", "20261216", "20261219", "20261220"]);
+    expect(days.get("20261213")).toEqual({ service: "201", start: "08:24", end: "20:20" });
+    expect(days.get("20261214")).toEqual({ off: "RH" });
+  });
+  it("makes the planning the day's choice, even for a service Copibus does not know yet", () => {
+    applyPlanning(parsePlanning("20261213.201.0824.2020,20261214.RH,20261216.205.0643.1344"));
+    const services = ["201"];
+    expect(savedOrPlannedService(versions, services, "20261213")).toBe("201");
+    expect(savedOrPlannedService(versions, services, "20261214")).toBeNull();
+    expect(savedOrPlannedService(versions, services, "20261216")).toBe("205");
+    expect(planHours(readPlanDay("20261216"))).toBe("06:43 → 13:44");
+    expect(readPlanDay("20261214")).toEqual({ off: "RH" });
+  });
+  it("still ignores a saved service that neither the catalogue nor the planning names", () => {
+    store.set("copibus.service.20261217", "999");
+    expect(savedOrPlannedService(versions, ["201"], "20261217")).toBeNull();
+  });
+});

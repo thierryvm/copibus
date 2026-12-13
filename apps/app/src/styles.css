@@ -584,7 +584,7 @@ h2, h3 { font-family: var(--font-display); }
 .pill-verified { background: rgba(63, 216, 255, 0.14); color: #8be8ff; }
 .pill-gap, .pill-check { background: var(--warn-bg); color: var(--warn-text); }
 .pill-missing { border: 1.5px solid var(--warn); color: var(--warn-text); }
-.pill-none, .pill-loading { background: var(--surface-2); color: var(--sub); }
+.pill-none, .pill-loading, .pill-off { background: var(--surface-2); color: var(--sub); }
 .warn-card { background: var(--warn-bg); border: 1.5px solid var(--warn); margin-bottom: 16px; }
 .warn-card strong { color: var(--warn-text); }
 
@@ -636,3 +636,10 @@ h2, h3 { font-family: var(--font-display); }
 .toggle-track.is-on { background: var(--accent); }
 .toggle-knob { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: var(--muted); transition: left 150ms, background 150ms; }
 .is-on .toggle-knob { left: 23px; background: var(--accent-ink); }
+
+/* Days without service from the driver's planning (RH, D…): calm, in the break colour. */
+.wk-day.wk-off { background: transparent; border: 1px solid var(--pause-line); }
+.wk-offcode { background: var(--pause-bg); color: var(--pause); }
+.wk-off .wk-status { color: var(--muted); }
+.svc-card.svc-off { border-color: var(--pause-line); }
+.svc-off .svc-title { color: var(--pause); font-size: 1.35rem; }

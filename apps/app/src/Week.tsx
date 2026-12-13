@@ -12,6 +12,7 @@ import { useMemo, useState } from "react";
 import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
+import { planHours, readPlanDay, takeImportedCount } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -38,6 +39,8 @@ type DayInfo = {
   status: DayStatus;
   hours: string | null;
   breaks: string[];
+  /** Code of a day without service in the driver's planning (RH, D, MALRH…). */
+  offCode: string | null;
   /** The TEC day type ("jour scolaire", "congé scolaire", "dimanche"…), null until the calendar is loaded. */
   dayLabel: string | null;
 };
@@ -52,9 +55,13 @@ function dayLabelOf(ymd: string, network: Network): string | null {
 
 /** One day of the week: the same rules as the day screen, so both always agree. */
 function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
-  const empty = { ymd, version: null, hours: null, breaks: [], dayLabel: dayLabelOf(ymd, network) };
+  const planned = readPlanDay(ymd);
+  const empty = { ymd, version: null, hours: planHours(planned), breaks: [], dayLabel: dayLabelOf(ymd, network), offCode: null };
   if (duties.state !== "ok") return { ...empty, service: null, status: "none" };
   const service = savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd);
+  if (service === null && planned && "off" in planned) return { ...empty, hours: null, service: null, status: "off", offCode: planned.off };
+  // Planning hours belong to the planned service only.
+  if (service !== null && !(planned && "service" in planned && planned.service === service)) empty.hours = null;
   if (service === null || network.state !== "ok") return { ...empty, service, status: dayStatus(service, network.state, null, null) };
   const forced = savedVersionId(ymd);
   const picked = duties.versions.find((v) => v.service === service && v.id === forced) ?? null;
@@ -66,9 +73,10 @@ function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
     service,
     version,
     status: dayStatus(service, network.state, plan, matches),
-    hours: version ? versionHours(version) : null,
+    hours: version ? versionHours(version) : empty.hours,
     breaks: version ? versionBreaks(version) : [],
     dayLabel: empty.dayLabel,
+    offCode: null,
   };
 }
 
@@ -77,6 +85,7 @@ const NOTES: Record<DayStatus, string> = {
   gap: "Écart avec les horaires TEC : vérifie ta feuille",
   missing: "Version manquante : scanne la feuille",
   none: "Touche pour choisir le service",
+  off: "Pas de service ce jour-là",
   check: "À vérifier sur ta feuille",
   loading: "Chargement du calendrier TEC…",
 };
@@ -92,6 +101,7 @@ export function Week() {
   const [offset, setOffset] = useState(0);
   const [sheetYmd, setSheetYmd] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
+  const [imported] = useState(takeImportedCount);
   // Choices live in storage; this number changes whenever one does.
   useDayChoices();
   const days = weekDays(shiftYmd(today, offset * 7)).map((ymd) => describeDay(ymd, duties, network));
@@ -126,6 +136,14 @@ export function Week() {
       <p className="muted small week-help">
         Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
       </p>
+      {imported !== null && (
+        <div className="card note" role="status">
+          <p>
+            <strong>Planning reçu</strong> : {imported} jour{imported > 1 ? "s" : ""} enregistré{imported > 1 ? "s" : ""} sur ce téléphone.
+            Copibus choisit les versions tout seul et te dit celles qui manquent.
+          </p>
+        </div>
+      )}
       {storageError && (
         <div className="card alert" role="alert">
           <p>
@@ -147,7 +165,7 @@ export function Week() {
         {days.map((d) => {
           const isToday = d.ymd === today;
           const date = ymdToDate(d.ymd);
-          const label = `${weekdayLong.format(date)}${d.dayLabel ? ` (${d.dayLabel})` : ""}, ${d.service === null ? "aucun service" : `service ${d.service}`}, ${DAY_STATUS_LABELS[d.status]}`;
+          const label = `${weekdayLong.format(date)}${d.dayLabel ? ` (${d.dayLabel})` : ""}, ${d.offCode !== null ? `pas de service, ${d.offCode}` : d.service === null ? "aucun service" : `service ${d.service}`}, ${DAY_STATUS_LABELS[d.status]}`;
           return (
             <li key={d.ymd}>
               <button
@@ -164,11 +182,16 @@ export function Week() {
                 </span>
                 <span className="wk-body">
                   <span className="wk-line">
-                    <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Non attribué"}</span>
+                    {d.offCode !== null ? (
+                      <span className="wk-svc wk-offcode">{d.offCode}</span>
+                    ) : (
+                      <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Non attribué"}</span>
+                    )}
                     {d.hours && <span className="wk-hours">{d.hours}</span>}
                     {d.version && <span className="mask-text wk-mask">{sheetDayMask(d.version.days)}</span>}
                   </span>
                   {d.breaks.length > 0 && <span className="wk-note">{d.breaks.join(" · ")}</span>}
+                  {d.status === "missing" && d.hours && <span className="wk-note">Heures lues dans Mon planning</span>}
                   <span className="wk-note wk-status">{NOTES[d.status]}</span>
                   {d.dayLabel && <span className="wk-note wk-daytype">TEC : {d.dayLabel}</span>}
                 </span>

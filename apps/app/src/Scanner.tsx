@@ -356,7 +356,7 @@ export default function Scanner() {
               <li>Ouvre « Mon planning » sur le jour du service.</li>
               <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
               <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
-              <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC et te montre le résultat avant d'enregistrer.</li>
+              <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
             </ol>
           </div>
           <div className="card me-card">

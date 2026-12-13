@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DutyVersion } from "@copibus/core";
 import { savedOrPlannedService } from "./data.ts";
-import { applyPlanning, importPlanningText, parsePlanning, planHours, readPlanDay, withinWindow } from "./planning.ts";
+import { applyPlanning, importPlanningText, parsePlanning, planHours, planningHistoryCsv, readPlanDay, readPlanLog, withinWindow } from "./planning.ts";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -68,3 +68,18 @@ describe("planning link", () => {
     expect(importPlanningText("20261214.205.0643.2004", "20261213")).toMatchObject({ found: 1, saved: 0, last: null });
   });
 });
+
+describe("planning history", () => {
+  it("keeps a replaced planning and exports every day with its hours", () => {
+    applyPlanning(parsePlanning("20261216.205.0643.1344,20261217.RH"), new Date("2026-12-13T10:00:00Z"));
+    applyPlanning(parsePlanning("20261216.204.0623.1826,20261217.RH"), new Date("2026-12-14T10:00:00Z"));
+    expect(readPlanLog("20261216")).toEqual([{ replaced: "2026-12-14T10:00:00.000Z", day: { service: "205", start: "06:43", end: "13:44" } }]);
+    expect(readPlanLog("20261217")).toEqual([]);
+    const { csv, days } = planningHistoryCsv([...store.keys()]);
+    expect(days).toBeGreaterThanOrEqual(2);
+    expect(csv).toContain("16/12/2026;205;06:43;13:44;07:01;;remplacé le 2026-12-14");
+    expect(csv).toContain("16/12/2026;204;06:23;18:26;12:03;2026-12-14;actuel");
+    expect(csv).toContain("17/12/2026;RH;;;;2026-12-13;actuel");
+  });
+});
+

@@ -3,6 +3,7 @@ import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, ver
 import { NIGHT_END_HOUR } from "./useToday.ts";
 import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
+import { planningHistoryCsv } from "./planning.ts";
 import { versionLabel } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
@@ -201,6 +202,55 @@ function useStorageUse(): string | null {
   return text;
 }
 
+/** The driver's planning history, kept on the phone only, downloadable as proof of hours worked. */
+function PlanningHistoryCard() {
+  const [note, setNote] = useState<string | null>(null);
+  const download = () => {
+    let keys: string[];
+    try {
+      keys = Object.keys(window.localStorage);
+    } catch {
+      setNote("Le téléphone refuse de lire ses données (navigation privée ?).");
+      return;
+    }
+    const { csv, days } = planningHistoryCsv(keys);
+    if (days === 0) {
+      setNote("Aucun planning reçu sur ce téléphone pour l'instant.");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `copibus-plannings-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    // Safari (iOS) starts the download after click() returns.
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    setNote(`${days} jour${days > 1 ? "s" : ""} dans le fichier. Range-le dans Fichiers ou iCloud Drive.`);
+  };
+  return (
+    <div className="card me-card">
+      <p>
+        <strong>Historique de mes plannings</strong>
+      </p>
+      <p className="muted small">
+        Chaque planning reçu reste sur ce téléphone, jour par jour ; quand un nouveau change un jour, l'ancien est gardé à côté. Utile en cas de
+        désaccord sur les heures prestées. Rien ne part sur internet.
+      </p>
+      <button type="button" className="btn" onClick={download}>
+        Télécharger le fichier (tableur)
+      </button>
+      <p className="muted small">Fais-le de temps en temps : si l'app est supprimée, le téléphone efface aussi cet historique.</p>
+      {note && (
+        <p role="status" className="small">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Me() {
   const { setRaw, duties, added, standalone, imported, importInvalid } = useDuties();
   // Days prepared in another tab show up here.
@@ -315,6 +365,7 @@ export function Me() {
           <p>Le téléphone refuse de garder ton fichier (navigation privée ?).</p>
         </div>
       )}
+      <PlanningHistoryCard />
       <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
       <div className="card me-card">
         <p className="small">

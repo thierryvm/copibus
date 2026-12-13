@@ -15,6 +15,9 @@ import { isoWeekdayOfYmd } from "@copibus/core";
 import { readStorage, saveDayService, writeStorage } from "./data.ts";
 
 export const PLAN_KEY_PREFIX = "copibus.plan.";
+/** Earlier plannings of a day, kept when a newer one replaces them (proof of hours worked). */
+export const PLAN_LOG_PREFIX = "copibus.planlog.";
+const MAX_LOG = 20;
 
 export type PlanDay =
   | { readonly service: string; readonly start: string | null; readonly end: string | null }
@@ -75,18 +78,94 @@ export function withinWindow(ymd: string, today: string, pastDays = 7, futureDay
   return diff >= -pastDays && diff <= futureDays;
 }
 
-/** Saves each day of the planning as that day's service (or no service). Returns how many days were saved. */
-export function applyPlanning(days: ReadonlyMap<string, PlanDay>): number {
+function sameDay(a: PlanDay, b: PlanDay | null): boolean {
+  if (b === null) return false;
+  if ("off" in a || "off" in b) return "off" in a && "off" in b && a.off === b.off;
+  return a.service === b.service && a.start === b.start && a.end === b.end;
+}
+
+/** A replaced planning of a day, with when it was replaced. */
+export interface PlanLogEntry {
+  readonly replaced: string;
+  readonly day: PlanDay;
+}
+
+export function readPlanLog(ymd: string): PlanLogEntry[] {
+  const raw = readStorage(PLAN_LOG_PREFIX + ymd);
+  if (raw === null) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? (value as PlanLogEntry[]).filter((e) => typeof e?.replaced === "string" && typeof e.day === "object" && e.day !== null) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Saves each day of the planning as that day's service (or no service). Returns how many days were saved.
+ * A day never loses its earlier planning: when a different one replaces it, the old one goes to the day's log.
+ */
+export function applyPlanning(days: ReadonlyMap<string, PlanDay>, now: Date = new Date()): number {
   let saved = 0;
   for (const [ymd, day] of days) {
     const key = PLAN_KEY_PREFIX + ymd;
     const before = readStorage(key);
-    if (!writeStorage(key, JSON.stringify(day))) continue;
+    const previous = readPlanDay(ymd);
+    if (previous !== null && !sameDay(day, previous)) {
+      const log = [...readPlanLog(ymd), { replaced: now.toISOString(), day: previous }].slice(-MAX_LOG);
+      if (!writeStorage(PLAN_LOG_PREFIX + ymd, JSON.stringify(log))) continue;
+    }
+    if (!writeStorage(key, JSON.stringify({ ...day, received: before !== null && previous !== null && sameDay(day, previous) ? receivedOf(before) ?? now.toISOString() : now.toISOString() }))) continue;
     // The day's planning and its chosen service go together: undo the first if the second fails.
     if (saveDayService(ymd, "service" in day ? day.service : null)) saved += 1;
     else writeStorage(key, before);
   }
   return saved;
+}
+
+function receivedOf(raw: string): string | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return typeof v === "object" && v !== null && typeof (v as { received?: unknown }).received === "string" ? (v as { received: string }).received : null;
+  } catch {
+    return null;
+  }
+}
+
+function minutesOf(clock: string | null): number | null {
+  if (!clock) return null;
+  const [h, m] = clock.split(":");
+  return Number(h) * 60 + Number(m);
+}
+
+function csvCell(value: string): string {
+  return /[;"\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+function csvRow(ymd: string, day: PlanDay, received: string, state: string): string {
+  const date = `${ymd.slice(6, 8)}/${ymd.slice(4, 6)}/${ymd.slice(0, 4)}`;
+  if ("off" in day) return [date, day.off, "", "", "", received, state].map(csvCell).join(";");
+  const a = minutesOf(day.start);
+  let b = minutesOf(day.end);
+  if (a !== null && b !== null && b < a) b += 24 * 60;
+  const span = a !== null && b !== null ? `${String(Math.floor((b - a) / 60)).padStart(2, "0")}:${String((b - a) % 60).padStart(2, "0")}` : "";
+  return [date, day.service, day.start ?? "", day.end ?? "", span, received, state].map(csvCell).join(";");
+}
+
+/** Every planning day kept on this phone, oldest first, as a spreadsheet file (semicolons, for Excel in French). */
+export function planningHistoryCsv(keys: readonly string[]): { csv: string; days: number } {
+  const ymds = keys
+    .filter((k) => k.startsWith(PLAN_KEY_PREFIX) && /^\d{8}$/.test(k.slice(PLAN_KEY_PREFIX.length)))
+    .map((k) => k.slice(PLAN_KEY_PREFIX.length))
+    .sort();
+  const rows = ["Date;Service;Début;Fin;Amplitude;Reçu le;État"];
+  for (const ymd of ymds) {
+    for (const old of readPlanLog(ymd)) rows.push(csvRow(ymd, old.day, "", `remplacé le ${old.replaced.slice(0, 10)}`));
+    const day = readPlanDay(ymd);
+    const raw = readStorage(PLAN_KEY_PREFIX + ymd);
+    if (day) rows.push(csvRow(ymd, day, (raw && receivedOf(raw)?.slice(0, 10)) ?? "", "actuel"));
+  }
+  return { csv: "\uFEFF" + rows.join("\r\n") + "\r\n", days: ymds.length };
 }
 
 /** "08:24 → 20:20" from the planning, when it names both ends. */

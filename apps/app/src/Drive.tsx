@@ -50,6 +50,7 @@ import {
   type StopTime,
   type Connection,
   type TurnManeuver,
+  displayStopName,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
@@ -289,7 +290,7 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
   if (step.kind === "depot") {
     const leave = spokenClock(step.end);
     if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
-    const to = next?.kind === "transfer" ? ` puis descends à vide jusqu'à ${next.to.stop.name}` : "";
+    const to = next?.kind === "transfer" ? ` puis descends à vide jusqu'à ${displayStopName(next.to.stop.name)}` : "";
     return `Prise de service. Va chercher ton bus au ${depotLabel(step.at.stop).replace("Dépôt", "dépôt")}${to}. Départ du dépôt à ${leave}.`;
   }
   if (step.kind === "course") {
@@ -297,10 +298,10 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     const note = step.leg.note ? ` ${step.leg.note}` : "";
     const front = step.leg.front ? ` ${step.leg.front}.` : "";
-    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${front}${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}${note}`;
+    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${note}`;
   }
   if (step.kind === "transfer") {
-    if (step.role === "out") return `Sortie du dépôt, à vide, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`;
+    if (step.role === "out") return `Sortie du dépôt, à vide, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`;
     if (step.role === "in") return "Retour au dépôt à vide.";
     const quai = quaiChange(step);
     // At the terminus, how long until the next departure: from the clock once the
@@ -308,8 +309,8 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const rest = ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
     if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.${rest}`;
     return step.empty
-      ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
-      : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.${rest}`;
+      ? `Haut le pied, sans voyageurs, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`
+      : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${displayStopName(step.to.stop.name)}.${rest}`;
   }
   const stop = step.at?.stop;
   return stop && (stop.id === BANNEUX_DEPOT.id || stop.id === SPRIMONT_DEPOT.id)
@@ -362,6 +363,8 @@ export default function Drive({
   const [mapError, setMapError] = useState(false);
   /** A stop the driver tapped on the map, for its Street View preview (step index, stop index). */
   const [picked, setPicked] = useState<{ step: number; stop: number } | null>(null);
+  /** "Guider à partir d'ici": the stop the driver starts this course from (step index, stop index). */
+  const [fromStop, setFromStop] = useState<{ step: number; stop: number } | null>(null);
 
   const nowSec = sim ? sim.base + ((nowMs - sim.t0) / 1000) * SIM_SPEED : secondsSinceMidnight(ymd, nowMs);
   // Another day than today (preparing tomorrow, replaying Tuesday): the clock
@@ -390,7 +393,14 @@ export default function Drive({
   // to the nearest bit of route: it no longer drives progress or stop announcements.
   const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
   const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offRoute ? fix.along : null) : null;
-  const nextIdx = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
+  // Started by hand from a stop: that stop is the next one until the bus passes it.
+  const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
+  const fromAlong = fromHere !== null ? alongs[fromHere] : undefined;
+  const computedNext = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
+  const nextIdx =
+    fromHere !== null && (along === null || fromAlong === undefined || along < fromAlong - 30) && (computedNext === null || computedNext < fromHere || along === null)
+      ? fromHere
+      : computedNext;
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
   // A connection comes up from one stop ahead of its stop until the bus leaves it.
   const nearConnections =
@@ -578,7 +588,7 @@ export default function Drive({
     if (due === undefined) return;
     const key = `${dueDeparture.stop.id}@${dueDeparture.departure}:${due}`;
     if (departureSaidRef.current === key) return;
-    if (say(departureNudge(dueDeparture.stop.name, left))) departureSaidRef.current = key;
+    if (say(departureNudge(displayStopName(dueDeparture.stop.name), left))) departureSaidRef.current = key;
   }, [dueDeparture, otherDay, before, nowSec]);
   // Arriving early at a terminus, before the timetable moves on to the pause:
   // Ève says at once how long the pause really is.
@@ -613,7 +623,7 @@ export default function Drive({
     const metres = distanceToStop(alongs, nextIdx, along);
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
-    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
+    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
 
   // Each connection is said once, a stop ahead, queued behind what Ève is saying,
@@ -896,7 +906,7 @@ export default function Drive({
   const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
   const destination =
     step.kind === "course"
-      ? `→ ${step.leg.headsign}`
+      ? `→ ${displayStopName(step.leg.headsign)}`
       : step.kind === "transfer"
         ? `vers ${stopLabel(step.to.stop)}`
         : step.kind === "depot"
@@ -957,13 +967,19 @@ export default function Drive({
         {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
         {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
         {pickedStop && (
-          <div className="drive-stopcard" role="dialog" aria-label={`Arrêt ${pickedStop.stop.name}`}>
-            <p className="drive-stopcard-name">{stopLabel(pickedStop.stop)}</p>
-            <p className="muted small clock">{formatClock(pickedStop.departure)}</p>
+          <div className="drive-stopcard" role="dialog" aria-label={`Arrêt ${displayStopName(pickedStop.stop.name)}`}>
+            <div className="drive-stopcard-head">
+              <p className="drive-stopcard-name">
+                {stopLabel(pickedStop.stop)} <span className="muted clock">{formatClock(pickedStop.departure)}</span>
+              </p>
+              <button type="button" className="btn btn-ghost drive-stopcard-close" aria-label="Fermer" onClick={() => setPicked(null)}>
+                ✕
+              </button>
+            </div>
             <a className="btn btn-big" href={streetViewUrl(pickedStop.stop.lat, pickedStop.stop.lon, pickedHeading)} target="_blank" rel="noopener noreferrer">
               Voir l'arrêt (Street View)
             </a>
-            <p className="muted small">S'ouvre dans Google Maps. À regarder à l'arrêt, pas en roulant.</p>
+            <p className="muted small">Google Maps : à regarder à l'arrêt, pas en roulant.</p>
             {leg && (
               <button
                 type="button"
@@ -972,19 +988,18 @@ export default function Drive({
                   setPicked(null);
                   if (sim) startSim(pickedStop.departure - 20);
                   else {
-                    // Driving from here: stay on this course and follow the bus.
+                    // Driving from here: this course, this stop next, the camera on the bus.
+                    if (picked) setFromStop({ step: idx, stop: picked.stop });
                     setManual(idx);
                     setFollow(true);
                     framedRef.current = -1;
+                    if (!muted) sayNow(`D'accord, je te guide à partir de ${displayStopName(pickedStop.stop.name)}.`);
                   }
                 }}
               >
                 Guider à partir d'ici
               </button>
             )}
-            <button type="button" className="btn btn-ghost" onClick={() => setPicked(null)}>
-              Fermer
-            </button>
           </div>
         )}
         {!following && nearHere && !before && (

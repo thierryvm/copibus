@@ -379,6 +379,12 @@ h2, h3 { font-family: var(--font-display); }
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
 }
 .drive-stopcard p { margin: 0; }
+/* The card never spills over the top of a short map: it scrolls inside instead. */
+.drive-stopcard { max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.drive-stopcard .btn-big { min-height: 48px; }
+.drive-stopcard-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.drive-stopcard-name .clock { font-weight: 600; font-size: 1rem; margin-left: 4px; white-space: nowrap; }
+.drive-stopcard-close { width: 44px; min-height: 44px; padding: 0; font-size: 1.1rem; }
 .drive-stopcard-name { font-weight: 800; font-size: 1.15rem; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 
 .drive-next {
@@ -749,3 +755,7 @@ h2, h3 { font-family: var(--font-display); }
 .farde-remove { margin-top: 8px; width: 100%; min-height: 44px; }
 .scan-review .me-card { display: grid; gap: 12px; }
 .svc-hours strong, .svc-break { white-space: nowrap; }
+
+/* A link styled as a button: same box as a <button>, label centred, no underline. */
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
+a.btn-big { display: flex; }

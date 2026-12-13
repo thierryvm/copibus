@@ -29,6 +29,7 @@ import {
   type LatLon,
   type Stop,
   type VehicleChange,
+  displayStopName,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
@@ -183,7 +184,7 @@ function CourseDetail({ course, match, start }: { course: string; match: FoundCo
           {pkg.route.short_name}
         </span>
         <span>
-          Course {course} · direction <strong>{trip.headsign}</strong>
+          Course {course} · direction <strong>{displayStopName(trip.headsign)}</strong>
         </span>
       </p>
       {!match.departsAtStart && (
@@ -230,7 +231,7 @@ function CourseDetail({ course, match, start }: { course: string; match: FoundCo
       {shape.length > 1 && (
         <details className="trip">
           <summary>Tracé de la course</summary>
-          <RouteTrace line={shape} label={`Tracé de la course ${course}, de ${first.stop.name} (vert) à ${last.stop.name} (rouge)`} />
+          <RouteTrace line={shape} label={`Tracé de la course ${course}, de ${displayStopName(first.stop.name)} (vert) à ${displayStopName(last.stop.name)} (rouge)`} />
           <p className="muted small">
             Vert : départ. Rouge : terminus. Le fichier GPX (tracé et arrêts nommés) s'ouvre hors ligne dans OsmAnd ou
             Organic Maps.
@@ -239,7 +240,7 @@ function CourseDetail({ course, match, start }: { course: string; match: FoundCo
             type="button"
             className="btn btn-ghost"
             onClick={() => {
-              const title = `${formatClock(first.departure)} ${course} ${first.stop.name} → ${last.stop.name}`;
+              const title = `${formatClock(first.departure)} ${course} ${displayStopName(first.stop.name)} → ${displayStopName(last.stop.name)}`;
               downloadGpx(title, tripGpx(title, shape, trip.times));
             }}
           >
@@ -466,7 +467,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
         return [
           {
             course,
-            title: `${formatClock(first.departure)} ${course} ${first.stop.name} → ${last.stop.name}`,
+            title: `${formatClock(first.departure)} ${course} ${displayStopName(first.stop.name)} → ${displayStopName(last.stop.name)}`,
             line: pattern ? decodePolyline(pattern.shape) : [],
             stops: trip.times,
             route: { shortName: pkg.route.short_name, color: pkg.route.color, textColor: pkg.route.text_color },

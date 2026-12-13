@@ -468,6 +468,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             stops: trip.times,
             route: { shortName: pkg.route.short_name, color: pkg.route.color, textColor: pkg.route.text_color },
             headsign: trip.headsign,
+            note: entries[i]?.note,
           },
         ];
       }),

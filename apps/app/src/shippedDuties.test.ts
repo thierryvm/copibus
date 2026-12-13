@@ -50,6 +50,55 @@ describe("shipped duties.json", () => {
     ]);
   });
 
+  it("keeps the Saturday 201 as on the paper sheet (mask *****6**, TEC SA timetable)", () => {
+    const saturday = versions.filter((v) => v.service === "201" && v.dayCode === "SA");
+    expect(saturday.map((v) => [v.id, v.days, v.depot])).toEqual([["201-NT6", [6], undefined]]);
+    const steps = saturday
+      .flatMap((v) => v.entries)
+      .map((e) => [e.start, e.kind, e.place, e.vehicle, e.course ?? null]);
+    expect(steps).toEqual([
+      ["06:31", "other", "Banneux Dépôt", null, null],
+      ["06:41", "HLP", "Banneux Dépôt", "505047", null],
+      ["06:46", "COM", "Banneux Eglise", "505047", "64-2"],
+      ["07:50", "COM", "Guillemins Quai D", "505047", "64-1"],
+      ["10:16", "COM", "Aywaille Gare SNCB", "505046", "64-6"],
+      ["11:50", "COM", "Guillemins Quai D", "505046", "64-5"],
+      ["13:22", "COM", "Aywaille Gare SNCB", "505046", "64-10"],
+      ["15:00", "COM", "Guillemins Quai D", "505046", "64-9"],
+      ["16:27", "COM", "Banneux Eglise", "505046", "64-14"],
+      ["17:40", "COM", "Guillemins Quai D", "505046", "64-13"],
+      ["18:21", "HLP", "Banneux Eglise", "505046", null],
+      ["18:27", "end", "Banneux Dépôt", null, null],
+    ]);
+  });
+
+  it("keeps the Saturday 202 as on the paper sheet, with its two connections", () => {
+    const saturday = versions.filter((v) => v.service === "202" && v.dayCode === "SA");
+    expect(saturday.map((v) => [v.id, v.days])).toEqual([["202-NT6", [6]]]);
+    const entries = saturday.flatMap((v) => v.entries);
+    expect(entries.map((e) => [e.start, e.kind, e.vehicle, e.course ?? null])).toEqual([
+      ["08:26", "other", null, null],
+      ["08:36", "HLP", "505046", null],
+      ["08:51", "COM", "505046", "265-219"],
+      ["09:18", "COM", "505046", "265-222"],
+      ["09:47", "HLP", "505046", null],
+      ["10:07", "break", null, null],
+      ["11:55", "other", null, null],
+      ["12:05", "HLP", "505047", null],
+      ["12:06", "COM", "505047", "64-8"],
+      ["13:20", "COM", "505047", "64-7"],
+      ["15:07", "COM", "505047", "64-12"],
+      ["16:20", "COM", "505047", "65-29"],
+      ["17:35", "COM", "505047", "65-40"],
+      ["19:00", "COM", "505047", "64-15"],
+      ["19:40", "HLP", "505047", null],
+      ["19:51", "end", null, null],
+    ]);
+    // The sheet's connections travel with the course Ève announces.
+    expect(entries.find((e) => e.course === "265-222")?.note).toContain("10 h 06 avec la ligne 65");
+    expect(entries.find((e) => e.course === "65-29")?.note).toContain("17 h 15 avec la ligne 265");
+  });
+
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
     const sunday = versions.find((v) => v.id === "201-NT7");
     const holiday = versions.find((v) => v.id === "201-NT7-FE");

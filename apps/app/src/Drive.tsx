@@ -91,6 +91,8 @@ function isSpeaking(): boolean {
 export interface DriveLeg extends DayLeg {
   readonly route: { readonly shortName: string; readonly color: string; readonly textColor: string } | null;
   readonly headsign: string;
+  /** The sheet's remark for this course (a connection to give, a trap), said by Ève. */
+  readonly note?: string | undefined;
 }
 
 interface Fix {
@@ -230,7 +232,8 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
   if (step.kind === "course") {
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
-    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}`;
+    const note = step.leg.note ? ` ${step.leg.note}` : "";
+    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}${note}`;
   }
   if (step.kind === "transfer") {
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`;

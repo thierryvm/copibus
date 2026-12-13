@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
@@ -8,19 +8,24 @@ import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 
-type Tab = "today" | "week" | "lines" | "me";
+type Tab = "today" | "week" | "scan" | "me" | "lines";
+
+const Scanner = lazy(() => import("./Scanner.tsx"));
 
 const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: "today", label: "Aujourd'hui", icon: "M4 6h16M4 12h16M4 18h10" },
   { id: "week", label: "Semaine", icon: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm-2 5h18M8 3v4M16 3v4" },
-  { id: "lines", label: "Lignes", icon: "M5 4v16M5 8h8a4 4 0 0 1 0 8H5" },
+  { id: "scan", label: "Scanner", icon: "M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" },
   { id: "me", label: "Moi", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0" },
 ];
 
 const TAB_KEY = "copibus.tab";
 
+/** Reached from the service sheet ("lancer une ligne seule"), not from the tab bar. */
+const HIDDEN_TABS: readonly Tab[] = ["lines"];
+
 function isTab(id: string | null): id is Tab {
-  return TABS.some((t) => t.id === id);
+  return TABS.some((t) => t.id === id) || HIDDEN_TABS.some((t) => t === id);
 }
 
 function readStoredTab(): Tab | null {
@@ -83,6 +88,11 @@ export function App() {
           {tab === "today" && <Today />}
           {tab === "week" && <Week />}
           {tab === "lines" && <Lines />}
+          {tab === "scan" && (
+            <Suspense fallback={<p className="muted">Chargement du scanner…</p>}>
+              <Scanner />
+            </Suspense>
+          )}
           {tab === "me" && <Me />}
         </ErrorBoundary>
       </main>

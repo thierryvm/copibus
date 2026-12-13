@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@copibus/core": "workspace:*",
+    "@tesseract.js-data/fra": "1.0.0",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

@@ -1,13 +1,62 @@
-import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 import pkg from "./package.json" with { type: "json" };
 
+const require = createRequire(import.meta.url);
+const pkgDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
+
+/**
+ * The on-device OCR files, served by the app itself at /ocr/ (ADR 0011: a
+ * pinned model, never a third-party CDN): the tesseract.js worker, the three
+ * LSTM-only builds of its core (the worker picks one for the phone) and the
+ * French model. Copied from node_modules, so nothing binary sits in git.
+ */
+/** Versioned folder: a new tesseract.js gets new URLs, so the CacheFirst rule below never serves stale files. */
+const OCR_BASE = `ocr/${(JSON.parse(readFileSync(join(pkgDir("tesseract.js"), "package.json"), "utf8")) as { version: string }).version}`;
+
+function ocrFiles(): Record<string, string> {
+  const core = pkgDir("tesseract.js-core");
+  const files: Record<string, string> = {
+    "worker.min.js": join(pkgDir("tesseract.js"), "dist", "worker.min.js"),
+    "core/tesseract-core-lstm.wasm.js": join(core, "tesseract-core-lstm.wasm.js"),
+    "core/tesseract-core-simd-lstm.wasm.js": join(core, "tesseract-core-simd-lstm.wasm.js"),
+    "core/tesseract-core-relaxedsimd-lstm.wasm.js": join(core, "tesseract-core-relaxedsimd-lstm.wasm.js"),
+    "lang/fra.traineddata.gz": join(pkgDir("@tesseract.js-data/fra"), "4.0.0_best_int", "fra.traineddata.gz"),
+  };
+  return Object.fromEntries(Object.entries(files).map(([name, file]) => [`${OCR_BASE}/${name}`, file]));
+}
+
+function ocrAssets(): Plugin {
+  return {
+    name: "copibus-ocr-assets",
+    configureServer(server) {
+      const files = ocrFiles();
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? "").split("?")[0]?.replace(/^\//, "") ?? "";
+        const file = files[path];
+        if (!file) return next();
+        res.setHeader("Content-Type", path.endsWith(".js") ? "text/javascript" : "application/octet-stream");
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [fileName, file] of Object.entries(ocrFiles())) {
+        this.emitFile({ type: "asset", fileName, source: readFileSync(file) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`) },
   plugins: [
     react(),
+    ocrAssets(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
@@ -31,9 +80,17 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,webmanifest,json}"],
+        // The OCR files (12 MB) are fetched only when the scanner is used, then cached below.
+        globIgnores: ["ocr/**"],
         // The map library is large; precache it so driving mode opens without network.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // OCR engine and French model: pinned with the app version, kept once downloaded.
+            urlPattern: ({ url }) => url.pathname.startsWith("/ocr/"),
+            handler: "CacheFirst",
+            options: { cacheName: "ocr", expiration: { maxEntries: 10 }, cacheableResponse: { statuses: [200] } },
+          },
           {
             // Map tiles: keep the ones already seen so a known route still shows in a dead zone.
             urlPattern: ({ url }) => url.origin === "https://tiles.openfreemap.org" && url.pathname.endsWith(".pbf"),

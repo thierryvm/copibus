@@ -8,11 +8,13 @@ import {
   toServiceDate,
   type DutyVersion,
 } from "@copibus/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
+import { readPictures, type OcrProgress } from "./ocr.ts";
 import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
-import { importPlanningText, planHours, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
+import { importPlanningDays, importPlanningText, planHours, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -97,52 +99,151 @@ const NOTES: Record<DayStatus, string> = {
  * Pasting the planning link: on an iPhone, a link opened from a chat lands in
  * Safari, whose storage the home-screen app does not share.
  */
-function PastePlanning({ today, onSaved }: { readonly today: string; readonly onSaved: (last: string) => void }) {
+const savedText = (r: PlanningImport) =>
+  r.saved > 0
+    ? `Planning enregistré : ${r.saved} jour${r.saved > 1 ? "s" : ""} sur ce téléphone. La semaine affichée est celle du dernier jour reçu ; les flèches en haut changent de semaine.`
+    : r.found > 0
+      ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
+      : "Je n'ai trouvé aucun jour, ou ils sont trop loin dans le passé.";
+
+const shortDay = new Intl.DateTimeFormat("fr-BE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const dayText = (ymd: string) => shortDay.format(new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)))));
+
+type ShotStep = { name: "idle" } | { name: "reading"; progress: OcrProgress | null } | { name: "review"; days: WeekScreenDay[] } | { name: "failed" } | { name: "done"; result: PlanningImport };
+
+/**
+ * The main way to give Copibus the week: a screenshot of the Keolis "Mon
+ * planning" list, read on the phone (nothing leaves it), checked by the
+ * driver, then saved with its history. A link stays possible below.
+ */
+function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly onSaved: (last: string) => void }) {
+  const [step, setStep] = useState<ShotStep>({ name: "idle" });
   const [text, setText] = useState("");
-  const [result, setResult] = useState<PlanningImport | "clipboard" | null>(null);
-  const save = (value: string) => {
+  const [linkResult, setLinkResult] = useState<PlanningImport | "clipboard" | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])].filter((f) => f.type.startsWith("image/") && f.size <= 15 * 1024 * 1024).slice(0, 4);
+    event.target.value = "";
+    if (files.length === 0) return;
+    files.sort((a, b) => a.lastModified - b.lastModified);
+    abortRef.current?.abort();
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setStep({ name: "reading", progress: null });
+    try {
+      const texts = await readPictures(files, (progress) => setStep({ name: "reading", progress }), abort.signal);
+      if (abort.signal.aborted) return;
+      // Only the days are kept, never the picture's text.
+      const days = parseWeekScreens(texts, today);
+      setStep(days.length > 0 ? { name: "review", days } : { name: "failed" });
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      console.error(error);
+      setStep({ name: "failed" });
+    }
+  }
+
+  function save(days: WeekScreenDay[]) {
+    const result = importPlanningDays(days, today);
+    setStep({ name: "done", result });
+    if (result.last) onSaved(result.last);
+  }
+
+  const saveLink = (value: string) => {
     const got = importPlanningText(value, today);
-    setResult(got);
+    setLinkResult(got);
     if (got.last) onSaved(got.last);
   };
   const fromClipboard = async () => {
     try {
       const value = await navigator.clipboard.readText();
       setText(value);
-      save(value);
+      saveLink(value);
     } catch {
-      setResult("clipboard");
+      setLinkResult("clipboard");
     }
   };
+
   return (
-    <details className="card paste-plan">
-      <summary>Coller mon planning</summary>
-      <p className="muted small">
-        Copie le lien de ton planning (appui long sur le lien, puis « Copier »), puis appuie ici. Pratique sur iPhone : un lien ouvert depuis
-        une conversation part dans Safari, pas dans Copibus.
-      </p>
-      <button type="button" className="btn" onClick={() => void fromClipboard()}>
-        Coller le lien copié
-      </button>
-      <label className="small">
-        Ou colle-le à la main :
-        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="…#/week?planning=…" />
-      </label>
-      <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => save(text)}>
-        Enregistrer
-      </button>
-      {result !== null && (
-        <p role="status" className={result !== "clipboard" && result.saved > 0 ? "" : "alert-text"}>
-          {result === "clipboard"
-            ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case."
-            : result.saved > 0
-              ? `Planning reçu : ${result.saved} jour${result.saved > 1 ? "s" : ""} enregistré${result.saved > 1 ? "s" : ""} sur ce téléphone. La semaine affichée est celle du dernier jour reçu ; les flèches en haut changent de semaine.`
-              : result.found > 0
-                ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
-                : "Je n'ai trouvé aucun jour dans ce texte, ou ils sont trop loin dans le passé."}
+    <section className="card plan-update" aria-label="Mettre à jour mon planning">
+      <h2 className="plan-update-title">Mettre à jour mon planning</h2>
+      {(step.name === "idle" || step.name === "failed" || step.name === "done") && (
+        <>
+          <ol className="plan-steps small">
+            <li>Dans l'appli Keolis, ouvre « Mon planning » (la liste des jours).</li>
+            <li>Fais une capture d'écran (si la semaine ne tient pas, fais-en deux en faisant défiler).</li>
+            <li>Appuie ci-dessous et choisis la ou les captures.</li>
+          </ol>
+          <label className="btn btn-big btn-file plan-pick">
+            📷 Choisir la capture de Mon planning
+            <input type="file" accept="image/*" multiple onChange={(e) => void pick(e)} />
+          </label>
+          <p className="muted small">La capture est lue sur ce téléphone : rien n'est envoyé.</p>
+        </>
+      )}
+      {step.name === "reading" && (
+        <p role="status">
+          {step.progress?.phase === "reading" ? `Lecture de la capture ${Math.min(step.progress.done + 1, step.progress.total)} sur ${step.progress.total}…` : "Préparation de la lecture (la première fois, ça prend un peu)…"}
         </p>
       )}
-    </details>
+      {step.name === "failed" && (
+        <p role="status" className="alert-text">
+          Je n'ai reconnu aucun jour. Vérifie que la capture montre bien la liste « Mon planning » (jours, numéros de service et heures), puis réessaie.
+        </p>
+      )}
+      {step.name === "review" && (
+        <>
+          <p>Vérifie avant d'enregistrer :</p>
+          <ul className="plan-review" role="list">
+            {step.days.map((d) => (
+              <li key={d.ymd}>
+                <span className="plan-review-day">{dayText(d.ymd)}</span>{" "}
+                {"off" in d ? (
+                  <strong>{d.off}</strong>
+                ) : (
+                  <>
+                    <strong>{d.service}</strong> {d.start && d.end ? `${d.start} – ${d.end}` : <span className="alert-text">heures illisibles</span>}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="plan-actions">
+            <button type="button" className="btn" onClick={() => save(step.days)}>
+              C'est bon, enregistrer
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "idle" })}>
+              Recommencer
+            </button>
+          </div>
+        </>
+      )}
+      {step.name === "done" && (
+        <p role="status" className={step.result.saved > 0 ? "" : "alert-text"}>
+          {savedText(step.result)}
+        </p>
+      )}
+      <details className="paste-plan">
+        <summary className="small">On m'a envoyé un lien de planning</summary>
+        <button type="button" className="btn" onClick={() => void fromClipboard()}>
+          Coller le lien copié
+        </button>
+        <label className="small">
+          Ou colle-le à la main :
+          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="…#/week?planning=…" />
+        </label>
+        <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => saveLink(text)}>
+          Enregistrer
+        </button>
+        {linkResult !== null && (
+          <p role="status" className={linkResult !== "clipboard" && linkResult.saved > 0 ? "" : "alert-text"}>
+            {linkResult === "clipboard" ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case." : savedText(linkResult)}
+          </p>
+        )}
+      </details>
+    </section>
   );
 }
 
@@ -204,7 +305,7 @@ export function Week() {
           </p>
         </div>
       )}
-      <PastePlanning today={toServiceDate(now)} onSaved={(last) => setOffset(weeksBetween(today, last))} />
+      <PlanningUpdate today={toServiceDate(now)} onSaved={(last) => setOffset(weeksBetween(today, last))} />
       {storageError && (
         <div className="card alert" role="alert">
           <p>

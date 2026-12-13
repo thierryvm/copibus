@@ -825,7 +825,7 @@ export default function Drive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
   const lineStops = useMemo(
-    (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : []),
+    (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : step?.kind === "end" && step.at ? [step.at] : []),
     [step],
   );
   // Follow the bus only near this step's route: at home the day before, the
@@ -1118,7 +1118,7 @@ export default function Drive({
             {prep.state.status === "running"
               ? prepareLabel(prep.state)
               : prep.state.status === "done" && prep.state.complete
-                ? "Journée prête ✓ (refaire)"
+                ? "Préparer ma journée (✓ prête, refaire)"
                 : !prep.online
                   ? "Préparer ma journée (pas de réseau)"
                   : "Préparer ma journée"}

@@ -138,8 +138,8 @@ export function prepareLabel(state: PrepState): string {
   return state.status === "running"
     ? `Téléchargement… ${state.percent} %`
     : state.status === "done" && state.complete
-      ? "Journée prête, même sans réseau"
-      : "Préparer ma journée (carte, tracés, voix)";
+      ? "✓ Préparer ma journée : c'est prêt"
+      : "Préparer ma journée";
 }
 
 /** The day screen's button. */
@@ -167,7 +167,7 @@ export function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd
             : state.status === "done" && !state.complete
               ? "Journée préparée en partie : une partie de la carte n'a pas pu être téléchargée. Garde du réseau en route, ou réessaie."
               : state.status === "done"
-                ? "Carte et tracés gardés sur le téléphone. Touche encore pour les rafraîchir."
+                ? "Carte, tracés et voix gardés sur le téléphone : la journée marche même sans réseau. Touche encore pour tout rafraîchir."
                 : state.status === "running"
                   ? "Reste sur cet écran jusqu'à la fin."
                   : "Copibus le fait tout seul dès qu'il a du réseau (réglage dans Moi). Mieux en wifi."}

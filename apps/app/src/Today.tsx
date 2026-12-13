@@ -392,8 +392,22 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
     const badge = STEP_BADGES[entry.kind];
     const change = changes.get(i);
     const isOpen = open === i;
+    // A start or restart of duty at the depot is not a trip: say what it is.
+    const onTheSpot = entry.kind === "other" && (!next || next.place === entry.place);
+    const dutyStart = i === 0 ? "Prise de service" : "Reprise de service";
     const summary =
-      entry.kind === "end" ? `Fin à ${entry.place}` : entry.kind === "break" ? `Pause à ${entry.place}` : next ? `${entry.place} → ${next.place}` : entry.place;
+      entry.kind === "end"
+        ? `Fin à ${entry.place}`
+        : entry.kind === "break"
+          ? `Pause à ${entry.place}`
+          : onTheSpot
+            ? `${dutyStart} à ${entry.place}`
+            : next
+              ? `${entry.place} → ${next.place}`
+              : entry.place;
+    const flags = [change ? (change.previous === null ? "Carte verte" : "Changement de bus") : null, otherPole ? "Autre quai pour charger" : null].filter(
+      (f): f is string => f !== null,
+    );
     return (
       <li key={i} className={`step step-${entry.kind}${isOpen ? " is-open" : ""}`}>
         <button
@@ -410,8 +424,8 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
           <span className="step-main">
             {badge && <span className={badge.className}>{badge.text}</span>}
             <span className="step-summary">{summary}</span>
+            {flags.length > 0 && <span className="step-alert">⚠ {flags.join(" · ")}</span>}
           </span>
-          {(change || otherPole) && <span className="step-flag" aria-label="À lire">!</span>}
           <span className="step-chevron" aria-hidden="true" />
         </button>
         <div id={`step-${i}`} className="step-body" hidden={!isOpen}>
@@ -425,6 +439,11 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             <p>
               Pause à <strong>{entry.place}</strong>
               {next && <> jusqu'à {clock(next.start)}</>}
+            </p>
+          ) : onTheSpot ? (
+            <p>
+              {entry.note ?? dutyStart} à <strong>{entry.place}</strong>
+              {next && <>, puis à {clock(next.start)} : étape suivante</>}
             </p>
           ) : (
             <p>
@@ -443,7 +462,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
               <span className="muted">Sur le bus :</span> <strong>{front}</strong>
             </p>
           )}
-          {entry.note && <p className="note">{entry.note}</p>}
+          {entry.note && !onTheSpot && <p className="note">{entry.note}</p>}
           {entry.connections?.map((c) => (
             <p key={`${c.at}-${c.line}-${c.trip ?? ""}`} className="note connection-note">
               <strong>Correspondance</strong> · {connectionLabel(c)}
@@ -512,8 +531,8 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
           <p className="muted small">
             Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
           </p>
-          <details className="more">
-            <summary>Fichier GPX pour une autre appli</summary>
+          <details className="more more-gpx">
+            <summary>Fichier GPX pour une autre appli (OsmAnd, Organic Maps)</summary>
             <button
               type="button"
               className="btn btn-big"

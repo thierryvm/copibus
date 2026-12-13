@@ -229,6 +229,20 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
   };
 }
 
+/**
+ * The line under a service number in the sheet: does Copibus have its sheet
+ * for this very day? "✓ 08:24 → 20:20", "pas pour ce jour", "plusieurs".
+ */
+export function optionHint(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null, planned: string | null): string {
+  const mine = planned === service ? "planning · " : "";
+  if (day === null || day.status !== "known") return `${mine}jour inconnu`;
+  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  const only = onDay[0];
+  if (onDay.length === 1 && only) return `${mine}✓ ${versionHours(only) ?? "connu"}`;
+  if (onDay.length > 1) return `${mine}plusieurs versions`;
+  return versions.some((v) => v.service === service) ? `${mine}pas pour ce jour` : `${mine}inconnu`;
+}
+
 /** Bottom sheet "Quel service ce jour-là ?": service, then Copibus's version or a missing-version alert. */
 export function ServiceSheet({
   ymd,
@@ -293,7 +307,8 @@ export function ServiceSheet({
               aria-pressed={chosen === s}
               onClick={() => onStorageError(!saveDayService(ymd, s))}
             >
-              {s}
+              <span>{s}</span>
+              <span className="sheet-opt-sub">{optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null)}</span>
             </button>
           ))}
           <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={chosen === null} onClick={() => onStorageError(!saveDayService(ymd, null))}>
@@ -309,7 +324,7 @@ export function ServiceSheet({
           </div>
         )}
         {own.length > 0 && (
-          <details className="more" open={forcedId !== null || (result !== null && !result.ok && own.length > 1)}>
+          <details className="more more-gpx" open={forcedId !== null || (result !== null && !result.ok && own.length > 1)}>
             <summary>Forcer une version (d'après ta feuille)</summary>
             <div className="version-picker" role="group" aria-label={`Version du service ${chosen}`}>
               <button type="button" className="line-chip version-chip" aria-pressed={forcedId === null} onClick={() => onStorageError(!saveDayVersion(ymd, null))}>
@@ -324,8 +339,11 @@ export function ServiceSheet({
                   aria-pressed={forcedId === v.id}
                   onClick={() => onStorageError(!saveDayVersion(ymd, v.id))}
                 >
-                  <span>{versionDayMask(v)}</span>
-                  <span className="chip-days">{versionLabel(v)}</span>
+                  <span>{versionLabel(v)}</span>
+                  <span className="chip-days">
+                    {versionDayMask(v)}
+                    {versionHours(v) ? ` · ${versionHours(v)}` : ""}
+                  </span>
                 </button>
               ))}
             </div>

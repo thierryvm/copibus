@@ -50,7 +50,8 @@ type DayInfo = {
 
 function dayLabelOf(ymd: string, network: Network): string | null {
   if (network.state !== "ok") return null;
-  if (!feedCovers(network.source, ymd)) return "hors des horaires TEC chargés";
+  if (ymd < network.source.feed_start) return "jour passé, ses horaires ne sont plus dans Copibus";
+  if (!feedCovers(network.source, ymd)) return "horaires pas encore publiés par le TEC";
   const day = dayCodeOn(network.services, ymd, REGION);
   if (day.status !== "known") return "type de jour inconnu";
   return day.special ? `${DAY_CODE_LABELS[day.code]}, horaire spécial` : DAY_CODE_LABELS[day.code];
@@ -347,7 +348,7 @@ export function Week() {
                     {d.offCode !== null ? (
                       <span className="wk-svc wk-offcode">{d.offCode}</span>
                     ) : (
-                      <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Non attribué"}</span>
+                      <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Pas dans mon planning"}</span>
                     )}
                     {d.hours && <span className="wk-hours">{d.hours}</span>}
                     {d.version && <span className="mask-text wk-mask">{versionDayMask(d.version)}</span>}

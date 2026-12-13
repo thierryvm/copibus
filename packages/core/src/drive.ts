@@ -30,6 +30,31 @@ export const BANNEUX_DEPOT: Stop = {
   parent_name: null,
 };
 
+/**
+ * The Sprimont depot of the operator, Grand'Route at Florzé (public register).
+ * Placed at the TEC stop in front of it, "FLORZE Garage AB Liégeois", until
+ * the yard entrance is confirmed on site.
+ */
+export const SPRIMONT_DEPOT: Stop = {
+  id: "depot:sprimont",
+  name: "Sprimont Dépôt",
+  lat: 50.48299,
+  lon: 5.66657,
+  quai: null,
+  parent: null,
+  parent_name: null,
+};
+
+/** The depot a sheet line names: Sprimont (or Florzé) when it says so, Banneux otherwise. */
+export function depotOfPlace(place: string): Stop {
+  return /sprimont|florz/i.test(place) ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
+}
+
+/** "Dépôt de Banneux", "Dépôt de Sprimont": how the driver names a depot. */
+export function depotLabel(stop: Stop): string {
+  return stop.id === SPRIMONT_DEPOT.id ? "Dépôt de Sprimont" : "Dépôt de Banneux";
+}
+
 /** A time at the depot: taking up service, a break, or the end of the day. */
 export interface DepotVisit {
   readonly phase: "prise" | "coupure" | "fin";
@@ -37,6 +62,8 @@ export interface DepotVisit {
   readonly start: number;
   /** Seconds after midnight the bus leaves the depot; ignored for "fin". */
   readonly leave: number;
+  /** Which depot, from the sheet line; the caller's default depot when absent. */
+  readonly stop?: Stop;
 }
 
 const DEPOT_PLACE = /d[ée]p[ôo]t/i;
@@ -63,9 +90,10 @@ export function depotVisits(entries: readonly DutyEntry[]): DepotVisit[] {
     const start = timeOf(e.start);
     const leave = timeOf(entries[i + 1]?.start) ?? start;
     if (start !== null && leave !== null && atDepot) {
-      if (!started && e.kind === "other") visits.push({ phase: "prise", start, leave });
-      else if (e.kind === "break") visits.push({ phase: "coupure", start, leave });
-      else if (e.kind === "end") visits.push({ phase: "fin", start, leave: start });
+      const stop = depotOfPlace(e.place);
+      if (!started && e.kind === "other") visits.push({ phase: "prise", start, leave, stop });
+      else if (e.kind === "break") visits.push({ phase: "coupure", start, leave, stop });
+      else if (e.kind === "end") visits.push({ phase: "fin", start, leave: start, stop });
     }
     if (e.kind === "COM" || e.kind === "HLP") started = true;
   });
@@ -135,7 +163,7 @@ export function driveSteps<L extends DayLeg>(
     const next = items[i + 1];
     if ("visit" in item) {
       const { visit } = item;
-      const stop = depot?.stop;
+      const stop = visit.stop ?? depot?.stop;
       if (!stop) continue;
       if (visit.phase === "fin") {
         steps.push({ kind: "end", at: atDepot(stop, visit.start), start: visit.start });
@@ -161,7 +189,7 @@ export function driveSteps<L extends DayLeg>(
     lastStop = item.last;
     if (!next) continue;
     if ("visit" in next) {
-      const stop = depot?.stop;
+      const stop = next.visit.stop ?? depot?.stop;
       if (!stop) continue;
       steps.push({
         kind: "transfer",

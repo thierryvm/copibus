@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import {
   parseDutyFile,
   parseLinePackage,
   parseNetworkIndex,
   plannedService,
+  versionsForDepot,
   type DayCode,
   type DutyVersion,
   type LinePackage,
@@ -147,10 +149,14 @@ export function useDuties() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const { duties, added, importInvalid, standalone } = useMemo(
-    () => combineDuties(parseStored(raw), parseStored(bundled ?? null)),
-    [raw, bundled],
-  );
+  const [fromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
+  const { duties, added, importInvalid, standalone } = useMemo(() => {
+    const combined = combineDuties(parseStored(raw), parseStored(bundled ?? null));
+    if (combined.duties.state !== "ok") return combined;
+    // A sheet printed for both depots: the driver sees only the one of the depot they start from.
+    const versions = versionsForDepot(combined.duties.versions, fromSprimont ? "Sprimont" : "Banneux");
+    return { ...combined, duties: { state: "ok" as const, versions } };
+  }, [raw, bundled, fromSprimont]);
   // While the shipped file is still loading, the import is not "alone" yet.
   return {
     raw,

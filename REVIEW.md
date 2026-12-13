@@ -20,7 +20,7 @@ Le dépôt est public. `apps/app/public/data/duties.json` ne contient que des ve
 
 ## 5. Le 201 du dimanche n'est jamais cassé
 
-Le service 201 du dimanche (version `201-NT7`) sert de témoin : c'est la journée réelle de référence, vérifiée contre la feuille papier. Toute PR qui touche les données de service, la sélection de version ou le guidage doit le laisser intact : prise à 08:24, coupure à 15:33, reprise à 17:47, à vide avec le bus 505040 à 17:57, course 65-16 à 18:12, fin à 20:20. La feuille (masque `******78`) le fait aussi rouler les jours fériés : la version `201-NT7-FE` doit rester identique à `201-NT7`.
+Le service 201 du dimanche (version `201-NT7`) sert de témoin : c'est la journée réelle de référence, vérifiée contre la feuille papier. Toute PR qui touche les données de service, la sélection de version ou le guidage doit le laisser intact : prise à 08:24, coupure à 15:33, reprise à 17:47, à vide avec le bus 505040 à 17:57, course 65-16 à 18:12, fin à 20:20. La feuille (masque `******78`) le fait aussi rouler les jours fériés : la version `201-NT7-FE` doit rester identique à `201-NT7`. Les versions `-SPR` (feuille imprimée pour le dépôt de Sprimont : prise 08:07, fin 20:45) ne servent qu'au chauffeur qui choisit Sprimont dans Moi ; par défaut, c'est Banneux.
 
 ## Garde-fous automatiques
 

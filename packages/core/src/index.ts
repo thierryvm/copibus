@@ -29,13 +29,14 @@ export type {
   StopTime,
   Trip,
 } from "./network.ts";
-export { DAY_CODES, parseTecServiceId, dayCodeOn, selectDutyVersion, serviceVersionsOn, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor, planDutyDay } from "./duty.ts";
+export { DAY_CODES, DEPOTS, versionDepot, versionsForDepot, parseTecServiceId, dayCodeOn, selectDutyVersion, serviceVersionsOn, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor, planDutyDay } from "./duty.ts";
 export type {
   DayCode,
   TecServiceId,
   DayCodeResult,
   DutyEntry,
   DutyVersion,
+  Depot,
   DutySelection,
   DutyPlan,
   VehicleChange,
@@ -69,6 +70,9 @@ export {
   spokenDistance,
   splitLine,
   BANNEUX_DEPOT,
+  SPRIMONT_DEPOT,
+  depotOfPlace,
+  depotLabel,
   depotVisits,
   nearRoute,
   NEAR_ROUTE_M,

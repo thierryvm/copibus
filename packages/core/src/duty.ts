@@ -84,6 +84,10 @@ export interface DutyEntry {
   readonly note?: string;
 }
 
+/** The depots a duty can start from. Banneux is the default when a version names none. */
+export const DEPOTS = ["Banneux", "Sprimont"] as const;
+export type Depot = (typeof DEPOTS)[number];
+
 export interface DutyVersion {
   readonly id: string;
   /** Service number, e.g. "203". */
@@ -95,6 +99,11 @@ export interface DutyVersion {
   readonly date?: string;
   readonly validFrom?: string;
   readonly validTo?: string;
+  /**
+   * Depot the sheet starts and ends the day at, when it is not Banneux. Some
+   * sheets send the bus out of the Sprimont (Florzé) depot instead.
+   */
+  readonly depot?: Depot;
   readonly entries: readonly DutyEntry[];
 }
 
@@ -328,4 +337,23 @@ export function planDutyDay(
   return timetableYmd === null
     ? { status: "no-timetable", version: selection.version }
     : { status: "ready", version: selection.version, timetableYmd };
+}
+
+/** The depot a version starts from: the one it names, Banneux otherwise. */
+export function versionDepot(version: DutyVersion): Depot {
+  return version.depot ?? "Banneux";
+}
+
+/**
+ * The versions a driver starting from `depot` uses. When the same service
+ * runs on the same days in versions from several depots (the sheet printed
+ * for each depot), only the chosen depot's one is kept. A version that exists
+ * for one depot only is always kept: the driver still sees that day, with the
+ * depot the sheet names.
+ */
+export function versionsForDepot(versions: readonly DutyVersion[], depot: Depot): DutyVersion[] {
+  const slot = (v: DutyVersion) =>
+    [v.service, v.dayCode, [...v.days].sort((a, b) => a - b).join(""), v.date ?? "", v.validFrom ?? "", v.validTo ?? ""].join("|");
+  const chosen = new Set(versions.filter((v) => versionDepot(v) === depot).map(slot));
+  return versions.filter((v) => versionDepot(v) === depot || !chosen.has(slot(v)));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeStep, HOLD_MAX_S, APPROACH_MAX_M, BANNEUX_DEPOT, depotVisits, nearRoute, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, stepAt, stopsAlong } from "./drive.ts";
+import { activeStep, HOLD_MAX_S, APPROACH_MAX_M, BANNEUX_DEPOT, SPRIMONT_DEPOT, depotLabel, depotOfPlace, depotVisits, nearRoute, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, stepAt, stopsAlong } from "./drive.ts";
 import type { DayLeg, LatLon } from "./geo.ts";
 import type { StopTime } from "./network.ts";
 
@@ -114,6 +114,16 @@ describe("driveSteps with the depot", () => {
     expect(stepAt(steps, -3600)).toBe(0);
   });
 
+  it("starts and ends at the depot each visit names, whatever the default", () => {
+    const named = visits.map((v, i) => ({ ...v, stop: i === 1 ? BANNEUX_DEPOT : SPRIMONT_DEPOT }));
+    const own = driveSteps([legA, legC], { stop: BANNEUX_DEPOT, visits: named });
+    const first = own[0];
+    const last = own[own.length - 1];
+    expect(first?.kind === "depot" && first.at.stop.id).toBe(SPRIMONT_DEPOT.id);
+    expect(last?.kind === "end" && last.at?.stop.id).toBe(SPRIMONT_DEPOT.id);
+    expect(own.find((s) => s.kind === "depot" && s.phase === "coupure")).toMatchObject({ at: { stop: { id: BANNEUX_DEPOT.id } } });
+  });
+
   it("keeps the old shape without visits", () => {
     expect(driveSteps([legA, legC], { stop: BANNEUX_DEPOT, visits: [] }).map((s) => s.kind)).toEqual(["course", "transfer", "course", "end"]);
   });
@@ -135,9 +145,25 @@ describe("depotVisits", () => {
     ];
     const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
     expect(depotVisits(entries)).toEqual([
-      { phase: "prise", start: h(5, 48), leave: h(5, 58) },
-      { phase: "coupure", start: h(8, 28), leave: h(12, 45) },
-      { phase: "fin", start: h(17, 57), leave: h(17, 57) },
+      { phase: "prise", start: h(5, 48), leave: h(5, 58), stop: BANNEUX_DEPOT },
+      { phase: "coupure", start: h(8, 28), leave: h(12, 45), stop: BANNEUX_DEPOT },
+      { phase: "fin", start: h(17, 57), leave: h(17, 57), stop: BANNEUX_DEPOT },
+    ]);
+  });
+
+  it("takes the depot each line names: out of Sprimont, a break at Banneux, home to Sprimont", () => {
+    const entries = [
+      e("08:07", "other", "Sprimont Dépôt"),
+      e("08:17", "HLP", "Sprimont Dépôt"),
+      e("08:39", "COM", "Banneux Eglise"),
+      e("15:33", "break", "Banneux Dépôt"),
+      e("17:57", "HLP", "Banneux Dépôt"),
+      e("20:45", "end", "Sprimont Dépôt"),
+    ];
+    expect(depotVisits(entries).map((v) => [v.phase, v.stop?.id])).toEqual([
+      ["prise", SPRIMONT_DEPOT.id],
+      ["coupure", BANNEUX_DEPOT.id],
+      ["fin", SPRIMONT_DEPOT.id],
     ]);
   });
 
@@ -330,5 +356,18 @@ describe("splitLine", () => {
 
   it("puts everything behind past the end", () => {
     expect(splitLine(line, len + 50)).toEqual({ done: line, ahead: [] });
+  });
+});
+
+describe("depots", () => {
+  it("reads the depot a sheet line names", () => {
+    expect(depotOfPlace("Sprimont Dépôt").id).toBe(SPRIMONT_DEPOT.id);
+    expect(depotOfPlace("Florzé Dépôt").id).toBe(SPRIMONT_DEPOT.id);
+    expect(depotOfPlace("Banneux Dépôt").id).toBe(BANNEUX_DEPOT.id);
+  });
+
+  it("names the depot as a driver says it", () => {
+    expect(depotLabel(SPRIMONT_DEPOT)).toBe("Dépôt de Sprimont");
+    expect(depotLabel(BANNEUX_DEPOT)).toBe("Dépôt de Banneux");
   });
 });

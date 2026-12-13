@@ -35,6 +35,15 @@ describe("parseDutyFile", () => {
     });
   });
 
+  it("keeps the depot a sheet starts from", () => {
+    const [v] = parseDutyFile(file(version({ depot: "Sprimont" })));
+    expect(v?.depot).toBe("Sprimont");
+  });
+
+  it("refuses a depot it does not know", () => {
+    expect(() => parseDutyFile(file(version({ depot: "Liège" })))).toThrow("versions[0].depot");
+  });
+
   it("keeps a version read for one exact date", () => {
     const [v] = parseDutyFile(file(version({ id: "999-0303", days: [3], date: "20270303" })));
     expect(v?.date).toBe("20270303");

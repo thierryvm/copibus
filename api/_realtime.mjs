@@ -163,6 +163,23 @@ var DEPOT_ROUTES = Object.freeze({
   "389": "gr:tec:L0389-24121"
 });
 
+// ../core/src/pronunciation.ts
+var ABBREVIATIONS = [
+  [/\bS\.N\.C\.B\.?/gu, "SNCB"],
+  [new RegExp("\\bSt-(?=\\p{Lu})", "gu"), "Saint-"],
+  [new RegExp("\\bSte-(?=\\p{Lu})", "gu"), "Sainte-"],
+  [new RegExp("\\bSt\\.?\\s(?=\\p{Lu})", "gu"), "Saint "],
+  [new RegExp("\\bSte\\.?\\s(?=\\p{Lu})", "gu"), "Sainte "],
+  [/\bPl\.\s/gu, "Place "],
+  [/\bAv\.\s/gu, "Avenue "],
+  [/\bBd\.?\s/gu, "Boulevard "],
+  [/\bRte\.?\s/gu, "Route "],
+  [/\bCh\.\s/gu, "Chauss\xE9e "],
+  [/\b4 Bras\b/gu, "Quatre-Bras"]
+];
+var CAPS_RUN = new RegExp("(?<![\\p{L}\\d])(\\p{Lu}[\\p{Lu}'-]*(?:\\s\\p{Lu}[\\p{Lu}'-]*)*)(?![\\p{L}\\d])(\\s+(?=\\p{L}))?", "gu");
+var HEAD_TOWN = new RegExp("^(\\p{Lu}[\\p{Lu}'-]+(?:\\s\\p{Lu}[\\p{Lu}'-]*)*)(?![\\p{Ll}])(?:\\s+(.*))?$", "u");
+
 // ../core/src/drive.ts
 var HOLD_MAX_S = 30 * 60;
 
@@ -246,22 +263,6 @@ function parseLinesQuery(q) {
   if (lines.length === 0 || lines.length > 6 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
   return lines;
 }
-
-// ../core/src/pronunciation.ts
-var ABBREVIATIONS = [
-  [/\bS\.N\.C\.B\.?/gu, "SNCB"],
-  [new RegExp("\\bSt-(?=\\p{Lu})", "gu"), "Saint-"],
-  [new RegExp("\\bSte-(?=\\p{Lu})", "gu"), "Sainte-"],
-  [new RegExp("\\bSt\\.?\\s(?=\\p{Lu})", "gu"), "Saint "],
-  [new RegExp("\\bSte\\.?\\s(?=\\p{Lu})", "gu"), "Sainte "],
-  [/\bPl\.\s/gu, "Place "],
-  [/\bAv\.\s/gu, "Avenue "],
-  [/\bBd\.?\s/gu, "Boulevard "],
-  [/\bRte\.?\s/gu, "Route "],
-  [/\bCh\.\s/gu, "Chauss\xE9e "],
-  [/\b4 Bras\b/gu, "Quatre-Bras"]
-];
-var CAPS_RUN = new RegExp("(?<![\\p{L}\\d])(\\p{Lu}[\\p{Lu}'-]*(?:\\s\\p{Lu}[\\p{Lu}'-]*)*)(?![\\p{L}\\d])(\\s+(?=\\p{L}))?", "gu");
 
 // src/realtime.ts
 var BMC_VM_URL = "https://api-management-opendata-production.azure-api.net/api/siri/feed/tec/vehicle-monitoring?format=json";

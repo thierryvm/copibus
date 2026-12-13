@@ -7,6 +7,8 @@
  * only the arms a driver reads as exits: roads the bus could drive out on.
  */
 
+import { haversine, type LatLon } from "./geo.ts";
+
 /** A side edge met at a node, as `trace_attributes` describes it. */
 export interface TraceIntersectingEdge {
   /** "forward" or "both": drivable away from the node. "backward": entry only. */
@@ -88,4 +90,25 @@ export function roundaboutPasses(edges: readonly TraceEdge[]): RoundaboutPass[] 
     });
   }
   return passes;
+}
+
+/**
+ * Pairs roundabout maneuvers with rings in route order. Each call takes the
+ * position of the next roundabout maneuver and returns the first ring, at or
+ * after the last one used, whose entry lies within `maxGapM`. Matching in
+ * order keeps a route that drives the same ring twice, or two rings a few
+ * metres apart (double roundabouts), from reusing the wrong pass.
+ */
+export function ringMatcher<R extends { readonly at: LatLon }>(rings: readonly R[], maxGapM: number): (at: LatLon) => R | undefined {
+  let cursor = 0;
+  return (at) => {
+    for (let i = cursor; i < rings.length; i++) {
+      const ring = rings[i] as R;
+      if (haversine(ring.at, at) <= maxGapM) {
+        cursor = i + 1;
+        return ring;
+      }
+    }
+    return undefined;
+  };
 }

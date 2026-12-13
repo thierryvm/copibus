@@ -23,6 +23,7 @@ import {
   parseNetworkIndex,
   parseServiceTime,
   projectOnLine,
+  ringMatcher,
   roundaboutPasses,
   type DutyVersion,
   type LatLon,
@@ -204,20 +205,6 @@ async function traceInPieces(line: readonly LatLon[], pieceM: number): Promise<T
   return { pts, maneuvers, rings: found };
 }
 
-/** The ring entered nearest a roundabout maneuver, if close enough. */
-function ringAt(found: readonly Ring[], at: LatLon): Ring | undefined {
-  let best: Ring | undefined;
-  let bestGap = MAX_RING_GAP_M;
-  for (const r of found) {
-    const gap = haversine(r.at, at);
-    if (gap <= bestGap) {
-      best = r;
-      bestGap = gap;
-    }
-  }
-  return best;
-}
-
 function length(pts: readonly LatLon[]): number {
   let total = 0;
   for (let i = 1; i < pts.length; i++) total += haversine(pts[i - 1] as LatLon, pts[i] as LatLon);
@@ -289,10 +276,15 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
     const scale = matchLen > 0 ? gtfsLen / matchLen : 1;
     const maneuvers: Maneuver[] = [];
     let last = 0;
+    // Rings pair with roundabout maneuvers in route order, and every
+    // roundabout maneuver takes its ring before any filter below, so a dropped
+    // maneuver cannot shift the next one onto the wrong pass.
+    const nextRing = ringMatcher(matched.rings, MAX_RING_GAP_M);
     for (const m of matched.maneuvers) {
       if (!KEPT.has(m.type)) continue;
       const at = matched.pts[m.begin_shape_index];
       if (!at) continue;
+      const ring = m.type === 26 ? nextRing(at) : undefined;
       const expected = (walked[m.begin_shape_index] ?? 0) * scale;
       const hint = Math.max(last, expected - 300);
       const proj = projectOnLine(line, at, hint);
@@ -303,7 +295,6 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
       if (along < 20) continue;
       let exit: number | undefined;
       if (m.type === 26) {
-        const ring = ringAt(matched.rings, at);
         exit = ring?.exit;
         const was = m.roundabout_exit_count;
         const skipped = ring?.skipped.map((x) => `${x.use ?? "?"}/${x.road_class ?? "?"}`).join(",") ?? "";

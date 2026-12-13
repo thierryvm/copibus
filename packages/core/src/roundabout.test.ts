@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCountedExit, roundaboutPasses, type TraceEdge, type TraceIntersectingEdge } from "./roundabout.ts";
+import { isCountedExit, ringMatcher, roundaboutPasses, type TraceEdge, type TraceIntersectingEdge } from "./roundabout.ts";
 
 // Real `trace_attributes` edges (local Valhalla, costing bus, map_snap) for the
 // N30 roundabout at Embourg, trimmed to the fields the counter reads.
@@ -105,5 +105,44 @@ describe("isCountedExit", () => {
     expect(isCountedExit(arm({ use: "driveway" }))).toBe(false);
     expect(isCountedExit(arm({ use: "cycleway" }))).toBe(false);
     expect(isCountedExit(arm({ driveability: "backward" }))).toBe(false);
+  });
+});
+
+describe("isCountedExit, access", () => {
+  it("skips a road the bus cannot drive out on", () => {
+    expect(isCountedExit({ driveability: "none", use: "road" })).toBe(false);
+    expect(isCountedExit({ driveability: "backward", use: "road" })).toBe(false);
+  });
+});
+
+describe("ringMatcher", () => {
+  // Two ring entries about 20 m apart, like a compact double roundabout.
+  const first = { at: [50.5, 5.6] as const, exit: 1 };
+  const second = { at: [50.50018, 5.6] as const, exit: 3 };
+
+  it("gives each maneuver its own ring when two entries are close", () => {
+    const match = ringMatcher([first, second], 30);
+    expect(match([50.50001, 5.6])?.exit).toBe(1);
+    expect(match([50.50017, 5.6])?.exit).toBe(3);
+  });
+
+  it("takes the second pass when the route drives the same ring twice", () => {
+    const outbound = { at: [50.5, 5.6] as const, exit: 2 };
+    const back = { at: [50.5, 5.6] as const, exit: 1 };
+    const match = ringMatcher([outbound, back], 30);
+    expect(match([50.5, 5.6])?.exit).toBe(2);
+    expect(match([50.5, 5.6])?.exit).toBe(1);
+  });
+
+  it("finds nothing far away and does not use up a ring", () => {
+    const match = ringMatcher([first, second], 30);
+    expect(match([50.6, 5.6])).toBeUndefined();
+    expect(match([50.5, 5.6])?.exit).toBe(1);
+  });
+
+  it("never goes back to a ring already used", () => {
+    const match = ringMatcher([first], 30);
+    expect(match([50.5, 5.6])?.exit).toBe(1);
+    expect(match([50.5, 5.6])).toBeUndefined();
   });
 });

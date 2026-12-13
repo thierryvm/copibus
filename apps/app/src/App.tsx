@@ -43,7 +43,7 @@ function storeTab(tab: Tab): void {
 
 /** Tab from the URL hash, else the last tab used, else "today". */
 function initialTab(): Tab {
-  const id = window.location.hash.replace("#/", "");
+  const id = window.location.hash.replace("#/", "").split("?")[0] ?? null;
   return isTab(id) ? id : (readStoredTab() ?? "today");
 }
 
@@ -61,7 +61,7 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => {
-      const id = window.location.hash.replace("#/", "");
+      const id = window.location.hash.replace("#/", "").split("?")[0] ?? null;
       setTab(isTab(id) ? id : "today");
     };
     window.addEventListener("hashchange", onHash);

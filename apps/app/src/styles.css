@@ -675,6 +675,8 @@ h2, h3 { font-family: var(--font-display); }
 .scan-actions { display: flex; gap: 10px; margin-bottom: 12px; }
 .scan-actions .btn { flex: 1; min-height: 52px; }
 .btn:disabled { opacity: 0.5; }
+.drive-connection { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-text); border-left: 4px solid var(--warn); font-weight: 600; font-size: 1.05rem; }
+.connection-note { border-left-color: var(--warn); }
 .depot-list { border: 1px solid var(--line); }
 .depot-list legend { padding: 0 4px; }
 .depot-row { display: flex; gap: 12px; align-items: center; min-height: 52px; cursor: pointer; }

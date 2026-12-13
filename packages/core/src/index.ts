@@ -31,6 +31,7 @@ export type {
 } from "./network.ts";
 export { DAY_CODES, DEPOTS, versionDepot, versionsForDepot, versionsCollide, parseTecServiceId, dayCodeOn, selectDutyVersion, serviceVersionsOn, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor, planDutyDay } from "./duty.ts";
 export type {
+  Connection,
   DayCode,
   TecServiceId,
   DayCodeResult,
@@ -97,3 +98,4 @@ export {
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
 export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";
+export { connectionLabel, connectionSentence, connectionStopIndex } from "./connections.ts";

@@ -80,6 +80,26 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(withNote(42))).toThrow(/note/);
   });
 
+  it("keeps the connections of a course and rejects malformed ones", () => {
+    const withLinks = (connections: unknown, at = 1) => {
+      const e: Record<string, unknown>[] = entries();
+      e[at] = { ...e[at], connections };
+      return file(version({ entries: e }));
+    };
+    const link = { at: "06:30", stop: "Gare", line: "165", trip: "217", time: "06:33", toward: "Hamoir" };
+    expect(parseDutyFile(withLinks([link])).at(0)?.entries.at(1)?.connections).toEqual([link]);
+    expect(() => parseDutyFile(withLinks([]))).toThrow(/connections/);
+    expect(() => parseDutyFile(withLinks([{ ...link, at: "6h30" }]))).toThrow(/at/);
+    expect(() => parseDutyFile(withLinks([{ ...link, line: "" }]))).toThrow(/line/);
+    expect(() => parseDutyFile(withLinks([{ ...link, extra: 1 }]))).toThrow(/extra/);
+    expect(() => parseDutyFile(withLinks([link], 0))).toThrow(/COM/);
+    const noCourse: Record<string, unknown>[] = entries();
+    const bare: Record<string, unknown> = { ...noCourse[1], connections: [link] };
+    delete bare.course;
+    noCourse[1] = bare;
+    expect(() => parseDutyFile(file(version({ entries: noCourse })))).toThrow(/course number/);
+  });
+
   it("keeps the film and the route mention of a course, and rejects a malformed or misplaced film", () => {
     const withFront = (extra: Record<string, unknown>, at = 1) => {
       const e: Record<string, unknown>[] = entries();

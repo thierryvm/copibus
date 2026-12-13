@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  connectionLabel,
   courseFront,
   decodePolyline,
   dutyServices,
@@ -471,6 +472,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             headsign: trip.headsign,
             note: entries[i]?.note,
             front: entries[i] ? courseFront(entries[i]) : null,
+            connections: entries[i]?.connections,
           },
         ];
       }),
@@ -563,6 +565,11 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             </p>
           )}
           {entry.note && <p className="note">{entry.note}</p>}
+          {entry.connections?.map((c) => (
+            <p key={`${c.at}-${c.line}-${c.trip ?? ""}`} className="note connection-note">
+              <strong>Correspondance</strong> · {connectionLabel(c)}
+            </p>
+          ))}
           {otherPole && (
             <p className="note">
               Dépose à <strong>{stopLabel(otherPole.from)}</strong>, puis va à <strong>{stopLabel(otherPole.to)}</strong> pour

@@ -21,6 +21,9 @@ import {
   driveSteps,
   nearRoute,
   formatDistance,
+  connectionLabel,
+  connectionSentence,
+  connectionStopIndex,
   formatClock,
   headingAlong,
   nextStopIndex,
@@ -40,6 +43,7 @@ import {
   type DutyEntry,
   type LatLon,
   type StopTime,
+  type Connection,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
@@ -90,6 +94,8 @@ export interface DriveLeg extends DayLeg {
   readonly note?: string | undefined;
   /** Film and route mention to set on the bus front, from the sheet ("Girouette 408, Liège Guillemins via Banneux"). */
   readonly front?: string | null | undefined;
+  /** Connections of the sheet for this course: shown and said as the bus nears their stop. */
+  readonly connections?: readonly Connection[] | undefined;
 }
 
 interface Fix {
@@ -325,6 +331,14 @@ export default function Drive({
   const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offRoute ? fix.along : null) : null;
   const nextIdx = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
+  // A connection comes up from one stop ahead of its stop until the bus leaves it.
+  const nearConnections =
+    leg?.connections && nextIdx !== null
+      ? leg.connections.flatMap((c) => {
+          const at = connectionStopIndex(leg.stops, c, leg.stops.map((s) => s.stop.name));
+          return at !== null && at >= nextIdx && at - nextIdx <= 1 ? [{ c, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
+        })
+      : [];
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
   // plainly instead of showing the first course as if it were running.
@@ -536,6 +550,22 @@ export default function Drive({
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
+
+  // Each connection is said once, a stop ahead, queued behind what Ève is saying,
+  // only when the bus is really placed on the course (GPS or simulation): the
+  // banner alone follows the clock. A muted voice or a full queue retries on the
+  // next tick; a simulation keeps its own list, so it never silences the real drive.
+  const connectionsSaidRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (offRoute || otherDay || muted || along === null) return;
+    for (const { c, key } of nearConnections) {
+      const said = `${sim ? "sim" : "road"}:${key}`;
+      if (connectionsSaidRef.current.has(said)) continue;
+      if (say(connectionSentence(c))) connectionsSaidRef.current.add(said);
+    }
+    // The keys say whether the list changed; the list itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nearConnections.map((n) => n.key).join("|"), offRoute, otherDay, muted, along === null, sim !== null, nowMs]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.
   const mapBox = useRef<HTMLDivElement>(null);
@@ -876,6 +906,11 @@ export default function Drive({
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
+            {nearConnections.map(({ c, key }) => (
+              <p key={key} className="drive-connection">
+                Correspondance · {connectionLabel(c)}
+              </p>
+            ))}
           </>
         ) : step.kind === "course" ? (
           <>

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findCourseTrip, findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
+import { connectionStopIndex, findCourseTrip, findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -97,5 +97,26 @@ describe("films of the shipped versions", () => {
     expect(wrong).toEqual([]);
     // The films read on the sheets are really shipped (201, 202, 204, 205, 207).
     expect(seen).toBeGreaterThanOrEqual(40);
+  });
+});
+
+describe("connections of the shipped versions", () => {
+  // One date each version runs on, in the school week of 14-20/12.
+  const dateOf: Record<string, string> = { NSA: "20261217", NS3: "20261216", NT6: "20261219", NT7: "20261220" };
+  it("puts each connection on a stop the course really serves at that minute", () => {
+    const lost: string[] = [];
+    let seen = 0;
+    for (const v of versions) {
+      const ymd = dateOf[v.id.split("-")[1] ?? ""];
+      for (const e of v.entries) {
+        for (const c of e.connections ?? []) {
+          seen += 1;
+          const match = ymd && e.course ? findCourseTrip(packages, e.course, ymd) : null;
+          if (match?.status !== "found" || connectionStopIndex(match.trip.times, c) === null) lost.push(`${v.id} ${e.course} ${c.at} ${c.stop}`);
+        }
+      }
+    }
+    expect(lost).toEqual([]);
+    expect(seen).toBeGreaterThanOrEqual(8);
   });
 });

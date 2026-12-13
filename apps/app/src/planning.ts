@@ -95,6 +95,18 @@ export function planHours(day: PlanDay | null): string | null {
 }
 
 const IMPORTED_KEY = "copibus.plan.imported";
+const IMPORTED_LAST_KEY = "copibus.plan.importedLast";
+
+/** The latest day of the last planning link, once: the week screen opens on its week. */
+export function takeImportedLast(): string | null {
+  try {
+    const last = window.sessionStorage.getItem(IMPORTED_LAST_KEY);
+    window.sessionStorage.removeItem(IMPORTED_LAST_KEY);
+    return last;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Takes a planning out of the address (…#/week?planning=…), saves it and
@@ -103,14 +115,22 @@ const IMPORTED_KEY = "copibus.plan.imported";
 export function importPlanningFromUrl(today: string): void {
   const hash = window.location.hash;
   if (!hash.includes("planning=")) return;
-  const { saved } = importPlanningText(hash, today);
+  const { saved, last } = importPlanningText(hash, today);
   try {
     window.sessionStorage.setItem(IMPORTED_KEY, String(saved));
+    if (last) window.sessionStorage.setItem(IMPORTED_LAST_KEY, last);
   } catch {
     // Only the confirmation is lost.
   }
   // Keep the link in the address when nothing could be saved, so a reload can try again.
   if (saved > 0) window.history.replaceState(null, "", `${window.location.pathname}#/week`);
+}
+
+/** What a pasted or linked planning brought: days read, days saved, and the latest day (to show its week). */
+export interface PlanningImport {
+  readonly found: number;
+  readonly saved: number;
+  readonly last: string | null;
 }
 
 /**
@@ -120,18 +140,20 @@ export function importPlanningFromUrl(today: string): void {
  * it and the driver pastes it instead. `found` days were read in the window,
  * `saved` of them reached the phone's storage.
  */
-export function importPlanningText(input: string, today: string): { found: number; saved: number } {
+export function importPlanningText(input: string, today: string): PlanningImport {
   const at = input.indexOf("planning=");
   const raw = (at < 0 ? input : input.slice(at + "planning=".length).split("&")[0] ?? "").trim();
-  if (raw.length > MAX_LINK_LENGTH) return { found: 0, saved: 0 };
+  if (raw.length > MAX_LINK_LENGTH) return { found: 0, saved: 0, last: null };
   let text: string;
   try {
     text = decodeURIComponent(raw);
   } catch {
-    return { found: 0, saved: 0 };
+    return { found: 0, saved: 0, last: null };
   }
   const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
-  return { found: days.size, saved: applyPlanning(days) };
+  const saved = applyPlanning(days);
+  const last = saved > 0 ? ([...days.keys()].sort().at(-1) ?? null) : null;
+  return { found: days.size, saved, last };
 }
 
 /** How many days the last link brought in, once: the week screen says it, then forgets. */

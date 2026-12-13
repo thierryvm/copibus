@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
-import { importPlanningText, planHours, readPlanDay, takeImportedCount } from "./planning.ts";
+import { importPlanningText, planHours, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -23,6 +23,7 @@ import {
   useDuties,
   useNetwork,
   weekDays,
+  weeksBetween,
   ymdToDate,
   type Duties,
   type Network,
@@ -96,10 +97,14 @@ const NOTES: Record<DayStatus, string> = {
  * Pasting the planning link: on an iPhone, a link opened from a chat lands in
  * Safari, whose storage the home-screen app does not share.
  */
-function PastePlanning({ today }: { readonly today: string }) {
+function PastePlanning({ today, onSaved }: { readonly today: string; readonly onSaved: (last: string) => void }) {
   const [text, setText] = useState("");
-  const [result, setResult] = useState<{ found: number; saved: number } | "clipboard" | null>(null);
-  const save = (value: string) => setResult(importPlanningText(value, today));
+  const [result, setResult] = useState<PlanningImport | "clipboard" | null>(null);
+  const save = (value: string) => {
+    const got = importPlanningText(value, today);
+    setResult(got);
+    if (got.last) onSaved(got.last);
+  };
   const fromClipboard = async () => {
     try {
       const value = await navigator.clipboard.readText();
@@ -131,7 +136,7 @@ function PastePlanning({ today }: { readonly today: string }) {
           {result === "clipboard"
             ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case."
             : result.saved > 0
-              ? `Planning reçu : ${result.saved} jour${result.saved > 1 ? "s" : ""} enregistré${result.saved > 1 ? "s" : ""} sur ce téléphone.`
+              ? `Planning reçu : ${result.saved} jour${result.saved > 1 ? "s" : ""} enregistré${result.saved > 1 ? "s" : ""} sur ce téléphone. La semaine affichée est celle du dernier jour reçu ; les flèches en haut changent de semaine.`
               : result.found > 0
                 ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
                 : "Je n'ai trouvé aucun jour dans ce texte, ou ils sont trop loin dans le passé."}
@@ -149,7 +154,11 @@ export function Week() {
     const ymd = toServiceDate(now);
     return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
   }, [now]);
-  const [offset, setOffset] = useState(0);
+  // Opened from a planning link: show the week of its latest day, not only the current one.
+  const [offset, setOffset] = useState(() => {
+    const last = takeImportedLast();
+    return last ? weeksBetween(today, last) : 0;
+  });
   const [sheetYmd, setSheetYmd] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [imported] = useState(takeImportedCount);
@@ -195,7 +204,7 @@ export function Week() {
           </p>
         </div>
       )}
-      <PastePlanning today={toServiceDate(now)} />
+      <PastePlanning today={toServiceDate(now)} onSaved={(last) => setOffset(weeksBetween(today, last))} />
       {storageError && (
         <div className="card alert" role="alert">
           <p>

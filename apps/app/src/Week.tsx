@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
-import { planHours, readPlanDay, takeImportedCount } from "./planning.ts";
+import { importPlanningText, planHours, readPlanDay, takeImportedCount } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -92,6 +92,53 @@ const NOTES: Record<DayStatus, string> = {
   loading: "Chargement du calendrier TEC…",
 };
 
+/**
+ * Pasting the planning link: on an iPhone, a link opened from a chat lands in
+ * Safari, whose storage the home-screen app does not share.
+ */
+function PastePlanning({ today }: { readonly today: string }) {
+  const [text, setText] = useState("");
+  const [result, setResult] = useState<number | null>(null);
+  const save = (value: string) => setResult(importPlanningText(value, today));
+  const fromClipboard = async () => {
+    try {
+      const value = await navigator.clipboard.readText();
+      setText(value);
+      save(value);
+    } catch {
+      setResult(-1);
+    }
+  };
+  return (
+    <details className="card paste-plan">
+      <summary>Coller mon planning</summary>
+      <p className="muted small">
+        Copie le lien de ton planning (appui long sur le lien, puis « Copier »), puis appuie ici. Pratique sur iPhone : un lien ouvert depuis
+        une conversation part dans Safari, pas dans Copibus.
+      </p>
+      <button type="button" className="btn" onClick={() => void fromClipboard()}>
+        Coller le lien copié
+      </button>
+      <label className="small">
+        Ou colle-le à la main :
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="https://copibus.vercel.app/#/week?planning=…" />
+      </label>
+      <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => save(text)}>
+        Enregistrer
+      </button>
+      {result !== null && (
+        <p role="status" className={result > 0 ? "" : "alert-text"}>
+          {result > 0
+            ? `Planning reçu : ${result} jour${result > 1 ? "s" : ""} enregistré${result > 1 ? "s" : ""} sur ce téléphone.`
+            : result === -1
+              ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case."
+              : "Je n'ai trouvé aucun jour dans ce texte, ou ils sont trop loin dans le passé."}
+        </p>
+      )}
+    </details>
+  );
+}
+
 export function Week() {
   const now = useToday();
   const { duties } = useDuties();
@@ -146,6 +193,7 @@ export function Week() {
           </p>
         </div>
       )}
+      <PastePlanning today={today} />
       {storageError && (
         <div className="card alert" role="alert">
           <p>

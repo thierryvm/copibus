@@ -98,19 +98,8 @@ const IMPORTED_KEY = "copibus.plan.imported";
  */
 export function importPlanningFromUrl(today: string): void {
   const hash = window.location.hash;
-  const at = hash.indexOf("planning=");
-  if (at < 0) return;
-  const raw = hash.slice(at + "planning=".length).split("&")[0] ?? "";
-  let text = "";
-  if (raw.length <= MAX_LINK_LENGTH) {
-    try {
-      text = decodeURIComponent(raw);
-    } catch {
-      text = "";
-    }
-  }
-  const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
-  const saved = applyPlanning(days);
+  if (!hash.includes("planning=")) return;
+  const saved = importPlanningText(hash, today);
   try {
     window.sessionStorage.setItem(IMPORTED_KEY, String(saved));
   } catch {
@@ -118,6 +107,26 @@ export function importPlanningFromUrl(today: string): void {
   }
   // Keep the link in the address when nothing could be saved, so a reload can try again.
   if (saved > 0) window.history.replaceState(null, "", `${window.location.pathname}#/week`);
+}
+
+/**
+ * Saves a planning given as the whole link or as its bare list
+ * ("20261214.205.0643.2004,20261215.RH"): on an iPhone the home-screen app
+ * does not share Safari's storage, so a link opened from a chat never reaches
+ * it and the driver pastes it instead. Returns how many days were saved.
+ */
+export function importPlanningText(input: string, today: string): number {
+  const at = input.indexOf("planning=");
+  const raw = (at < 0 ? input : input.slice(at + "planning=".length).split("&")[0] ?? "").trim();
+  if (raw.length > MAX_LINK_LENGTH) return 0;
+  let text: string;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    return 0;
+  }
+  const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
+  return applyPlanning(days);
 }
 
 /** How many days the last link brought in, once: the week screen says it, then forgets. */

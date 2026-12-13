@@ -376,6 +376,7 @@ Idée notée le 26/11/2026 (plus tard, pas en phase 0) : une **mise en veille in
 6. **M4** Véhicule (développé dans Timon, comparaison).
 7. **M5** Alertes (avec le temps réel des correspondances M3c) → **M5b** Déviations poids lourd → **M6** Équipe → **M7b** IA → **M8** Apprendre → **M9** Tachygraphe (validation juridique) → **M10** Site vitrine.
 8. **iOS natif** quand le compte Apple Developer est financé.
+9. **Catalogue partagé par dépôt** (demande de Thierry, 13/12/2026, avec M6 Équipe) : chaque version de service porte le dépôt dont elle fait partie (champ `home`, Banneux par défaut ; Banneux, Sprimont, Comblain, Flémalle). Le service 201 de Banneux est le même pour tous les chauffeurs de Banneux : un collègue choisit son dépôt, voit les services déjà connus et n'importe que ce qui manque (photo de farde). Nécessite le backend partagé ; le modèle de données est prêt depuis le 13/12. Règle : chaque fonction doit marcher sur iPhone **et** Android (Chrome), et sur ordinateur quand elle y a un sens.
 
 ## 11. Hors périmètre (rappel)
 

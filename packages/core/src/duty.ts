@@ -107,8 +107,11 @@ export interface Connection {
   readonly from?: string;
 }
 
-/** The depots a duty can start from. Banneux is the default when a version names none. */
-export const DEPOTS = ["Banneux", "Sprimont"] as const;
+/**
+ * The operator's depots in the region. Banneux is the default when a version
+ * names none. Only Banneux and Sprimont have services so far.
+ */
+export const DEPOTS = ["Banneux", "Sprimont", "Comblain", "Flemalle"] as const;
 export type Depot = (typeof DEPOTS)[number];
 
 export interface DutyVersion {
@@ -127,6 +130,13 @@ export interface DutyVersion {
    * sheets send the bus out of the Sprimont (Florzé) depot instead.
    */
   readonly depot?: Depot;
+  /**
+   * Depot whose catalogue the version belongs to (Banneux when absent): service
+   * 201 of Banneux and service 201 of another depot are different services.
+   * Shared between colleagues later, a driver sees his own depot's catalogue
+   * and adds only what is missing.
+   */
+  readonly home?: Depot;
   readonly entries: readonly DutyEntry[];
 }
 
@@ -365,6 +375,16 @@ export function planDutyDay(
 /** The depot a version starts from: the one it names, Banneux otherwise. */
 export function versionDepot(version: DutyVersion): Depot {
   return version.depot ?? "Banneux";
+}
+
+/** The depot whose catalogue holds the version (Banneux when the file names none). */
+export function versionHome(version: DutyVersion): Depot {
+  return version.home ?? "Banneux";
+}
+
+/** The catalogue of one depot: the services a driver of that depot can be given. */
+export function catalogueOf(versions: readonly DutyVersion[], home: Depot): DutyVersion[] {
+  return versions.filter((v) => versionHome(v) === home);
 }
 
 /**

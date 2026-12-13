@@ -40,6 +40,16 @@ describe("parseDutyFile", () => {
     expect(v?.depot).toBe("Sprimont");
   });
 
+  it("keeps the depot whose catalogue holds the version, Banneux by default", async () => {
+    const { catalogueOf, versionHome } = await import("./duty.ts");
+    const [own] = parseDutyFile(file(version({})));
+    const [other] = parseDutyFile(file(version({ id: "999-CB", home: "Comblain" })));
+    expect(own && versionHome(own)).toBe("Banneux");
+    expect(other?.home).toBe("Comblain");
+    expect(catalogueOf([own, other].filter((v) => v !== undefined), "Comblain").map((v) => v.id)).toEqual(["999-CB"]);
+    expect(() => parseDutyFile(file(version({ home: "Paris" })))).toThrow("versions[0].home");
+  });
+
   it("refuses a depot it does not know", () => {
     expect(() => parseDutyFile(file(version({ depot: "Liège" })))).toThrow("versions[0].depot");
   });

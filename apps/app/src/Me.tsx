@@ -3,7 +3,8 @@ import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, ver
 import { NIGHT_END_HOUR } from "./useToday.ts";
 import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
-import { planningHistoryCsv } from "./planning.ts";
+import { GuideCard } from "./Guide.tsx";
+import { planningHistoryCsv, restorePlanningHistoryCsv } from "./planning.ts";
 import { versionLabel } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
@@ -203,50 +204,140 @@ function useStorageUse(): string | null {
 }
 
 /** The driver's planning history, kept on the phone only, downloadable as proof of hours worked. */
+function readableKeys(): string[] | null {
+  try {
+    return Object.keys(window.localStorage);
+  } catch {
+    return null;
+  }
+}
+
 function PlanningHistoryCard() {
   const [note, setNote] = useState<string | null>(null);
-  const download = () => {
-    let keys: string[];
-    try {
-      keys = Object.keys(window.localStorage);
-    } catch {
-      setNote("Le téléphone refuse de lire ses données (navigation privée ?).");
-      return;
+  const [rows, setRows] = useState<string[][] | null>(null);
+
+  const history = () => {
+    const keys = readableKeys();
+    if (keys === null) {
+      setNote("L'appareil refuse de lire ses données (navigation privée ?).");
+      return null;
     }
-    const { csv, days } = planningHistoryCsv(keys);
-    if (days === 0) {
-      setNote("Aucun planning reçu sur ce téléphone pour l'instant.");
-      return;
+    const got = planningHistoryCsv(keys);
+    if (got.days === 0) {
+      setNote("Aucun planning sur cet appareil pour l'instant. Les plannings restent sur l'appareil qui les a reçus : pour les voir ici, reprends le fichier du téléphone (en bas).");
+      return null;
     }
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    return got;
+  };
+
+  const exportFile = async () => {
+    const got = history();
+    if (!got) return;
+    const name = `copibus-plannings-${new Date().toISOString().slice(0, 10)}.csv`;
+    const file = new File([got.csv], name, { type: "text/csv" });
+    // iPhone and Android: the share sheet offers Numbers, Sheets, Fichiers, Drive, Mail… where a download is hard to open.
+    // Phones only (iPhone, Android): on a computer a plain download is what people expect.
+    const phone = window.matchMedia("(pointer: coarse)").matches;
+    if (phone && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Historique de mes plannings" });
+        setNote(`${got.days} jour${got.days > 1 ? "s" : ""} dans le fichier.`);
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    const url = URL.createObjectURL(file);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `copibus-plannings-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = name;
     document.body.append(a);
     a.click();
     a.remove();
     // Safari (iOS) starts the download after click() returns.
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    setNote(`${days} jour${days > 1 ? "s" : ""} dans le fichier. Range-le dans Fichiers ou iCloud Drive.`);
+    setNote(`${got.days} jour${got.days > 1 ? "s" : ""} dans le fichier « ${name} » (dossier Téléchargements). Il s'ouvre avec Excel, Numbers ou LibreOffice.`);
   };
+
+  const show = () => {
+    if (rows) {
+      setRows(null);
+      return;
+    }
+    const got = history();
+    if (!got) return;
+    setNote(null);
+    const lines = got.csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/).slice(1);
+    setRows(lines.map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, ""))).reverse());
+  };
+
+  const restore = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setNote("Ce fichier est trop gros pour un historique Copibus.");
+      return;
+    }
+    const added = restorePlanningHistoryCsv(await file.text());
+    setRows(null);
+    setNote(added > 0 ? `${added} ligne${added > 1 ? "s" : ""} reprise${added > 1 ? "s" : ""} sur cet appareil.` : "Rien de nouveau dans ce fichier (ou ce n'est pas un historique Copibus).");
+  };
+
   return (
     <div className="card me-card">
       <p>
         <strong>Historique de mes plannings</strong>
       </p>
       <p className="muted small">
-        Chaque planning reçu reste sur ce téléphone, jour par jour ; quand un nouveau change un jour, l'ancien est gardé à côté. Utile en cas de
+        Chaque planning reçu reste sur cet appareil, jour par jour ; quand un nouveau change un jour, l'ancien est gardé à côté. Utile en cas de
         désaccord sur les heures prestées. Rien ne part sur internet.
       </p>
-      <button type="button" className="btn" onClick={download}>
-        Télécharger le fichier (tableur)
-      </button>
-      <p className="muted small">Fais-le de temps en temps : si l'app est supprimée, le téléphone efface aussi cet historique.</p>
+      <div className="plan-actions">
+        <button type="button" className="btn" onClick={show}>
+          {rows ? "Cacher l'historique" : "Voir l'historique"}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => void exportFile()}>
+          Exporter (tableur)
+        </button>
+      </div>
+      {rows && (
+        <div className="history-table-wrap">
+          <table className="history-table small">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Service</th>
+                <th>Heures</th>
+                <th>État</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className={r[6] === "actuel" ? "" : "muted"}>
+                  <td>{r[0]}</td>
+                  <td>{r[1]}</td>
+                  <td>{r[2] && r[3] ? `${r[2]}–${r[3]}` : ""}</td>
+                  <td>{r[6]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {note && (
         <p role="status" className="small">
           {note}
         </p>
       )}
+      <p className="muted small">
+        Exporte de temps en temps : si l'app est supprimée, le téléphone efface aussi cet historique. Pour le retrouver sur l'ordinateur : exporte
+        sur le téléphone, envoie-toi le fichier (mail, iCloud Drive, Google Drive), puis ici, sur l'ordinateur, reprends-le.
+      </p>
+      <label className="btn btn-ghost btn-file">
+        Reprendre un fichier d'historique
+        <input type="file" accept=".csv,text/csv" onChange={(e) => void restore(e)} />
+      </label>
     </div>
   );
 }
@@ -277,6 +368,7 @@ export function Me() {
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
+      <GuideCard />
       <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
       <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
 

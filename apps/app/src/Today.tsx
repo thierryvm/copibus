@@ -34,6 +34,7 @@ import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { AUTO_PREPARE_KEY, readFlag } from "./settings.ts";
 import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
+import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
 import { secondsSinceMidnight } from "./clock.ts";
@@ -802,6 +803,7 @@ export function Today() {
       {duties.state === "ok" && (
         <>
           <DayNav ymd={ymd} todayYmd={todayYmd} onChange={setPickedYmd} />
+          <WeekStrip ymd={ymd} todayYmd={todayYmd} serviceOn={(d) => savedOrPlannedService(duties.versions, services, d)} onChange={setPickedYmd} />
           <ServiceCard
             ymd={ymd}
             service={chosen}

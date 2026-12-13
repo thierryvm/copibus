@@ -17,7 +17,7 @@ const MAX_VERSIONS = 500;
 const MAX_ENTRIES = 300;
 const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
 const CODES: ReadonlySet<string> = new Set(DAY_CODES);
-const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "entries"]);
+const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "home", "entries"]);
 const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note", "film", "via", "connections"]);
 
 const SERVICE = /^[0-9A-Za-z]{1,8}$/;
@@ -166,6 +166,10 @@ function parseVersion(value: unknown, path: string): DutyVersion {
   if (depot !== undefined && (typeof depot !== "string" || !(DEPOTS as readonly string[]).includes(depot))) {
     fail(`${path}.depot`, `must be one of ${DEPOTS.join(", ")}`);
   }
+  const home = value.home;
+  if (home !== undefined && (typeof home !== "string" || !(DEPOTS as readonly string[]).includes(home))) {
+    fail(`${path}.home`, `must be one of ${DEPOTS.join(", ")}`);
+  }
   if (date !== undefined && !days.includes(isoWeekdayOfYmd(date))) {
     fail(`${path}.date`, "falls on a weekday missing from days");
   }
@@ -193,6 +197,7 @@ function parseVersion(value: unknown, path: string): DutyVersion {
     ...(validFrom === undefined ? {} : { validFrom }),
     ...(validTo === undefined ? {} : { validTo }),
     ...(depot === undefined ? {} : { depot: depot as Depot }),
+    ...(home === undefined ? {} : { home: home as Depot }),
     entries,
   };
 }

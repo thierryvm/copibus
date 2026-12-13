@@ -83,3 +83,38 @@ describe("planning history", () => {
   });
 });
 
+
+describe("planning from screenshots", () => {
+  it("saves the days read on Mon planning, with the same history as a link", async () => {
+    const { importPlanningDays, readPlanDay, readPlanLog } = await import("./planning.ts");
+    const first = importPlanningDays(
+      [
+        { ymd: "20261213", service: "201", start: "08:24", end: "20:20" },
+        { ymd: "20261214", off: "RH" },
+        { ymd: "20200101", off: "RH" },
+      ],
+      "20261213",
+    );
+    expect(first).toEqual({ found: 2, saved: 2, last: "20261214" });
+    expect(readPlanDay("20261214")).toMatchObject({ off: "RH" });
+    importPlanningDays([{ ymd: "20261213", service: "207", start: "07:29", end: "19:52" }], "20261213");
+    expect(readPlanDay("20261213")).toMatchObject({ service: "207" });
+    expect(readPlanLog("20261213")[0]?.day).toMatchObject({ service: "201" });
+  });
+});
+
+describe("planning history between devices", () => {
+  it("takes back the phone's file on another device, twice without duplicates", async () => {
+    const { applyPlanning, planningHistoryCsv, restorePlanningHistoryCsv, readPlanDay, readPlanLog } = await import("./planning.ts");
+    applyPlanning(new Map([["20261213", { service: "201", start: "08:24", end: "20:20" }]]), new Date("2026-12-10T08:00:00Z"));
+    applyPlanning(new Map([["20261213", { service: "207", start: "07:29", end: "19:52" }], ["20261214", { off: "RH" }]]), new Date("2026-12-12T08:00:00Z"));
+    const { csv } = planningHistoryCsv([...store.keys()]);
+    store.clear();
+    expect(restorePlanningHistoryCsv(csv)).toBe(3);
+    expect(readPlanDay("20261213")).toMatchObject({ service: "207", start: "07:29" });
+    expect(readPlanDay("20261214")).toMatchObject({ off: "RH" });
+    expect(readPlanLog("20261213").map((e) => e.day)).toEqual([{ service: "201", start: "08:24", end: "20:20" }]);
+    expect(restorePlanningHistoryCsv(csv)).toBe(0);
+    expect(planningHistoryCsv([...store.keys()]).csv).toBe(csv);
+  });
+});

@@ -693,3 +693,33 @@ h2, h3 { font-family: var(--font-display); }
 .paste-plan .btn { margin: 8px 8px 8px 0; }
 .paste-plan textarea { display: block; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-top: 4px; font: inherit; font-size: 16px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .alert-text { color: var(--warn, #ffb547); }
+.plan-update-title { font-size: 1.05rem; margin: 0 0 8px; }
+.plan-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+.plan-pick { justify-content: center; position: relative; }
+.plan-review { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.plan-review-day { display: inline-block; min-width: 7.5em; color: var(--muted); }
+.plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.plan-update .paste-plan { margin-top: 12px; }
+.history-table-wrap { max-height: 50vh; overflow: auto; margin: 8px 0; }
+.history-table { width: 100%; border-collapse: collapse; }
+.history-table th, .history-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.history-table tr.muted td { color: var(--muted); text-decoration: line-through; }
+.guide > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.guide-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.guide-step summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.guide-num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); border: 1px solid var(--line); font-size: 0.9rem; }
+.guide-step.is-done .guide-num { background: var(--accent); color: #070b14; border-color: var(--accent); }
+.guide-body { padding: 4px 0 8px 38px; }
+.guide-body p { margin: 0 0 6px; }
+.week-strip { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ws-day { width: 100%; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; padding: 4px 0; cursor: pointer; }
+.ws-letter { font-size: 0.75rem; }
+.ws-num { font-size: 1rem; font-weight: 700; color: var(--text); }
+.ws-what { font-size: 0.75rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ws-work { background: rgba(63, 216, 255, 0.14); border-color: rgba(63, 216, 255, 0.45); }
+.ws-work .ws-what { color: var(--accent); }
+.ws-off { opacity: 0.75; }
+.ws-off .ws-what { color: #b39cff; }
+.ws-none { opacity: 0.55; }
+.ws-day.is-current { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.ws-day.is-today .ws-letter { color: var(--accent); font-weight: 700; }

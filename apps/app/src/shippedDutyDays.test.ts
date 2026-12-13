@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
+import { parseDutyFile, parseLinePackage, planDutyDay, tripsOn, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -12,9 +12,10 @@ import { REGION } from "./data";
  */
 const versions = versionsForDepot(parseDutyFile(shipped), "Banneux");
 const linesDir = join(__dirname, "../public/data/lines");
-const services = readdirSync(linesDir)
+const packages = readdirSync(linesDir)
   .filter((f) => f.endsWith(".json"))
-  .flatMap((f) => parseLinePackage(JSON.parse(readFileSync(join(linesDir, f), "utf8"))).services);
+  .map((f) => parseLinePackage(JSON.parse(readFileSync(join(linesDir, f), "utf8"))));
+const services = packages.flatMap((p) => p.services);
 
 function planned(service: string, ymd: string): string | null {
   const plan = planDutyDay(versions, service, ymd, services, REGION, true, null);
@@ -50,4 +51,33 @@ describe("shipped versions land on the right day", () => {
       "201-NT7": "******7",
     });
   });
+});
+
+describe("every course of the shipped versions is in the TEC timetable", () => {
+  // One date per day type of the school week above.
+  const dates: Array<[string, string[]]> = [
+    ["20261217", ["201-NSA", "202-NSA", "203-NSA", "204-NSA", "205-NSA", "207-NSA"]],
+    ["20261216", ["201-NS3", "203-NS3", "205-NS3"]],
+    ["20261219", ["201-NT6", "202-NT6"]],
+    ["20261220", ["201-NT7"]],
+  ];
+  for (const [ymd, ids] of dates) {
+    it(`finds each course at its sheet time on ${ymd}`, () => {
+      const missing: string[] = [];
+      for (const id of ids) {
+        const version = versions.find((v) => v.id === id);
+        if (!version) throw new Error(`no version ${id}`);
+        for (const e of version.entries) {
+          if (e.kind !== "COM" || e.course === undefined) continue;
+          const [line, number] = e.course.split("-");
+          const pkg = packages.find((p) => p.route.short_name === line);
+          const trip = pkg ? tripsOn(pkg, ymd).find((t) => t.shortName === number) : undefined;
+          const first = trip?.times[0]?.departure;
+          const sheet = Number(e.start.slice(0, 2)) * 3600 + Number(e.start.slice(3, 5)) * 60;
+          if (first !== sheet) missing.push(`${id} ${e.course} ${e.start}`);
+        }
+      }
+      expect(missing).toEqual([]);
+    });
+  }
 });

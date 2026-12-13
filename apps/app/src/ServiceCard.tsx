@@ -181,7 +181,7 @@ export function ServiceCard({
         <span className="svc-hours">
           {hours && <strong>{hours}</strong>}
           {breaks.map((b) => (
-            <span key={b}> · {b}</span>
+            <span key={b} className="svc-break"> · {b}</span>
           ))}
         </span>
       )}

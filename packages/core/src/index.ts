@@ -123,3 +123,18 @@ export {
 } from "./guidance.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";
+export {
+  parseOmSheet,
+  buildOmDraft,
+  omBlockers,
+  omOutsideShifts,
+  omDays,
+  omDayCode,
+  omToVersion,
+  omMinutes,
+  readOmMask,
+  cleanOmPlace,
+  tidyStopName,
+  guessFilm,
+} from "./omSheet.ts";
+export type { OmSheet, OmHeader, OmRow, OmVoyagePage, OmItem, OmDraft, OmPeriod } from "./omSheet.ts";

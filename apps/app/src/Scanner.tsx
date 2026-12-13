@@ -6,6 +6,7 @@ import {
   formatClock,
   mergeScreens,
   parseDutyFile,
+  parseOmSheet,
   parseScreen,
   parseServiceTime,
   scanDays,
@@ -23,7 +24,9 @@ import {
   type LinePackage,
   type ScanDay,
   type ScanEntry,
+  type OmSheet,
 } from "@copibus/core";
+import { FardeReview } from "./FardeScan.tsx";
 import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, readStorage, useDuties, useNetwork, writeStorage } from "./data.ts";
 import { readPictures, type OcrProgress } from "./ocr.ts";
 
@@ -37,6 +40,7 @@ type Step =
   | { name: "pick" }
   | { name: "reading"; progress: OcrProgress | null }
   | { name: "review"; day: ScanDay }
+  | { name: "farde"; sheet: OmSheet }
   | { name: "saved"; version: DutyVersion }
   | { name: "failed" };
 
@@ -277,7 +281,11 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   );
 }
 
+type Mode = "farde" | "planning";
+
 export default function Scanner() {
+  const [mode, setMode] = useState<Mode>("farde");
+  const { raw, setRaw } = useDuties();
   const [pages, setPages] = useState<Page[]>([]);
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [nextId, setNextId] = useState(1);
@@ -323,8 +331,15 @@ export default function Scanner() {
         pages.map((p) => p.file),
         (progress) => setStep({ name: "reading", progress }),
         abort.signal,
+        mode === "farde" ? ["auto", "block"] : ["sparse"],
       );
       if (abort.signal.aborted) return;
+      if (mode === "farde") {
+        // Each layout of each photo is parsed on its own; only the parsed sheet is kept.
+        const sheet = parseOmSheet(texts.flatMap((t) => t.split(/^=== PSM \d+$/m)).filter((t) => t.trim()));
+        setStep(sheet.rows.length > 0 ? { name: "farde", sheet } : { name: "failed" });
+        return;
+      }
       // The text holds whatever the picture shows: only the parsed tasks are kept.
       const day = mergeScreens(texts.map(parseScreen));
       setStep(day.tasks.length > 0 ? { name: "review", day } : { name: "failed" });
@@ -333,6 +348,24 @@ export default function Scanner() {
       console.error(error);
       setStep({ name: "failed" });
     }
+  }
+
+  function saveVersion(version: DutyVersion): string | null {
+    const stored = readStorage(DUTIES_KEY);
+    if (stored !== null && parseStored(stored).state !== "ok") {
+      return "Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer, pour ne rien perdre.";
+    }
+    try {
+      const next = addToImport(stored ?? raw, version);
+      if (!writeStorage(DUTIES_KEY, next)) return "Le téléphone refuse d'enregistrer (navigation privée ?).";
+      setRaw(next);
+    } catch {
+      return "Cette lecture ne donne pas une journée valide (heures dans le désordre ?). Corrige les heures ou reprends la photo.";
+    }
+    pages.forEach((p) => URL.revokeObjectURL(p.url));
+    setPages([]);
+    setStep({ name: "saved", version });
+    return null;
   }
 
   function restart() {
@@ -347,21 +380,43 @@ export default function Scanner() {
       <h1 id="scan-title">Scanner</h1>
       {step.name === "pick" && (
         <>
-          <div className="card scan-howto">
-            <p>
-              <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de l'app « Mon planning ».
-              Pour une feuille papier (farde du dépôt), envoie plutôt les photos dans la conversation avec Claude.
-            </p>
-            <ol className="small">
-              <li>Ouvre « Mon planning » sur le jour du service.</li>
-              <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
-              <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
-              <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
-            </ol>
+          <div className="scan-modes" role="tablist" aria-label="Que veux-tu scanner ?">
+            <button type="button" role="tab" aria-selected={mode === "farde"} className="scan-mode" onClick={() => setMode("farde")}>
+              <span aria-hidden="true">📄</span> Feuille de la farde
+            </button>
+            <button type="button" role="tab" aria-selected={mode === "planning"} className="scan-mode" onClick={() => setMode("planning")}>
+              <span aria-hidden="true">📱</span> Capture de Mon planning
+            </button>
           </div>
+          {mode === "farde" ? (
+            <div className="card scan-howto">
+              <p>
+                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de la feuille papier de la farde
+                du dépôt.
+              </p>
+              <ol className="small">
+                <li>Ouvre la farde à la page du service : le tableau avec toutes les courses (Déb Serv, Fin Serv, lignes, voyages).</li>
+                <li>Photographie la page bien à plat, en entier, sans reflet ni ombre. Tu peux ajouter les pages de chaque voyage : elles aident à lire les numéros.</li>
+                <li>Appuie sur « Choisir mes photos » et prends-les dans tes photos (ou l'appareil photo).</li>
+                <li>Copibus lit la feuille sur ce téléphone, retrouve chaque course dans les horaires TEC, puis te montre la journée. Tu corriges ce qu'il faut et tu enregistres.</li>
+              </ol>
+            </div>
+          ) : (
+            <div className="card scan-howto">
+              <p>
+                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de l'app « Mon planning ».
+              </p>
+              <ol className="small">
+                <li>Ouvre « Mon planning » sur le jour du service.</li>
+                <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
+                <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+                <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
+              </ol>
+            </div>
+          )}
           <div className="card me-card">
             <label className="btn btn-big btn-file">
-              {pages.length === 0 ? "Choisir mes captures" : "Ajouter des captures"}
+              {mode === "farde" ? (pages.length === 0 ? "Choisir mes photos" : "Ajouter des photos") : pages.length === 0 ? "Choisir mes captures" : "Ajouter des captures"}
               <input type="file" accept="image/*" multiple onChange={addFiles} />
             </label>
             {limitNote && <p className="small scan-gap">{limitNote}</p>}
@@ -391,15 +446,15 @@ export default function Scanner() {
             )}
             {pages.length > 0 && (
               <button type="button" className="btn btn-big" onClick={() => void read()}>
-                Lire {pages.length === 1 ? "la capture" : `les ${pages.length} captures`}
+                Lire {mode === "farde" ? (pages.length === 1 ? "la photo" : `les ${pages.length} photos`) : pages.length === 1 ? "la capture" : `les ${pages.length} captures`}
               </button>
             )}
           </div>
           <p className="muted small">
-            Rien ne quitte ton téléphone : la lecture se fait ici, et seules les heures, lieux, courses, bus et jours sont gardés. Les
-            captures ne sont pas conservées. La première lecture télécharge le moteur de lecture (environ 5 Mo).
+            Rien ne quitte ton téléphone : la lecture se fait ici, sans intelligence artificielle, et seuls les heures, lieux, courses, bus et
+            jours sont gardés. Les photos ne sont pas conservées, ni les noms ou numéros qu'elles montrent. La première lecture télécharge le
+            moteur de lecture (environ 5 Mo).
           </p>
-          <p className="muted small">Feuilles papier photographiées : bientôt. Leur lecture doit d'abord être testée sur de vraies photos.</p>
         </>
       )}
       {step.name === "reading" && (
@@ -408,13 +463,13 @@ export default function Scanner() {
             <strong>
               {progress === null || progress.phase === "loading"
                 ? "Préparation du moteur de lecture…"
-                : `Lecture de la capture ${Math.min(progress.done + 1, progress.total)} sur ${progress.total}…`}
+                : `Lecture ${mode === "farde" ? "de la photo" : "de la capture"} ${Math.min(progress.done + 1, progress.total)} sur ${progress.total}…`}
             </strong>
           </p>
           <div className="scan-bar" aria-hidden="true">
             <span style={{ width: `${progress === null ? 5 : progress.phase === "loading" ? progress.percent / 4 : 25 + ((progress.done + progress.percent / 100) / progress.total) * 75}%` }} />
           </div>
-          <p className="muted small">Reste sur cet écran.</p>
+          <p className="muted small">Reste sur cet écran{mode === "farde" ? " : une feuille est lue deux fois pour éviter les erreurs, compte une minute." : "."}</p>
         </div>
       )}
       {step.name === "failed" && (
@@ -422,12 +477,17 @@ export default function Scanner() {
           <p>
             <strong>Lecture impossible</strong>
           </p>
-          <p>Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?</p>
+          <p>
+            {mode === "farde"
+              ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
+              : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?"}
+          </p>
           <button type="button" className="btn" onClick={() => setStep({ name: "pick" })}>
             Revoir les captures
           </button>
         </div>
       )}
+      {step.name === "farde" && <FardeReview sheet={step.sheet} onRestart={restart} onSave={saveVersion} />}
       {step.name === "review" && <Review day={step.day} onRestart={restart} onSaved={(version) => {
         pages.forEach((p) => URL.revokeObjectURL(p.url));
         setPages([]);
@@ -446,7 +506,7 @@ export default function Scanner() {
             Voir ma semaine
           </a>
           <button type="button" className="btn btn-ghost" onClick={restart}>
-            Scanner une autre journée
+            Scanner un autre service
           </button>
         </div>
       )}

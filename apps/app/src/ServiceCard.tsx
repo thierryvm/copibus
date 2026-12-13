@@ -10,6 +10,7 @@ import {
   type IsoWeekday,
 } from "@copibus/core";
 import { DAY_STATUS_LABELS, type DayStatus } from "./dayStatus.ts";
+import { readPlanDay } from "./planning.ts";
 import { DAY_CODE_LABELS, clock, saveDayService, saveDayVersion, savedOrPlannedService, savedVersionId, useDayChoices, ymdToDate } from "./data.ts";
 
 const dayMonth = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
@@ -137,19 +138,27 @@ export function ServiceCard({
   version,
   status,
   onOpen,
+  offCode = null,
+  plannedHours = null,
 }: {
   ymd: string;
   service: string | null;
   version: DutyVersion | null;
   status: DayStatus;
   onOpen: () => void;
+  /** A day without service in the driver's planning (RH, D…). */
+  offCode?: string | null;
+  /** Hours from the driver's planning, shown while no version gives them. */
+  plannedHours?: string | null;
 }) {
   const weekday = isoWeekdayOfYmd(ymd);
-  const hours = version ? versionHours(version) : null;
+  const hours = version ? versionHours(version) : plannedHours;
   const breaks = version ? versionBreaks(version) : [];
-  const title = service === null ? "Pas encore de service" : `Service ${service}`;
+  const title = offCode !== null ? "Pas de service" : service === null ? "Pas encore de service" : `Service ${service}`;
   const sub =
-    service === null
+    offCode !== null
+      ? `Mon planning : ${offCode}`
+      : service === null
       ? "Touche pour choisir le service de ce jour"
       : version
         ? versionLabel(version)
@@ -244,7 +253,10 @@ export function ServiceSheet({
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
-  const services = dutyServices(versions);
+  const planned = readPlanDay(ymd);
+  const catalogue = dutyServices(versions);
+  // A service of the driver's planning is offered even before Copibus knows a version of it.
+  const services = planned && "service" in planned && !catalogue.includes(planned.service) ? [...catalogue, planned.service] : catalogue;
   const chosen = savedOrPlannedService(versions, services, ymd);
   const own = chosen === null ? [] : versions.filter((v) => v.service === chosen);
   // A saved id the current services no longer have counts as "Auto", as for the day screen.

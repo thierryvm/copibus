@@ -21,13 +21,14 @@ export function courseMatches(entries: readonly DutyEntry[], packages: readonly 
 }
 
 /** What the service card says about a day, in one word. */
-export type DayStatus = "verified" | "gap" | "missing" | "none" | "check" | "loading";
+export type DayStatus = "verified" | "gap" | "missing" | "none" | "off" | "check" | "loading";
 
 export const DAY_STATUS_LABELS: Record<DayStatus, string> = {
   verified: "Vérifié TEC",
   gap: "Écart avec TEC",
   missing: "Version manquante",
   none: "Rien de prévu",
+  off: "Sans service",
   check: "À vérifier",
   loading: "Chargement…",
 };

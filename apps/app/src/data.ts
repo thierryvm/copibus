@@ -165,18 +165,32 @@ export function useDuties() {
   };
 }
 
+/** Whether the driver's planning (see planning.ts) gives this service on that date. */
+function planNamesService(ymd: string, service: string): boolean {
+  const raw = readStorage(`copibus.plan.${ymd}`);
+  if (raw === null) return false;
+  try {
+    return (JSON.parse(raw) as { service?: unknown }).service === service;
+  } catch {
+    return false;
+  }
+}
+
 /** Saved instead of a service number when the driver says "no service" that day. */
 export const NO_SERVICE = "";
 
 /**
  * The service for a date: the driver's saved choice while the services still
- * list it (a new file may drop it), otherwise the one dated for that day. A
- * saved "no service" wins over the planned one.
+ * list it (a new file may drop it) or while the driver's imported planning
+ * names it for that date (a service Copibus has no version of yet), otherwise
+ * the one dated for that day. A saved "no service" wins over the planned one.
  */
 export function savedOrPlannedService(versions: readonly DutyVersion[], services: readonly string[], ymd: string): string | null {
   const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
   if (saved === NO_SERVICE) return null;
-  return saved !== null && services.includes(saved) ? saved : plannedService(versions, ymd);
+  // A service from the driver's planning counts even when Copibus has no version of it yet.
+  if (saved !== null && (services.includes(saved) || planNamesService(ymd, saved))) return saved;
+  return plannedService(versions, ymd);
 }
 
 export type Network =
@@ -443,7 +457,7 @@ export function useDayChoices(): number {
   useEffect(() => {
     const bump = () => setVersion((n) => n + 1);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key.startsWith(SERVICE_KEY_PREFIX) || e.key.startsWith(VERSION_KEY_PREFIX)) bump();
+      if (e.key === null || e.key.startsWith(SERVICE_KEY_PREFIX) || e.key.startsWith(VERSION_KEY_PREFIX) || e.key.startsWith("copibus.plan.")) bump();
     };
     window.addEventListener(CHOICE_EVENT, bump);
     window.addEventListener("storage", onStorage);

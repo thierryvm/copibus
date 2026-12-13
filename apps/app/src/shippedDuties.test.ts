@@ -24,7 +24,7 @@ describe("shipped duties.json", () => {
   });
 
   it("keeps the Sunday 201 as on the paper sheet", () => {
-    const sunday = versions.filter((v) => v.service === "201" && v.days.includes(7));
+    const sunday = versions.filter((v) => v.service === "201" && v.days.includes(7) && v.dayCode !== "FE");
     // Identity, day mask and day code together: a change to any of them must fail.
     expect(sunday.map((v) => [v.id, v.dayCode, v.days])).toEqual([["201-NT7", "DI", [7]]]);
     const steps = sunday
@@ -48,5 +48,13 @@ describe("shipped duties.json", () => {
       ["20:10", "HLP", "Banneux Eglise", "505040", null],
       ["20:20", "end", "Banneux Dépôt", null, null],
     ]);
+  });
+
+  it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
+    const steps = (id: string) =>
+      versions.find((v) => v.id === id)?.entries.map((e) => [e.start, e.kind, e.place, e.vehicle, e.course ?? null]);
+    const holiday = versions.find((v) => v.id === "201-NT7-FE");
+    expect([holiday?.dayCode, holiday?.days]).toEqual(["FE", [1, 2, 3, 4, 5, 6, 7]]);
+    expect(steps("201-NT7-FE")).toEqual(steps("201-NT7"));
   });
 });

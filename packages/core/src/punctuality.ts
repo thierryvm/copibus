@@ -37,9 +37,23 @@ export function scheduledTimeAt(stops: readonly StopTime[], alongs: readonly num
   return last ? last.arrival : null;
 }
 
-/** Seconds behind the timetable (positive: late, negative: early), or null. */
+/** Within this distance of a stop, the bus stands at it (GPS error included). */
+export const AT_STOP_M = 30;
+
+/**
+ * Seconds behind the timetable (positive: late, negative: early), or null.
+ * Standing at a stop during its scheduled dwell (between its arrival and its
+ * departure) is on time: only arriving after the departure time is late.
+ */
 export function scheduleDelay(stops: readonly StopTime[], alongs: readonly number[], position: number | null, nowSec: number): number | null {
-  if (position === null) return null;
+  if (position === null || stops.length !== alongs.length) return null;
+  for (let i = 0; i < stops.length; i++) {
+    const s = stops[i];
+    const a = alongs[i];
+    if (!s || a === undefined || Math.abs(position - a) > AT_STOP_M) continue;
+    if (nowSec < s.arrival) return nowSec - s.arrival;
+    return nowSec > s.departure ? nowSec - s.departure : 0;
+  }
   const due = scheduledTimeAt(stops, alongs, position);
   return due === null ? null : nowSec - due;
 }
@@ -70,12 +84,35 @@ export type LayoverKind = "coffee" | "breather" | "none";
 
 /**
  * What the time left before the next departure allows: a coffee from ten
- * minutes, a breather from five, nothing under that.
+ * minutes, a breather from five, nothing under that. `planned`: the time comes
+ * from the timetable alone (arrival not confirmed, or a step looked at ahead),
+ * so Ève says it is the planned pause, not the time really left.
  */
-export function layover(secondsLeft: number): { readonly kind: LayoverKind; readonly minutes: number; readonly sentence: string } {
+export function layover(
+  secondsLeft: number,
+  planned = false,
+): { readonly kind: LayoverKind; readonly minutes: number; readonly sentence: string } {
   const minutes = Math.max(0, Math.floor(secondsLeft / 60));
   const left = plural(minutes, "minute");
+  if (planned) {
+    if (secondsLeft >= COFFEE_MIN_S) return { kind: "coffee", minutes, sentence: `Pause prévue de ${left} : le temps d'un café, si tu arrives à l'heure.` };
+    if (secondsLeft >= BREATHER_MIN_S) return { kind: "breather", minutes, sentence: `Pause prévue de ${left} : de quoi souffler, pas de café.` };
+    return { kind: "none", minutes, sentence: "Pas de pause prévue au terminus." };
+  }
   if (secondsLeft >= COFFEE_MIN_S) return { kind: "coffee", minutes, sentence: `Tu as ${left} avant ton départ : le temps d'un café.` };
   if (secondsLeft >= BREATHER_MIN_S) return { kind: "breather", minutes, sentence: `${left} avant ton départ : de quoi souffler, pas de café.` };
-  return { kind: "none", minutes, sentence: minutes > 0 ? `Départ dans ${left} : pas de pause.` : "C'est l'heure du départ : pas de pause." };
+  if (minutes > 0) return { kind: "none", minutes, sentence: `Départ dans ${left} : pas de pause.` };
+  if (secondsLeft > 0) return { kind: "none", minutes, sentence: "Départ dans moins d'une minute : pas de pause." };
+  return { kind: "none", minutes, sentence: "C'est l'heure du départ : pas de pause." };
+}
+
+/** Ève calls the driver back this long before a departure: first early, then again. */
+export const DEPARTURE_NUDGES_S = [5 * 60, 2 * 60] as const;
+
+/** Before leaving a terminus: a first warning, then a firmer call to get in place. */
+export function departureNudge(stopName: string, secondsLeft: number): string {
+  const minutes = Math.max(1, Math.ceil(secondsLeft / 60));
+  const when = minutes > 1 ? `dans ${minutes} minutes` : "dans une minute";
+  if (secondsLeft > 2 * 60) return `Départ ${when} de ${stopName}. On termine le café et on se prépare tranquillement.`;
+  return `Eh oh ! Départ ${when} de ${stopName}. C'est l'heure de te mettre en place pour charger les voyageurs.`;
 }

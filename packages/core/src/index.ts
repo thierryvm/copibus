@@ -88,6 +88,8 @@ export {
   BREATHER_MIN_S,
   scheduledTimeAt,
   scheduleDelay,
+  DEPARTURE_NUDGES_S,
+  departureNudge,
   punctuality,
   punctualityLabel,
   spokenPunctuality,

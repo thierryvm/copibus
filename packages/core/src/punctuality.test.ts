@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StopTime } from "./network.ts";
-import { layover, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
+import { departureNudge, layover, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
 
 const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
 const stop = (id: string, arrival: number, departure = arrival): StopTime => ({
@@ -37,6 +37,18 @@ describe("scheduleDelay", () => {
     expect(scheduleDelay(stops, alongs, 2000, h(8, 43))).toBe(-2 * 60);
   });
 
+  it("counts the scheduled dwell at a stop as on time", () => {
+    // Louveigné: arrives 08:45, leaves 08:47.
+    const dwell = [stop("banneux", h(8, 39)), stop("louveigne", h(8, 45), h(8, 47)), stop("guillemins", h(9, 20))];
+    expect(scheduleDelay(dwell, alongs, 2000, h(8, 46))).toBe(0);
+    expect(scheduleDelay(dwell, alongs, 2010, h(8, 47))).toBe(0);
+    expect(scheduleDelay(dwell, alongs, 2000, h(8, 44))).toBe(-60);
+    expect(scheduleDelay(dwell, alongs, 1990, h(8, 50))).toBe(3 * 60);
+    // Past the stop, the time runs from its departure, not its arrival.
+    expect(scheduledTimeAt(dwell, alongs, 2000)).toBe(h(8, 45));
+    expect(scheduledTimeAt(dwell, alongs, 6000)).toBe(h(8, 47) + 33 * 30);
+  });
+
   it("knows nothing without a position", () => {
     expect(scheduleDelay(stops, alongs, null, h(8, 43))).toBeNull();
   });
@@ -71,5 +83,26 @@ describe("layover", () => {
   it("allows no pause under five minutes, nor when the departure is due", () => {
     expect(layover(4 * 60).sentence).toBe("Départ dans 4 minutes : pas de pause.");
     expect(layover(-30).sentence).toBe("C'est l'heure du départ : pas de pause.");
+  });
+
+  it("never says the departure is due while seconds remain", () => {
+    expect(layover(45).sentence).toBe("Départ dans moins d'une minute : pas de pause.");
+    expect(layover(0).sentence).toBe("C'est l'heure du départ : pas de pause.");
+  });
+
+  it("says the planned pause when the arrival is not confirmed", () => {
+    expect(layover(9 * 60, true).sentence).toBe("Pause prévue de 9 minutes : de quoi souffler, pas de café.");
+    expect(layover(15 * 60, true).sentence).toBe("Pause prévue de 15 minutes : le temps d'un café, si tu arrives à l'heure.");
+    expect(layover(2 * 60, true).sentence).toBe("Pas de pause prévue au terminus.");
+  });
+});
+
+describe("departureNudge", () => {
+  it("calls the driver back to the stop before the departure", () => {
+    expect(departureNudge("Guillemins Quai D", 120)).toBe(
+      "Eh oh ! Départ dans 2 minutes de Guillemins Quai D. C'est l'heure de te mettre en place pour charger les voyageurs.",
+    );
+    expect(departureNudge("Guillemins Quai D", 50)).toContain("Départ dans une minute");
+    expect(departureNudge("Guillemins Quai D", 300)).toBe("Départ dans 5 minutes de Guillemins Quai D. On termine le café et on se prépare tranquillement.");
   });
 });

@@ -17,11 +17,26 @@ export function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | 
   return voices.find((v) => v.lang === "fr-BE") ?? voices.find((v) => v.lang.startsWith("fr"));
 }
 
-/** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
-export function sayNow(text: string): void {
-  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  if (!synth) return;
-  synth.cancel();
+/**
+ * Splits a text into sentences: one utterance each. Chrome stops a single
+ * utterance after about 15 seconds, and a short one is less often lost.
+ */
+export function speechChunks(text: string): string[] {
+  return text
+    .split(/(?<=[.!?…])\s+(?=\p{Lu})/u)
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
+}
+
+/** Queued sentences beyond this are dropped: by then they are stale. */
+const MAX_QUEUED = 4;
+/**
+ * Utterances not yet finished. Kept referenced so the browser cannot collect
+ * one mid-sentence (a known WebKit and Blink bug that silences the voice).
+ */
+const live = new Set<SpeechSynthesisUtterance>();
+
+function utter(synth: SpeechSynthesis, text: string): void {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "fr-BE";
   const voice = pickFrenchVoice(synth);
@@ -29,7 +44,32 @@ export function sayNow(text: string): void {
     u.voice = voice;
     u.lang = voice.lang;
   }
+  const done = () => live.delete(u);
+  u.onend = done;
+  u.onerror = done;
+  live.add(u);
   synth.speak(u);
+}
+
+/** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
+export function sayNow(text: string): void {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!synth) return;
+  synth.cancel();
+  live.clear();
+  for (const chunk of speechChunks(text)) utter(synth, chunk);
+}
+
+/**
+ * Speaks after whatever is playing, never cutting it: what Ève says while driving.
+ * Only an alert (the bus left its route) uses sayNow and cuts.
+ */
+export function sayAfter(text: string): void {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!synth) return;
+  if (live.size > 0 && !synth.speaking && !synth.pending) live.clear(); // ended without events
+  if (live.size >= MAX_QUEUED) return;
+  for (const chunk of speechChunks(text)) utter(synth, chunk);
 }
 
 /**

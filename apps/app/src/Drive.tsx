@@ -43,7 +43,7 @@ import {
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
-import { sayNow as say } from "./Mascot.tsx";
+import { sayAfter as say, sayNow } from "./Mascot.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 
@@ -527,7 +527,7 @@ export default function Drive({
     }
     if (offRouteSaidRef.current || muteRef.current) return;
     offRouteSaidRef.current = true;
-    say("Hors itinéraire.");
+    sayNow("Hors itinéraire.");
   }, [offRoute]);
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {

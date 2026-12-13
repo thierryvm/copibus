@@ -153,6 +153,12 @@ export function courseFront(entry: { readonly film?: string; readonly via?: stri
   const via = entry.via?.trim();
   if (entry.film === undefined) return via ? `Via ${via}` : null;
   const phrase = filmPhrase(entry.film);
-  if (!via || phrase.toLowerCase().includes(`via ${via.toLowerCase()}`)) return phrase;
+  if (!via || saysVia(phrase, via)) return phrase;
   return `${phrase}, via ${via}`;
+}
+
+/** True when `text` already names this exact route mention ("via Lincé", not "via Lincé-Reffe" for "Lincé"). */
+function saysVia(text: string, via: string): boolean {
+  const escaped = via.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\bvia ${escaped}(?![\\p{L}-])`, "u").test(text.toLowerCase());
 }

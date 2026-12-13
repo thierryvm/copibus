@@ -26,6 +26,8 @@ export const DEPOT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
   "65": "gr:tec:L0065-24185",
   "362": "gr:tec:L0362-24188",
   "465": "gr:tec:L0465-24189",
+  "265": "gr:tec:L0265-20222",
+  "389": "gr:tec:L0389-24121",
 });
 
 /** The stable part of a route_id: everything before the publication suffix. */

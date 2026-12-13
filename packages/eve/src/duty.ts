@@ -4,6 +4,7 @@
  * Answers stay brief: they are read aloud to a driver and cost tokens.
  */
 import {
+  courseFront,
   dayCodeOn,
   dutyServices,
   findCourseTrip,
@@ -100,6 +101,8 @@ export function describeEntry(data: EveData, ymd: string, entries: readonly Duty
   if (e.vehicle && e.vehicle !== prevVehicle && e.kind !== "end") {
     parts.push(prevVehicle ? `CHANGEMENT de bus : ${e.vehicle} (carte verte)` : `bus ${e.vehicle}`);
   }
+  const front = e.kind === "COM" ? courseFront(e) : null;
+  if (front) parts.push(`(${front})`);
   if (e.note && e.kind !== "other" && !(e.kind === "break" && /^coupure$/i.test(e.note))) parts.push(`(${e.note})`);
   return elide(parts.join(" "));
 }

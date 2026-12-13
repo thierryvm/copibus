@@ -17,6 +17,9 @@ describe("films", () => {
     expect(courseFront({ film: "408", via: "Banneux" })).toBe("Girouette 408, Liège Guillemins via Banneux");
     expect(courseFront({ film: "641", via: "La Reffe" })).toBe("Girouette 641, La Reid Institut provincial, via La Reffe");
     expect(courseFront({ via: "Banneux" })).toBe("Via Banneux");
+    // "Lincé" is not said by "via Lincé-Reffe": the sheet's mention stays.
+    expect(courseFront({ film: "515", via: "Lincé" })).toBe("Girouette 515, Remouchamps Gare via Lincé-Reffe, via Lincé");
+    expect(courseFront({ film: "506", via: "Lincé" })).toBe("Girouette 506, Aywaille Gare via Lincé");
     expect(courseFront({})).toBeNull();
   });
 });

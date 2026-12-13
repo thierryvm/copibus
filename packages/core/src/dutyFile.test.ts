@@ -80,16 +80,22 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(withNote(42))).toThrow(/note/);
   });
 
-  it("keeps the film and the route mention of a course, and rejects a malformed film", () => {
-    const withFront = (extra: Record<string, unknown>) => {
-      const e = entries();
-      return file(version({ entries: [{ ...e[0], ...extra }, ...e.slice(1)] }));
+  it("keeps the film and the route mention of a course, and rejects a malformed or misplaced film", () => {
+    const withFront = (extra: Record<string, unknown>, at = 1) => {
+      const e: Record<string, unknown>[] = entries();
+      e[at] = { ...e[at], ...extra };
+      return file(version({ entries: e }));
     };
-    const first = parseDutyFile(withFront({ film: "408", via: "Banneux" })).at(0)?.entries.at(0);
-    expect(first).toMatchObject({ film: "408", via: "Banneux" });
+    const course = parseDutyFile(withFront({ film: "502", via: "Ninane" })).at(0)?.entries.at(1);
+    expect(course).toMatchObject({ film: "502", via: "Ninane" });
+    expect(parseDutyFile(withFront({ film: "2" })).at(0)?.entries.at(1)?.film).toBe("2");
     expect(() => parseDutyFile(withFront({ film: "4080" }))).toThrow(/film/);
-    expect(() => parseDutyFile(withFront({ film: 408 }))).toThrow(/film/);
+    expect(() => parseDutyFile(withFront({ film: 502 }))).toThrow(/film/);
     expect(() => parseDutyFile(withFront({ via: "" }))).toThrow(/via/);
+    // 408 is a line 64 film: never shown on a 65.
+    expect(() => parseDutyFile(withFront({ film: "408" }))).toThrow(/line 64/);
+    // Only a course carries a bus front.
+    expect(() => parseDutyFile(withFront({ film: "2" }, 0))).toThrow(/COM/);
   });
 
   it("rejects lines out of time order", () => {

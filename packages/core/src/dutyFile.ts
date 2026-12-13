@@ -7,6 +7,7 @@
  * service or a date that contradicts the day mask reject the whole file
  * instead of being silently fixed.
  */
+import { findFilm } from "./films.ts";
 import { DAY_CODES, DEPOTS, type DayCode, type Depot, type DutyEntry, type DutyVersion } from "./duty.ts";
 import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
@@ -93,6 +94,11 @@ function parseEntry(value: unknown, path: string): DutyEntry {
   if (via !== undefined) text(via, `${path}.via`, 60);
   if (film !== undefined && (typeof film !== "string" || !FILM.test(film))) {
     fail(`${path}.film`, "must be a film number of 1 to 3 digits");
+  }
+  if ((film !== undefined || via !== undefined) && kind !== "COM") fail(`${path}.film`, "film and via belong to a course (COM)");
+  if (typeof film === "string" && typeof course === "string") {
+    const known = findFilm(film);
+    if (known?.line && known.line !== course.split("-")[0]) fail(`${path}.film`, `film ${film} is for line ${known.line}`);
   }
   if (course !== undefined && (typeof course !== "string" || !COURSE.test(course))) {
     fail(`${path}.course`, 'must look like "LINE-NUMBER"');

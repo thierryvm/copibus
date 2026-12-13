@@ -29,7 +29,7 @@ export type {
   StopTime,
   Trip,
 } from "./network.ts";
-export { DAY_CODES, DEPOTS, versionDepot, versionsForDepot, versionsCollide, parseTecServiceId, dayCodeOn, selectDutyVersion, serviceVersionsOn, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor, planDutyDay } from "./duty.ts";
+export { DAY_CODES, DEPOTS, versionDepot, versionHome, catalogueOf, versionsForDepot, versionsCollide, parseTecServiceId, dayCodeOn, selectDutyVersion, serviceVersionsOn, vehicleChanges, firstDutyDate, plannedService, versionFitsDay, timetableDateFor, planDutyDay } from "./duty.ts";
 export type {
   Connection,
   DayCode,

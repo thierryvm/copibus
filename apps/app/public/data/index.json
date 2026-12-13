@@ -7,9 +7,9 @@
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
   "modified": "Contient des données publiées à l'origine par le TEC, modifiées par Copibus.",
-  "feed_version": "20261124",
-  "feed_start": "20261124",
-  "feed_end": "20270209"
+  "feed_version": "20261211",
+  "feed_start": "20261211",
+  "feed_end": "20270305"
  },
  "lines": [
   {
@@ -43,6 +43,22 @@
    "color": "FFCD00",
    "text_color": "000000",
    "file": "lines/gr_tec_L0465-24189.json"
+  },
+  {
+   "route_id": "gr:tec:L0265-20222",
+   "short_name": "265",
+   "long_name": "Aywaille - Lierneux - Verleumont",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0265-20222.json"
+  },
+  {
+   "route_id": "gr:tec:L0389-24121",
+   "short_name": "389",
+   "long_name": "Beaufays - Trooz - Nessonvaux",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0389-24121.json"
   }
  ]
 }

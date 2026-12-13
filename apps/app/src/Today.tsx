@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  courseFront,
   decodePolyline,
   dutyServices,
   feedCovers,
@@ -469,6 +470,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             route: { shortName: pkg.route.short_name, color: pkg.route.color, textColor: pkg.route.text_color },
             headsign: trip.headsign,
             note: entries[i]?.note,
+            front: entries[i] ? courseFront(entries[i]) : null,
           },
         ];
       }),
@@ -501,6 +503,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
   const steps = entries.map((entry, i) => {
     const next = entries[i + 1];
     const match = matches[i] ?? null;
+    const front = entry.kind === "COM" ? courseFront(entry) : null;
     const otherPole = poleChanges[i] ?? null;
     // An empty run toward a found course ends at that course's first stop.
     const nextMatch = matches[i + 1];
@@ -552,6 +555,11 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
                 </>
               )}
               {entry.course && entry.kind !== "COM" && <span className="muted small"> · {entry.course}</span>}
+            </p>
+          )}
+          {front && (
+            <p className="front small">
+              <span className="muted">Sur le bus :</span> <strong>{front}</strong>
             </p>
           )}
           {entry.note && <p className="note">{entry.note}</p>}

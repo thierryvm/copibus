@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   connectionLabel,
   courseFront,
@@ -33,14 +33,12 @@ import {
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
-import { AUTO_PREPARE_KEY, readFlag } from "./settings.ts";
+import { PrepareDay } from "./PrepareDay.tsx";
 import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
 import { secondsSinceMidnight } from "./clock.ts";
-import { prepareDay, probesPresent } from "./prefetch.ts";
-import { useOnline } from "./useOnline.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
   DAY_CODE_LABELS,
@@ -48,8 +46,6 @@ import {
   clock,
   formatYmd,
   savedOrPlannedService,
-  readPrepared,
-  savePrepared,
   preparedSlot,
   clearRequestedDay,
   currentStepIndex,
@@ -300,128 +296,6 @@ function GreenCard({ change }: { change: VehicleChange }) {
   );
 }
 
-type PrepState =
-  | { status: "idle" }
-  | { status: "running"; percent: number }
-  | { status: "done"; complete: boolean }
-  | { status: "failed" };
-
-function preparedState(ymd: string, slot: string): PrepState {
-  const saved = readPrepared(ymd, slot);
-  return saved ? { status: "done", complete: saved.complete } : { status: "idle" };
-}
-
-const localYmd = (d: Date): string =>
-  `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-
-
-/** Days being prepared in this tab, by "<ymd>:<slot>". */
-const preparing = new Set<string>();
-
-/** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
-function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: string; slot: string }) {
-  const online = useOnline();
-  const today = useToday();
-  const [state, setState] = useState<PrepState>(() => preparedState(ymd, slot));
-
-  // The browser may have evicted the cache since: check a few saved files.
-  useEffect(() => {
-    const saved = readPrepared(ymd, slot);
-    if (!saved) return;
-    let alive = true;
-    void probesPresent(saved.probes).then((present) => {
-      if (alive && !present) setState({ status: "idle" });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [ymd, slot]);
-
-  // With automatic preparation on (Moi tab), a day that is not fully kept on
-  // the phone (never prepared, prepared in part, or evicted since: the probe
-  // above then sets "idle") is prepared as soon as it is opened with network.
-  const idle = state.status === "idle" || (state.status === "done" && !state.complete);
-  // Once per screen: a day that stays partial (a dead zone) must not loop.
-  const autoTried = useRef(false);
-  useEffect(() => {
-    if (autoTried.current || !readFlag(AUTO_PREPARE_KEY) || !online || !idle) return;
-    const timer = window.setTimeout(() => {
-      autoTried.current = true;
-      void run();
-    }, 1500);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per day, service, missing files and return of the network
-  }, [ymd, slot, online, idle]);
-
-  async function run() {
-    const key = `${ymd}:${slot}`;
-    // One preparation per day at a time, in this tab and, where the browser
-    // has Web Locks, in the others: two runs would race on the same record.
-    if (preparing.has(key)) return;
-    preparing.add(key);
-    try {
-      const locks = (navigator as Navigator & { locks?: LockManager }).locks;
-      if (locks) await locks.request(`copibus-prepare-${key}`, { ifAvailable: true }, async (lock) => (lock ? download() : undefined));
-      else await download();
-    } finally {
-      preparing.delete(key);
-    }
-  }
-
-  async function download() {
-    setState({ status: "running", percent: 0 });
-    try {
-      const result = await prepareDay(
-        // A course without a shape still has its stops to cover.
-        legs.map((l) => (l.line.length > 1 ? l.line : l.stops.map((s): LatLon => [s.stop.lat, s.stop.lon]))),
-        (percent) => setState({ status: "running", percent }),
-      );
-      savePrepared(ymd, slot, { complete: result.complete, probes: result.probes }, localYmd(today));
-      setState({ status: "done", complete: result.complete });
-    } catch (error) {
-      // Never leave the button stuck on "running": say it failed and let the driver retry.
-      console.error(error);
-      setState({ status: "failed" });
-    }
-  }
-
-  const label =
-    state.status === "running"
-      ? `Téléchargement… ${state.percent} %`
-      : state.status === "done" && state.complete
-        ? "Journée prête, même sans réseau"
-        : "Préparer ma journée (carte, tracés, voix)";
-  return (
-    <div className={`prep prep-${state.status}${state.status === "done" && state.complete ? " prep-ready" : ""}`}>
-      <button
-        type="button"
-        className="btn btn-big btn-prep"
-        disabled={state.status === "running" || !online}
-        aria-busy={state.status === "running"}
-        onClick={() => void run()}
-      >
-        {state.status === "running" && (
-          <span className="prep-bar" aria-hidden="true" style={{ width: `${state.percent}%` }} />
-        )}
-        <span className="prep-label">{label}</span>
-      </button>
-      <p className="muted small" role="status">
-        {!online && state.status !== "done"
-          ? "Pas de réseau : connecte-toi (wifi ou données mobiles) pour préparer la journée."
-          : state.status === "failed"
-            ? "Le téléchargement a échoué. Touche le bouton pour réessayer."
-            : state.status === "done" && !state.complete
-            ? "Journée préparée en partie : une partie de la carte n'a pas pu être téléchargée. Garde du réseau en route, ou réessaie."
-            : state.status === "done"
-              ? "Carte et tracés gardés sur le téléphone. Touche encore pour les rafraîchir."
-              : state.status === "running"
-                ? "Reste sur cet écran jusqu'à la fin."
-                : "À faire avant de partir, en wifi ou en 4G/5G : la carte suivra même sans réseau."}
-      </p>
-    </div>
-  );
-}
-
 /** The step under way now on that service day, or the first one. */
 function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
   const parse = (t: string): number | null => {
@@ -663,7 +537,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">

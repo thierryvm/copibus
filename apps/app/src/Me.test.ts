@@ -30,9 +30,15 @@ describe("preparedDays", () => {
 
 describe("settings flags", () => {
   it("are off by default and remembered", () => {
-    expect(readFlag("copibus.prepare.auto")).toBe(false);
-    writeFlag("copibus.prepare.auto", true);
+    expect(readFlag("copibus.drive.night")).toBe(false);
+    writeFlag("copibus.drive.night", true);
+    expect(readFlag("copibus.drive.night")).toBe(true);
+  });
+
+  it("prepare the day by themselves unless the driver turns it off", () => {
     expect(readFlag("copibus.prepare.auto")).toBe(true);
+    writeFlag("copibus.prepare.auto", false);
+    expect(readFlag("copibus.prepare.auto")).toBe(false);
   });
 });
 

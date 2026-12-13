@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useFlag } from "./settings.ts";
 
 /**
@@ -63,7 +64,11 @@ export const GUIDE: readonly GuideStep[] = [
   {
     id: "prepare",
     title: "Préparer ta journée",
-    lines: ["Dans Aujourd'hui, avec du réseau (Wi-Fi à la maison) : « Préparer ma journée ». Carte, tracés et voix restent alors disponibles sans réseau."],
+    lines: [
+      "Rien à faire en temps normal : dès que tu ouvres un jour avec du réseau, Copibus garde tout seul sa carte, ses tracés et la voix (réglage « Préparer tout seul » dans Moi). Si les tracés changent, il recommence de lui-même.",
+      "Pour le faire toi-même : dans Aujourd'hui, le bouton « Préparer ma journée » juste au-dessus de « C'est parti » ; ou en mode conduite, Menu puis « Préparer ma journée ».",
+      "Le mieux : en wifi à la maison, avant de partir.",
+    ],
     go: { href: "#/today", label: "Aller à Aujourd'hui" },
   },
   {
@@ -97,7 +102,8 @@ function Step({ step, n }: { step: GuideStep; n: number }) {
           <span className="guide-num" aria-hidden="true">
             {done ? "✓" : n}
           </span>
-          <span>{step.title}</span>
+          <span className="guide-step-title">{step.title}</span>
+          <span className="step-chevron" aria-hidden="true" />
         </summary>
         <div className="guide-body">
           {step.lines.map((l) => (
@@ -122,10 +128,18 @@ function Step({ step, n }: { step: GuideStep; n: number }) {
 }
 
 export function GuideCard() {
+  const [open, setOpen] = useState(false);
   return (
-    <details className="card me-card guide">
+    <details className="card me-card guide" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
-        <strong>Guide : bien démarrer avec Copibus</strong>
+        <span className="guide-title">
+          <strong>Guide : bien démarrer avec Copibus</strong>
+          <span className="muted small">{GUIDE.length} étapes, à faire une fois</span>
+        </span>
+        <span className="guide-open" aria-hidden="true">
+          <span className="guide-open-text">{open ? "Fermer" : "Ouvrir"}</span>
+          <span className="step-chevron" />
+        </span>
       </summary>
       <p className="muted small">Pas à pas, dans l'ordre. Touche une étape pour la voir ; coche-la quand c'est fait.</p>
       <ol className="guide-steps" role="list">

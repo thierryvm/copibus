@@ -58,6 +58,7 @@ import { sayAfter as say, sayNow } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
+import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
@@ -328,6 +329,7 @@ export default function Drive({
   service,
   depot,
   startAt,
+  prepareSlot,
   onClose,
 }: {
   legs: readonly DriveLeg[];
@@ -339,6 +341,8 @@ export default function Drive({
   depot?: Depot | undefined;
   /** Step to open on ("Guider à partir d'ici"); otherwise the clock decides. */
   startAt?: number;
+  /** Where the day's offline preparation is saved (same as on the day screen). */
+  prepareSlot: string;
   onClose: () => void;
 }) {
   // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
@@ -357,6 +361,17 @@ export default function Drive({
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
   const [menu, setMenu] = useState(false);
+  const prep = usePrepareDay(legs, ymd, prepareSlot);
+  // Ève says when a preparation asked from the menu is over.
+  const prepAsked = useRef(false);
+  useEffect(() => {
+    if (!prepAsked.current || prep.state.status === "running" || prep.state.status === "idle") return;
+    prepAsked.current = false;
+    if (muted) return;
+    if (prep.state.status === "failed") say("La préparation a échoué. Réessaie depuis le menu quand tu as du réseau.");
+    else say(prep.state.complete ? "Ta journée est prête, même sans réseau." : "Journée préparée en partie : garde du réseau en route.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- announce once, when the run ends
+  }, [prep.state]);
   const [follow, setFollow] = useState(true);
   const [gps, setGps] = useState<GpsState>("waiting");
   const [fix, setFix] = useState<Fix | null>(null);
@@ -1087,6 +1102,26 @@ export default function Drive({
         <div className="drive-menu" role="menu">
           <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) setSim(null); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
             {sim ? "Arrêter la simulation" : "Simuler cette étape (à l'arrêt)"}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="btn btn-ghost"
+            disabled={prep.state.status === "running" || !prep.online}
+            onClick={() => {
+              setMenu(false);
+              prepAsked.current = true;
+              if (!muted) sayNow("Je prépare ta journée : carte, tracés et voix. Reste sur cet écran.");
+              void prep.run();
+            }}
+          >
+            {prep.state.status === "running"
+              ? prepareLabel(prep.state)
+              : prep.state.status === "done" && prep.state.complete
+                ? "Journée prête ✓ (refaire)"
+                : !prep.online
+                  ? "Préparer ma journée (pas de réseau)"
+                  : "Préparer ma journée"}
           </button>
           <button type="button" role="menuitemcheckbox" aria-checked={everyStop} className="btn btn-ghost" onClick={() => { setMenu(false); setEveryStop((v) => !v); }}>
             {everyStop ? "Annoncer seulement l'essentiel" : "Annoncer chaque arrêt"}

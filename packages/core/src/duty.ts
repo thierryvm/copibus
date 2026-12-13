@@ -86,6 +86,25 @@ export interface DutyEntry {
   readonly film?: string;
   /** Route mention written on the sheet, e.g. "Banneux" for "via Banneux". */
   readonly via?: string;
+  /** Connections the sheet asks the driver to give or wait for during this course. */
+  readonly connections?: readonly Connection[];
+}
+
+/** A connection printed under a service sheet: another bus to meet at a stop of the course. */
+export interface Connection {
+  /** "HH:MM": when this course is at the stop (its timetable time there). */
+  readonly at: string;
+  /** The stop as the sheet names it, e.g. "Aywaille gare". */
+  readonly stop: string;
+  /** Public line number of the other bus. */
+  readonly line: string;
+  /** Its trip number in that line ("voyage"), when the sheet gives it. */
+  readonly trip?: string;
+  /** "HH:MM": when the other bus leaves (or arrives, for one coming in), when the sheet gives it. */
+  readonly time?: string;
+  /** Where it goes, or where it comes from. */
+  readonly toward?: string;
+  readonly from?: string;
 }
 
 /** The depots a duty can start from. Banneux is the default when a version names none. */

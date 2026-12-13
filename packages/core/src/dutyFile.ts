@@ -8,7 +8,7 @@
  * instead of being silently fixed.
  */
 import { findFilm } from "./films.ts";
-import { DAY_CODES, DEPOTS, type DayCode, type Depot, type DutyEntry, type DutyVersion } from "./duty.ts";
+import { DAY_CODES, DEPOTS, type Connection, type DayCode, type Depot, type DutyEntry, type DutyVersion } from "./duty.ts";
 import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
 export const DUTY_FILE_FORMAT = "copibus-duties/1";
@@ -18,7 +18,7 @@ const MAX_ENTRIES = 300;
 const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
 const CODES: ReadonlySet<string> = new Set(DAY_CODES);
 const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "entries"]);
-const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note", "film", "via"]);
+const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note", "film", "via", "connections"]);
 
 const SERVICE = /^[0-9A-Za-z]{1,8}$/;
 const CLOCK = /^(\d{1,2}):([0-5]\d)$/;
@@ -80,10 +80,35 @@ function parseDays(value: unknown, path: string): IsoWeekday[] {
   });
 }
 
+const CONNECTION_KEYS: ReadonlySet<string> = new Set(["at", "stop", "line", "trip", "time", "toward", "from"]);
+const LINE_NUMBER = /^[0-9A-Za-z]{1,6}$/;
+
+function parseConnections(value: unknown, path: string): Connection[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 6) fail(path, "must list 1 to 6 connections");
+  return value.map((item: unknown, i) => {
+    const at = `${path}[${i}]`;
+    if (!isRecord(item)) fail(at, "must be an object");
+    checkKeys(item, CONNECTION_KEYS, at);
+    clockMinutes(item.at, `${at}.at`);
+    if (typeof item.line !== "string" || !LINE_NUMBER.test(item.line)) fail(`${at}.line`, "must be a line number");
+    if (item.trip !== undefined && (typeof item.trip !== "string" || !/^\d{1,6}$/.test(item.trip))) fail(`${at}.trip`, "must be a trip number");
+    if (item.time !== undefined) clockMinutes(item.time, `${at}.time`);
+    return {
+      at: item.at as string,
+      stop: text(item.stop, `${at}.stop`, 80),
+      line: item.line,
+      ...(item.trip === undefined ? {} : { trip: item.trip as string }),
+      ...(item.time === undefined ? {} : { time: item.time as string }),
+      ...(item.toward === undefined ? {} : { toward: text(item.toward, `${at}.toward`, 80) }),
+      ...(item.from === undefined ? {} : { from: text(item.from, `${at}.from`, 80) }),
+    };
+  });
+}
+
 function parseEntry(value: unknown, path: string): DutyEntry {
   if (!isRecord(value)) fail(path, "must be an object");
   checkKeys(value, ENTRY_KEYS, path);
-  const { start, kind, place, vehicle, line, course, note, film, via } = value;
+  const { start, kind, place, vehicle, line, course, note, film, via, connections } = value;
   clockMinutes(start, `${path}.start`);
   if (typeof kind !== "string" || !KINDS.has(kind)) fail(`${path}.kind`, "must be COM, HLP, break, end or other");
   if (vehicle !== null && (typeof vehicle !== "string" || !VEHICLE.test(vehicle))) {
@@ -95,6 +120,8 @@ function parseEntry(value: unknown, path: string): DutyEntry {
   if (film !== undefined && (typeof film !== "string" || !FILM.test(film))) {
     fail(`${path}.film`, "must be a film number of 1 to 3 digits");
   }
+  const links = connections === undefined ? undefined : parseConnections(connections, `${path}.connections`);
+  if (links !== undefined && kind !== "COM") fail(`${path}.connections`, "connections belong to a course (COM)");
   if ((film !== undefined || via !== undefined) && kind !== "COM") fail(`${path}.film`, "film and via belong to a course (COM)");
   if (typeof film === "string" && typeof course === "string") {
     const known = findFilm(film);
@@ -113,6 +140,7 @@ function parseEntry(value: unknown, path: string): DutyEntry {
     ...(note === undefined ? {} : { note: note as string }),
     ...(film === undefined ? {} : { film: film as string }),
     ...(via === undefined ? {} : { via: via as string }),
+    ...(links === undefined ? {} : { connections: links }),
   };
 }
 

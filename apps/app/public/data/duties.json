@@ -127,7 +127,16 @@
      "vehicle": "505046",
      "line": "265",
      "course": "265-222",
-     "note": "À 9 h 47 à Aywaille gare, correspondance à 10 h 06 avec la ligne 65, voyage 10, vers Liège."
+     "connections": [
+      {
+       "at": "09:47",
+       "stop": "Aywaille gare",
+       "line": "65",
+       "trip": "10",
+       "time": "10:06",
+       "toward": "Liège"
+      }
+     ]
     },
     {
      "start": "09:47",
@@ -188,8 +197,17 @@
      "vehicle": "505047",
      "line": "65",
      "course": "65-29",
-     "note": "À 17 h 06 à Aywaille gare, correspondance à 17 h 15 avec la ligne 265, voyage 227, vers Verleumont.",
-     "film": "511"
+     "film": "511",
+     "connections": [
+      {
+       "at": "17:06",
+       "stop": "Aywaille gare",
+       "line": "265",
+       "trip": "227",
+       "time": "17:15",
+       "toward": "Verleumont"
+      }
+     ]
     },
     {
      "start": "17:35",
@@ -253,8 +271,17 @@
      "vehicle": "505048",
      "line": "64",
      "course": "64-2",
-     "note": "Vers 7 h 03 à Chênée Pont, correspondance avec la ligne 65, voyage 10, qui vient de Sprimont Fond Leval.",
-     "film": "401"
+     "film": "401",
+     "connections": [
+      {
+       "at": "07:05",
+       "stop": "Chênée Pont",
+       "line": "65",
+       "trip": "10",
+       "time": "07:03",
+       "from": "Sprimont Fond Leval"
+      }
+     ]
     },
     {
      "start": "07:16",
@@ -388,8 +415,17 @@
      "vehicle": "505045",
      "line": "362",
      "course": "362-101",
-     "note": "À 7 h 29 à Louveigné Tilleul, correspondance avec la ligne 727, voyage 3, de Sprimont vers Verviers.",
-     "film": "239"
+     "film": "239",
+     "connections": [
+      {
+       "at": "07:29",
+       "stop": "Louveigné Tilleul",
+       "line": "727",
+       "trip": "3",
+       "from": "Sprimont",
+       "toward": "Verviers"
+      }
+     ]
     },
     {
      "start": "07:58",
@@ -433,8 +469,16 @@
      "vehicle": "505045",
      "line": "465",
      "course": "465-247",
-     "note": "Une minute seulement à Aywaille gare. À 16 h 34 à La Reid Maison communale, correspondance avec la ligne 388 vers Spa et Pepinster.",
-     "via": "La Reffe"
+     "note": "Une minute seulement à Aywaille gare.",
+     "via": "La Reffe",
+     "connections": [
+      {
+       "at": "16:34",
+       "stop": "La Reid Maison communale",
+       "line": "388",
+       "toward": "Spa et Pepinster"
+      }
+     ]
     },
     {
      "start": "16:40",
@@ -443,8 +487,25 @@
      "vehicle": "505045",
      "line": "465",
      "course": "465-244",
-     "note": "À 17 h 07 à Aywaille gare, correspondance avec la ligne 165, voyage 217, à 17 h 10 vers Hamoir, et la ligne 265, voyage 229, à 17 h 20 vers Verleumont.",
-     "film": "645"
+     "film": "645",
+     "connections": [
+      {
+       "at": "17:07",
+       "stop": "Aywaille gare",
+       "line": "165",
+       "trip": "217",
+       "time": "17:10",
+       "toward": "Hamoir"
+      },
+      {
+       "at": "17:07",
+       "stop": "Aywaille gare",
+       "line": "265",
+       "trip": "229",
+       "time": "17:20",
+       "toward": "Verleumont"
+      }
+     ]
     },
     {
      "start": "17:32",
@@ -507,8 +568,17 @@
      "vehicle": "505056",
      "line": "362",
      "course": "362-101",
-     "note": "À 7 h 29 à Louveigné Tilleul, correspondance avec la ligne 727, voyage 3, de Sprimont vers Verviers.",
-     "film": "239"
+     "film": "239",
+     "connections": [
+      {
+       "at": "07:29",
+       "stop": "Louveigné Tilleul",
+       "line": "727",
+       "trip": "3",
+       "from": "Sprimont",
+       "toward": "Verviers"
+      }
+     ]
     },
     {
      "start": "07:58",
@@ -764,7 +834,15 @@
      "place": "Louveigné Tilleul",
      "vehicle": "505052",
      "line": "362",
-     "course": "362-1142"
+     "course": "362-1142",
+     "connections": [
+      {
+       "at": "17:17",
+       "stop": "Louveigné Tilleul",
+       "line": "727",
+       "trip": "12"
+      }
+     ]
     },
     {
      "start": "17:36",

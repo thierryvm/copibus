@@ -95,8 +95,12 @@ describe("shipped duties.json", () => {
       ["19:51", "end", null, null],
     ]);
     // The sheet's connections travel with the course Ève announces.
-    expect(entries.find((e) => e.course === "265-222")?.note).toContain("10 h 06 avec la ligne 65");
-    expect(entries.find((e) => e.course === "65-29")?.note).toContain("17 h 15 avec la ligne 265");
+    expect(entries.find((e) => e.course === "265-222")?.connections).toEqual([
+      { at: "09:47", stop: "Aywaille gare", line: "65", trip: "10", time: "10:06", toward: "Liège" },
+    ]);
+    expect(entries.find((e) => e.course === "65-29")?.connections).toEqual([
+      { at: "17:06", stop: "Aywaille gare", line: "265", trip: "227", time: "17:15", toward: "Verleumont" },
+    ]);
   });
 
   it("keeps the school-day 204 as on the paper sheet (mask 12*45***)", () => {

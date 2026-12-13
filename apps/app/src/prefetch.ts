@@ -83,6 +83,12 @@ export interface PrepareResult {
 
 /** Network calls give up after this long, so a dead connection cannot hang the preparation. */
 export const FETCH_TIMEOUT_MS = 15_000;
+/**
+ * The app's own data files a drive reads, fetched with the map so the day also works
+ * offline. The line packages need no entry: the app reads them all when it opens.
+ */
+export const DAY_DATA_FILES: readonly string[] = ["/data/index.json", "/data/duties.json", "/data/deadheads.json", "/data/maneuvers.json"];
+
 /** Files kept as proof that the cache still holds the day. */
 const PROBE_COUNT = 4;
 
@@ -150,7 +156,7 @@ async function inPool<T>(items: readonly T[], task: (item: T) => Promise<unknown
 
 /**
  * Downloads what the drive needs, so the map still works without network:
- * both map styles, their sprites and fonts, and the tiles along the day's routes.
+ * the day's data files, both map styles, their sprites and fonts, and the tiles along the day's routes.
  * Requests go through the service worker, which keeps the answers; the cache is then
  * checked, and a missing file is asked once more before it counts as failed.
  * `onProgress` receives a whole percentage.
@@ -182,7 +188,7 @@ export async function prepareDay(lines: readonly (readonly LatLon[])[], onProgre
   const tiles = new Set<string>();
   for (const template of templates) for (const tile of plan.tiles) tiles.add(tileUrl(template, tile));
 
-  const all = [...assets, ...tiles];
+  const all = [...DAY_DATA_FILES, ...assets, ...tiles];
   const total = all.length;
   const failedUrls = new Set<string>();
   let done = 0;

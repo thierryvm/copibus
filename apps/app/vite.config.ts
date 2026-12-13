@@ -83,10 +83,24 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,webmanifest,json}"],
         // The OCR files (12 MB) are fetched only when the scanner is used, then cached below.
-        globIgnores: ["ocr/**"],
+        // The timetable data is not precached either: a precached copy outlived a data fix
+        // (empty run to Remouchamps, 2026-12-13), so it goes through the network-first rule below.
+        globIgnores: ["ocr/**", "data/**"],
         // The map library is large; precache it so driving mode opens without network.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // Timetables, duties, empty runs, turn calls: the fresh file when online,
+            // the last one seen when the network is down or too slow.
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/data/"),
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "app-data",
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 60, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // OCR engine and French model: pinned with the app version, kept once downloaded.
             urlPattern: ({ url }) => url.pathname.startsWith("/ocr/"),

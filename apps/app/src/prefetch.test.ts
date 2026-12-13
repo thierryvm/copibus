@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isComplete, missingFromCache, pickProbes, styleAssets, tileTemplate, tileUrl } from "./prefetch.ts";
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { DAY_DATA_FILES, isComplete, missingFromCache, pickProbes, styleAssets, tileTemplate, tileUrl } from "./prefetch.ts";
 
 // Shaped like the OpenFreeMap "liberty" style, trimmed to what the prefetch reads.
 const style = {
@@ -95,5 +97,17 @@ describe("missingFromCache", () => {
     const held = new Set(["x", "z"]);
     const missing = await missingFromCache(["x", "y", "z", "w"], (u) => Promise.resolve(held.has(u) ? {} : undefined));
     expect(missing).toEqual(["y", "w"]);
+  });
+});
+
+describe("DAY_DATA_FILES", () => {
+  it("lists every data file at the top of public/data, and only those", () => {
+    // The service worker no longer precaches data: a file left out here would be missing offline.
+    const dir = fileURLToPath(new URL("../public/data/", import.meta.url));
+    const onDisk = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile() && e.name.endsWith(".json"))
+      .map((e) => `/data/${e.name}`)
+      .sort();
+    expect([...DAY_DATA_FILES].sort()).toEqual(onDisk);
   });
 });

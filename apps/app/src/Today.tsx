@@ -531,8 +531,10 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
           }}
         >
           <span className="clock">{clock(entry.start)}</span>
-          {badge && <span className={badge.className}>{badge.text}</span>}
-          <span className="step-summary">{summary}</span>
+          <span className="step-main">
+            {badge && <span className={badge.className}>{badge.text}</span>}
+            <span className="step-summary">{summary}</span>
+          </span>
           {(change || otherPole) && <span className="step-flag" aria-label="À lire">!</span>}
           <span className="step-chevron" aria-hidden="true" />
         </button>

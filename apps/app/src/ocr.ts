@@ -14,8 +14,21 @@ export interface OcrProgress {
   readonly percent: number;
 }
 
-/** The text of each picture, in the order given; PSM 11 (sparse text) keeps the Obs boxes (ADR 0011). */
-export async function readPictures(pictures: readonly Blob[], onProgress: (p: OcrProgress) => void, signal?: AbortSignal): Promise<string[]> {
+/**
+ * How Tesseract splits the page. "sparse" (PSM 11) keeps the Obs boxes of the
+ * Mon planning screenshots (ADR 0011); a binder sheet is a printed table, read
+ * best as one column ("auto", PSM 3) and as a uniform block ("block", PSM 6):
+ * the two readings make different mistakes, so the sheet parser gets both.
+ */
+export type OcrLayout = "sparse" | "auto" | "block";
+
+/** The text of each picture, in the order given; with several layouts, their texts are joined by a "=== PSM" line. */
+export async function readPictures(
+  pictures: readonly Blob[],
+  onProgress: (p: OcrProgress) => void,
+  signal?: AbortSignal,
+  layouts: readonly OcrLayout[] = ["sparse"],
+): Promise<string[]> {
   const Tesseract = await import("tesseract.js");
   let done = 0;
   let reading = false;
@@ -35,14 +48,20 @@ export async function readPictures(pictures: readonly Blob[], onProgress: (p: Oc
   signal?.addEventListener("abort", stop, { once: true });
   try {
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-    await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
+    const modes = { sparse: Tesseract.PSM.SPARSE_TEXT, auto: Tesseract.PSM.AUTO, block: Tesseract.PSM.SINGLE_BLOCK };
     reading = true;
     const texts: string[] = [];
     for (const picture of pictures) {
       if (signal?.aborted) throw new DOMException("aborted", "AbortError");
       onProgress({ done, total: pictures.length, phase: "reading", percent: 0 });
-      const { data } = await worker.recognize(picture);
-      texts.push(data.text);
+      const parts: string[] = [];
+      for (const layout of layouts) {
+        if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+        await worker.setParameters({ tessedit_pageseg_mode: modes[layout] });
+        const { data } = await worker.recognize(picture);
+        parts.push(layouts.length > 1 ? `=== PSM ${modes[layout]}\n${data.text}` : data.text);
+      }
+      texts.push(parts.join("\n"));
       done += 1;
     }
     onProgress({ done, total: pictures.length, phase: "reading", percent: 100 });

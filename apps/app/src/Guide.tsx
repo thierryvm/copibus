@@ -54,9 +54,9 @@ export const GUIDE: readonly GuideStep[] = [
     id: "scanner",
     title: "Ajouter une feuille de service qui manque",
     lines: [
-      "Dans Scanner, prends les pages de la farde ou de « Mon planning » (détail du jour), dans l'ordre.",
-      "Copibus lit sur le téléphone, compare aux horaires TEC et montre en ambre ce qui diffère.",
-      "Un champ illisible bloque l'enregistrement : reprends la photo plus nette.",
+      "Dans Scanner, choisis « Feuille de la farde » et photographie la page du tableau des courses, bien à plat.",
+      "Copibus lit la photo sur le téléphone, sans intelligence artificielle, et retrouve chaque course dans les horaires TEC.",
+      "Ce qui diffère est en ambre ; un champ manquant se corrige avec « Corriger » sous la ligne, puis « Enregistrer la version ».",
     ],
     go: { href: "#/scan", label: "Aller au Scanner" },
   },

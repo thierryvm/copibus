@@ -17,11 +17,40 @@ export function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | 
   return voices.find((v) => v.lang === "fr-BE") ?? voices.find((v) => v.lang.startsWith("fr"));
 }
 
-/** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
-export function sayNow(text: string): void {
-  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  if (!synth) return;
-  synth.cancel();
+/** Abbreviations that end with a dot inside a name (« St. Hubert »): never a sentence end. */
+const ABBREVIATION = /(?:^|\s)(?:St|Ste|Sts|Av|Bd|Pl|Gén|Gen|Dr|Mgr|Mt|Ch|Rte|R|N|Me|Mme|M)\.$/u;
+
+/**
+ * Splits a text into sentences: one utterance each. Chrome stops a single
+ * utterance after about 15 seconds, and a short one is less often lost.
+ */
+export function speechChunks(text: string): string[] {
+  const parts = text
+    .split(/(?<=[.!?…])\s+(?=\p{Lu})/u)
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
+  const chunks: string[] = [];
+  for (const part of parts) {
+    const last = chunks.at(-1);
+    if (last !== undefined && ABBREVIATION.test(last)) chunks[chunks.length - 1] = `${last} ${part}`;
+    else chunks.push(part);
+  }
+  return chunks;
+}
+
+/** Queued sentences beyond this are dropped: by then they are stale. */
+const MAX_QUEUED = 4;
+/** Nothing heard from the engine for this long while it claims to talk: it is stuck. */
+const STALL_MS = 30_000;
+/**
+ * Utterances not yet finished. Kept referenced so the browser cannot collect
+ * one mid-sentence (a known WebKit and Blink bug that silences the voice).
+ */
+const live = new Set<SpeechSynthesisUtterance>();
+/** Last sign of life from the speech engine (a sentence queued, started or ended). */
+let lastActivity = 0;
+
+function utter(synth: SpeechSynthesis, text: string): void {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "fr-BE";
   const voice = pickFrenchVoice(synth);
@@ -29,7 +58,48 @@ export function sayNow(text: string): void {
     u.voice = voice;
     u.lang = voice.lang;
   }
+  const done = () => {
+    live.delete(u);
+    lastActivity = Date.now();
+  };
+  u.onstart = () => {
+    lastActivity = Date.now();
+  };
+  u.onend = done;
+  u.onerror = done;
+  live.add(u);
+  lastActivity = Date.now();
   synth.speak(u);
+}
+
+/** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
+export function sayNow(text: string): void {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!synth) return;
+  synth.cancel();
+  live.clear();
+  for (const chunk of speechChunks(text)) utter(synth, chunk);
+}
+
+/**
+ * Speaks after whatever is playing, never cutting it: what Ève says while driving.
+ * Only an alert (the bus left its route) uses sayNow and cuts.
+ * Returns false when the text was not queued (no voice, or the queue is full),
+ * so the caller can try again rather than mark it as said.
+ */
+export function sayAfter(text: string, now: number = Date.now()): boolean {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (!synth) return false;
+  if (live.size > 0 && !synth.speaking && !synth.pending) live.clear(); // ended without events
+  if (live.size > 0 && now - lastActivity > STALL_MS) {
+    // The engine claims to talk but has said nothing for a long while: restart it.
+    synth.cancel();
+    live.clear();
+  }
+  const chunks = speechChunks(text);
+  if (live.size + chunks.length > MAX_QUEUED) return false;
+  for (const chunk of chunks) utter(synth, chunk);
+  return true;
 }
 
 /**

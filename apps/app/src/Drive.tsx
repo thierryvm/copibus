@@ -43,7 +43,7 @@ import {
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
-import { sayNow as say } from "./Mascot.tsx";
+import { sayAfter as say, sayNow } from "./Mascot.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 
@@ -81,11 +81,6 @@ const DEPARTED_M = 50;
 const SIM_SPEED = 8;
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
-
-function isSpeaking(): boolean {
-  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  return synth !== undefined && (synth.speaking || synth.pending);
-}
 
 /** One found course of the day, with what the driver sees on the bus front. */
 export interface DriveLeg extends DayLeg {
@@ -482,8 +477,8 @@ export default function Drive({
     if (!step || muteRef.current) return;
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
-    lastStepSaidRef.current = stepKey;
-    say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined));
+    // Marked as said only once queued: a full queue retries on the next render.
+    if (say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined))) lastStepSaidRef.current = stepKey;
   }, [step, idx, steps, nowSec, liveLayover]);
   // Ève calls the driver back five, then two minutes before a course leaves,
   // even when they looked away: once per departure and per warning.
@@ -500,9 +495,8 @@ export default function Drive({
     const due = [...DEPARTURE_NUDGES_S].reverse().find((t) => left > 0 && left <= t);
     if (due === undefined) return;
     const key = `${dueDeparture.stop.id}@${dueDeparture.departure}:${due}`;
-    if (departureSaidRef.current === key || isSpeaking()) return;
-    departureSaidRef.current = key;
-    say(departureNudge(dueDeparture.stop.name, left));
+    if (departureSaidRef.current === key) return;
+    if (say(departureNudge(dueDeparture.stop.name, left))) departureSaidRef.current = key;
   }, [dueDeparture, otherDay, before, nowSec]);
   // Arriving early at a terminus, before the timetable moves on to the pause:
   // Ève says at once how long the pause really is.
@@ -511,9 +505,7 @@ export default function Drive({
   useEffect(() => {
     if (!atTerminus || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
     if (nextStep?.kind !== "transfer" || nextStep.role !== "between") return;
-    if (isSpeaking()) return;
-    arrivalSaidRef.current = idx;
-    say(layover(nextStep.to.departure - nowSec).sentence);
+    if (say(layover(nextStep.to.departure - nowSec).sentence)) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
@@ -527,7 +519,7 @@ export default function Drive({
     }
     if (offRouteSaidRef.current || muteRef.current) return;
     offRouteSaidRef.current = true;
-    say("Hors itinéraire.");
+    sayNow("Hors itinéraire.");
   }, [offRoute]);
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
@@ -536,11 +528,10 @@ export default function Drive({
     if (lastStopSaidRef.current === key) return;
     const last = nextIdx === leg.stops.length - 1;
     if (!last && !everyStop) return;
-    if (isSpeaking()) return;
-    lastStopSaidRef.current = key;
     const metres = distanceToStop(alongs, nextIdx, along);
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
-    say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`);
+    // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
+    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.

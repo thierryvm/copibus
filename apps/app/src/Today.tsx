@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   decodePolyline,
   dutyServices,
@@ -310,6 +310,9 @@ const localYmd = (d: Date): string =>
   `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 
 
+/** Days being prepared in this tab, by "<ymd>:<slot>". */
+const preparing = new Set<string>();
+
 /** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
 function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: string; slot: string }) {
   const online = useOnline();
@@ -329,16 +332,38 @@ function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: strin
     };
   }, [ymd, slot]);
 
-  // With automatic preparation on (Moi tab), a day not yet kept on the phone
-  // is prepared as soon as it is opened with network.
+  // With automatic preparation on (Moi tab), a day that is not fully kept on
+  // the phone (never prepared, prepared in part, or evicted since: the probe
+  // above then sets "idle") is prepared as soon as it is opened with network.
+  const idle = state.status === "idle" || (state.status === "done" && !state.complete);
+  // Once per screen: a day that stays partial (a dead zone) must not loop.
+  const autoTried = useRef(false);
   useEffect(() => {
-    if (!readFlag(AUTO_PREPARE_KEY) || !online || readPrepared(ymd, slot)) return;
-    const timer = window.setTimeout(() => void run(), 1500);
+    if (autoTried.current || !readFlag(AUTO_PREPARE_KEY) || !online || !idle) return;
+    const timer = window.setTimeout(() => {
+      autoTried.current = true;
+      void run();
+    }, 1500);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per day, service and return of the network
-  }, [ymd, slot, online]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per day, service, missing files and return of the network
+  }, [ymd, slot, online, idle]);
 
   async function run() {
+    const key = `${ymd}:${slot}`;
+    // One preparation per day at a time, in this tab and, where the browser
+    // has Web Locks, in the others: two runs would race on the same record.
+    if (preparing.has(key)) return;
+    preparing.add(key);
+    try {
+      const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+      if (locks) await locks.request(`copibus-prepare-${key}`, { ifAvailable: true }, async (lock) => (lock ? download() : undefined));
+      else await download();
+    } finally {
+      preparing.delete(key);
+    }
+  }
+
+  async function download() {
     setState({ status: "running", percent: 0 });
     try {
       const result = await prepareDay(

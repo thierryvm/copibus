@@ -22,8 +22,8 @@ describe("preparedDays", () => {
     store.set("copibus.prepared.v2.20261215:203:203-NSA", "oops");
     store.set("copibus.tab", "today");
     expect(preparedDays([...store.keys()])).toEqual([
-      { ymd: "20261213", service: "201", complete: false },
-      { ymd: "20261214", service: "201", complete: true },
+      { ymd: "20261213", service: "201", versionId: "201-NT7", complete: false },
+      { ymd: "20261214", service: "201", versionId: "201-NSA", complete: true },
     ]);
   });
 });

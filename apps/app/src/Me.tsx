@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { dutyServices, parseDutyFile, sheetDayMask, timetableDateFor, toServiceDate, type DutyVersion } from "@copibus/core";
+import { dutyServices, parseDutyFile, previousServiceDate, sheetDayMask, timetableDateFor, toServiceDate, type DutyVersion } from "@copibus/core";
+import { NIGHT_END_HOUR } from "./useToday.ts";
 import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { versionLabel } from "./ServiceCard.tsx";
@@ -15,6 +16,7 @@ import {
   readStorage,
   useDuties,
   useNetwork,
+  useStorageChanges,
   writeStorage,
   type Duties,
   type Network,
@@ -117,15 +119,20 @@ function versionStatus(version: DutyVersion, network: Network, todayYmd: string)
 }
 
 /** The days kept for offline driving: "13/12 · service 201". */
-export function preparedDays(keys: readonly string[]): { ymd: string; service: string; complete: boolean }[] {
+export function preparedDays(keys: readonly string[]): { ymd: string; service: string; versionId: string; complete: boolean }[] {
   return keys
     .filter((k) => k.startsWith(PREPARED_PREFIX))
     .flatMap((k) => {
-      const [ymd = "", service = ""] = k.slice(PREPARED_PREFIX.length).split(":");
+      const [ymd = "", service = "", versionId = ""] = k.slice(PREPARED_PREFIX.length).split(":");
       const record = parsePrepared(readStorage(k));
-      return /^\d{8}$/.test(ymd) && service && record ? [{ ymd, service, complete: record.complete }] : [];
+      return /^\d{8}$/.test(ymd) && service && record ? [{ ymd, service, versionId, complete: record.complete }] : [];
     })
     .sort((a, b) => a.ymd.localeCompare(b.ymd) || a.service.localeCompare(b.service));
+}
+
+/** "201-NT7" → "NT7": the part after the service number. */
+function versionName(id: string): string {
+  return id.replace(/^\d+-/, "");
 }
 
 function storageKeys(): string[] {
@@ -164,7 +171,9 @@ function useStorageUse(): string | null {
 }
 
 export function Me() {
-  const { setRaw, duties, added, standalone, imported } = useDuties();
+  const { setRaw, duties, added, standalone, imported, importInvalid } = useDuties();
+  // Days prepared in another tab show up here.
+  useStorageChanges(PREPARED_PREFIX);
   const network = useNetwork();
   const [everyStop, setEveryStop] = useFlag(EVERY_STOP_KEY);
   const [night, setNight] = useFlag(NIGHT_KEY);
@@ -172,7 +181,9 @@ export function Me() {
   const [storageError, setStorageError] = useState(false);
   const voice = useVoiceName();
   const used = useStorageUse();
-  const todayYmd = toServiceDate(new Date());
+  // The service day under way: before 03:00 it is still yesterday's, as on the day screen.
+  const now = new Date();
+  const todayYmd = now.getHours() < NIGHT_END_HOUR ? previousServiceDate(toServiceDate(now)) : toServiceDate(now);
   const prepared = preparedDays(storageKeys()).filter((p) => p.ymd >= todayYmd);
   const synth = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -249,12 +260,20 @@ export function Me() {
         <p className="small">
           {prepared.length === 0
             ? "Aucune journée à venir n'est prête hors ligne."
-            : `Prêt hors ligne : ${prepared.map((p) => `${formatYmd(p.ymd).slice(0, 5)} (${p.service}${p.complete ? "" : ", en partie"})`).join(", ")}.`}
+            : `Prêt hors ligne : ${prepared.map((p) => `${formatYmd(p.ymd).slice(0, 5)} (${p.service}${p.versionId ? ` ${versionName(p.versionId)}` : ""}${p.complete ? "" : ", en partie"})`).join(", ")}.`}
         </p>
         {used && <p className="muted small">{used}.</p>}
       </div>
 
       <h2 className="me-title">Données</h2>
+      {importInvalid && (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Ton fichier de services est illisible</strong>
+          </p>
+          <p>Copibus utilise les services préchargés. Remplace ton fichier ou reviens aux services préchargés ci-dessous.</p>
+        </div>
+      )}
       {storageError && (
         <div className="card alert" role="alert">
           <p>

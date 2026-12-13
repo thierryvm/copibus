@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /** Remembered on the phone: whether every stop is announced, not only the terminus. */
 export const EVERY_STOP_KEY = "copibus.drive.everyStop";
@@ -27,6 +27,14 @@ export function writeFlag(key: string, on: boolean): void {
 /** An on/off setting read once and written on each change. */
 export function useFlag(key: string): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => readFlag(key));
+  // A change made in another tab of the app shows here too, so this one never writes back a stale value.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key || e.key === null) setOn(readFlag(key));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [key]);
   return [
     on,
     (next: boolean) => {

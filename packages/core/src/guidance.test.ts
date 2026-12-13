@@ -42,7 +42,7 @@ describe("turnCall", () => {
   });
 
   it("makes the far call about 300 m before", () => {
-    expect(turnCall(route, 710, new Set())).toEqual({ key: "1:far", text: "Dans 300 mètres, tourne à droite sur Rue Haute." });
+    expect(turnCall(route, 710, new Set())).toEqual({ key: "1:far", text: "Dans 300 mètres, tourne à droite sur Rue Haute.", covers: [] });
   });
 
   it("makes each call once", () => {
@@ -50,7 +50,7 @@ describe("turnCall", () => {
   });
 
   it("makes the near call within 80 m", () => {
-    expect(turnCall(route, 940, new Set(["1:far"]))).toEqual({ key: "1:near", text: "Tourne à droite sur Rue Haute." });
+    expect(turnCall(route, 940, new Set(["1:far"]))).toEqual({ key: "1:near", text: "Tourne à droite sur Rue Haute.", covers: [] });
   });
 
   it("skips a far call when already too close for it", () => {
@@ -60,7 +60,7 @@ describe("turnCall", () => {
   it("moves on once the maneuver is behind", () => {
     const said = new Set(["1:far", "1:near"]);
     expect(turnCall(route, 1020, said)).toBeNull();
-    expect(turnCall(route, 1250, said)).toEqual({ key: "2:far", text: "Dans 250 mètres, au rond-point, prends la 3e sortie." });
+    expect(turnCall(route, 1250, said)).toEqual({ key: "2:far", text: "Dans 250 mètres, au rond-point, prends la 3e sortie.", covers: [] });
   });
 
   it("chains two close maneuvers in the near call", () => {
@@ -68,7 +68,20 @@ describe("turnCall", () => {
     expect(turnCall(close, 440, new Set(["0:far"]))).toEqual({
       key: "0:near",
       text: "Tourne à gauche, puis tourne à droite sur Rue Basse.",
+      covers: ["1:far", "1:near"],
     });
+  });
+
+  it("does not call a chained maneuver again on its own", () => {
+    const close = [m(15, 500), m(10, 559)];
+    // Far: only the first turn is called; the second waits for "puis".
+    expect(turnCall(close, 220, new Set())?.key).toBe("0:far");
+    expect(turnCall(close, 221, new Set(["0:far"]))).toBeNull();
+    // Near call chains the second turn and settles its calls.
+    const near = turnCall(close, 420, new Set(["0:far"]));
+    expect(near?.covers).toEqual(["1:far", "1:near"]);
+    const said = new Set(["0:far", "0:near", ...(near?.covers ?? [])]);
+    for (const along of [421, 450, 500, 520, 550]) expect(turnCall(close, along, said)).toBeNull();
   });
 
   it("ignores maneuvers Ève does not announce", () => {

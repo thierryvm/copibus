@@ -202,7 +202,8 @@ function parseTurns(raw: unknown): TurnManeuver[] {
     const street = typeof m.street === "string" ? m.street : null;
     out.push(typeof m.exit === "number" ? { type: m.type, along: m.along, street, exit: m.exit } : { type: m.type, along: m.along, street });
   }
-  return out;
+  // turnCall walks them in order along the line.
+  return out.sort((a, b) => a.along - b.along);
 }
 
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
@@ -782,13 +783,19 @@ export default function Drive({
   // a muted voice or a full queue retries on the next tick. A simulation keeps
   // its own list, so it never silences the real drive.
   const turnsSaidRef = useRef(new Set<string>());
+  // A new simulation (or a replay) starts with every turn unsaid.
+  const simStart = sim?.t0 ?? null;
+  useEffect(() => {
+    if (simStart === null) return;
+    for (const k of turnsSaidRef.current) if (k.startsWith("sim:")) turnsSaidRef.current.delete(k);
+  }, [simStart]);
   useEffect(() => {
     if (otherDay || muted || turnAlong === null || !turns?.length) return;
     const prefix = `${sim ? "sim" : "road"}:${idx}:`;
     const said = new Set<string>();
     for (const k of turnsSaidRef.current) if (k.startsWith(prefix)) said.add(k.slice(prefix.length));
     const call = turnCall(turns, turnAlong, said);
-    if (call && say(call.text)) turnsSaidRef.current.add(prefix + call.key);
+    if (call && say(call.text)) for (const k of [call.key, ...call.covers]) turnsSaidRef.current.add(prefix + k);
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);

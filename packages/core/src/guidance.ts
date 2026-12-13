@@ -75,10 +75,35 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Index of the announced maneuver chained after `i` (within TURN_CHAIN_M), or null. */
+function chainedAfter(maneuvers: readonly TurnManeuver[], i: number): number | null {
+  const m = maneuvers[i];
+  if (!m) return null;
+  for (let j = i + 1; j < maneuvers.length; j++) {
+    const n = maneuvers[j];
+    if (!n || n.along - m.along > TURN_CHAIN_M) return null;
+    if (isAnnounced(n)) return j;
+  }
+  return null;
+}
+
+/** Whether maneuver `i` is the one chained after an earlier announced maneuver. */
+function chainedBefore(maneuvers: readonly TurnManeuver[], i: number): boolean {
+  for (let k = i - 1; k >= 0; k--) {
+    const p = maneuvers[k];
+    const m = maneuvers[i];
+    if (!p || !m || m.along - p.along > TURN_CHAIN_M) return false;
+    if (isAnnounced(p)) return chainedAfter(maneuvers, k) === i;
+  }
+  return false;
+}
+
 export interface TurnCall {
   /** Stable per leg: `${index}:far` or `${index}:near`. */
   key: string;
   text: string;
+  /** Other keys this call settles (a maneuver chained with "puis" needs no call of its own). */
+  covers: readonly string[];
 }
 
 /**
@@ -99,14 +124,21 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
     if (d <= TURN_NEAR_M) {
       const key = `${i}:near`;
       if (said.has(key)) continue;
-      const next = maneuvers.slice(i + 1).find((n) => n.along - m.along <= TURN_CHAIN_M && isAnnounced(n));
+      const j = chainedAfter(maneuvers, i);
+      const next = j === null ? undefined : maneuvers[j];
       const then = next ? maneuverPhrase(next) : null;
-      return { key, text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.` };
+      return {
+        key,
+        text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.`,
+        covers: then && j !== null ? [`${j}:far`, `${j}:near`] : [],
+      };
     }
     if (d < TURN_FAR_MIN_M) continue;
     const key = `${i}:far`;
     if (said.has(key)) continue;
-    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.` };
+    // Close behind another turn: it is called with that one ("…, puis …"), not on its own.
+    if (chainedBefore(maneuvers, i)) continue;
+    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.`, covers: [] };
   }
   return null;
 }

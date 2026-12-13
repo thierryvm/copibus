@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findCourseTrip, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
+import { findCourseTrip, findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -79,4 +79,23 @@ describe("every course of the shipped versions is in the TEC timetable", () => {
       expect(missing).toEqual([]);
     });
   }
+});
+
+describe("films of the shipped versions", () => {
+  it("only names films of the depot list, on a course of the film's own line", () => {
+    const wrong: string[] = [];
+    let seen = 0;
+    for (const v of versions) {
+      for (const e of v.entries) {
+        if (e.film === undefined) continue;
+        seen += 1;
+        const film = findFilm(e.film);
+        const line = e.course?.split("-")[0];
+        if (!film || e.kind !== "COM" || film.line !== line) wrong.push(`${v.id} ${e.course ?? e.start} ${e.film}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+    // The films read on the sheets are really shipped (201, 202, 204, 205, 207).
+    expect(seen).toBeGreaterThanOrEqual(40);
+  });
 });

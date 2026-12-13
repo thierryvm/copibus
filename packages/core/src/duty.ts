@@ -82,6 +82,10 @@ export interface DutyEntry {
   readonly course?: string;
   /** What the sheet or the driver adds: a precise pole, a yard entrance, a detour. */
   readonly note?: string;
+  /** Destination film number from the sheet's Observ column, e.g. "408" (see films.ts). */
+  readonly film?: string;
+  /** Route mention written on the sheet, e.g. "Banneux" for "via Banneux". */
+  readonly via?: string;
 }
 
 /** The depots a duty can start from. Banneux is the default when a version names none. */

@@ -67,6 +67,30 @@ describe("update watch", () => {
     expect(second.calls).toBe(1);
   });
 
+  it("ignores a repeated callback for the registration already watched", () => {
+    const { env, visibility, timers } = fakeEnv();
+    const watcher = createUpdateWatcher(env);
+    const reg = fakeRegistration();
+    watcher.watch(reg);
+    const [listener] = [...visibility];
+    watcher.watch(reg);
+    expect([...visibility]).toEqual([listener]);
+    expect(timers.size).toBe(1);
+  });
+
+  it("never lets a late callback from a replaced registration take over", () => {
+    const { env, visibility } = fakeEnv();
+    const watcher = createUpdateWatcher(env);
+    const older = fakeRegistration();
+    const newer = fakeRegistration();
+    watcher.watch(older);
+    watcher.watch(newer);
+    watcher.watch(older);
+    for (const l of visibility) l();
+    expect(older.calls).toBe(0);
+    expect(newer.calls).toBe(1);
+  });
+
   it("removes everything on stop", () => {
     const { env, visibility, timers } = fakeEnv();
     const watcher = createUpdateWatcher(env);

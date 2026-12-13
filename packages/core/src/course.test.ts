@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEPOT_ROUTES, findCourseTrip, parseCourse } from "./course.ts";
+import { DEPOT_ROUTES, findCourseTrip, parseCourse, routeLineCode } from "./course.ts";
 import { LINE_PACKAGE_FORMAT, type LinePackage, type Service } from "./network.ts";
 
 // Invented line and trips; the service shape mirrors the TEC feed.
@@ -115,7 +115,7 @@ describe("findCourseTrip", () => {
 
   it("never attaches a course to another route that shares the line number", () => {
     // Wallonia has four "65": only the depot's route may carry the course.
-    const other65 = line("65", "gr:tec:L0065-99999", [[0, 0, 25_200, 0, 0, "X1", "x1", "12"]]);
+    const other65 = line("65", "gr:tec:C0065-21267", [[0, 0, 25_200, 0, 0, "X1", "x1", "12"]]);
     const depot65 = line("65", R65, [[0, 0, 25_200, 0, 0, "B1", "d1", "12"]]);
     expect(findCourseTrip([other65], "65-12", MONDAY)).toEqual({ status: "unknown-line", line: "65" });
     const m = findCourseTrip([other65, depot65], "65-12", MONDAY, 25_200);
@@ -128,7 +128,36 @@ describe("findCourseTrip", () => {
   it("reports a line number outside the depot table as unknown", () => {
     const l10 = line("10", "gr:tec:L0010-11111", [[0, 0, 25_200, 0, 0, "B1", "t1", "5"]]);
     expect(findCourseTrip([l10], "10-5", MONDAY)).toEqual({ status: "unknown-line", line: "10" });
-    const m = findCourseTrip([l10], "10-5", MONDAY, undefined, { "10": "gr:tec:L0010-11111" });
+  });
+
+  it("selects the mapped route, not another route with the same number", () => {
+    // Wallonia has six "10": a custom table must pick its own, by route_id.
+    const other10 = line("10", "gr:tec:N0010-22222", [[0, 0, 25_200, 0, 0, "X1", "x1", "5"]]);
+    const l10 = line("10", "gr:tec:L0010-11111", [[0, 0, 25_200, 0, 0, "B1", "t1", "5"]]);
+    const m = findCourseTrip([other10, l10], "10-5", MONDAY, undefined, { "10": "gr:tec:L0010-11111" });
     expect(m.status).toBe("found");
+    if (m.status !== "found") return;
+    expect(m.trip.id).toBe("t1");
+    expect(m.pkg.route.id).toBe("gr:tec:L0010-11111");
+  });
+
+  it("keeps matching when TEC republishes a depot route under a new suffix", () => {
+    const refreshed = line("64", "gr:tec:L0064-30001", [[0, 0, 25_200, 0, 0, "B1", "n1", "12"]]);
+    const m = findCourseTrip([refreshed], "64-12", MONDAY);
+    expect(m.status).toBe("found");
+    if (m.status === "found") expect(m.trip.id).toBe("n1");
+  });
+
+  it("never takes another region's line with the same number for a depot line", () => {
+    // Real route_ids of the other "65" in the TEC feed.
+    const others = ["gr:tec:B0065-21803", "gr:tec:C0065-21267", "gr:tec:N2650-23199"].map((id) =>
+      line("65", id, [[0, 0, 25_200, 0, 0, "X1", `x-${id}`, "12"]]),
+    );
+    expect(findCourseTrip(others, "65-12", MONDAY)).toEqual({ status: "unknown-line", line: "65" });
+  });
+
+  it("reduces a route_id to its stable line code", () => {
+    expect(routeLineCode("gr:tec:L0065-24185")).toBe("gr:tec:L0065");
+    expect(routeLineCode("gr:tec:L0065")).toBe("gr:tec:L0065");
   });
 });

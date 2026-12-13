@@ -7,6 +7,11 @@
  * "10"), so the number is first turned into a route_id through a table limited
  * to the depot's lines. A package whose route_id is not that one never matches,
  * even when it shares the number.
+ *
+ * A TEC route_id is a stable line code plus a publication suffix
+ * ("gr:tec:L0065-24185"). The suffix can change when TEC republishes the
+ * feed, so routes are compared on the line code alone: a refreshed package
+ * keeps matching, and another "65" (B0065, C0065, N2650) still never does.
  */
 import { tripsOn, type LinePackage, type Trip } from "./network.ts";
 
@@ -22,6 +27,11 @@ export const DEPOT_ROUTES: Readonly<Record<string, string>> = Object.freeze({
   "362": "gr:tec:L0362-24188",
   "465": "gr:tec:L0465-24189",
 });
+
+/** The stable part of a route_id: everything before the publication suffix. */
+export function routeLineCode(routeId: string): string {
+  return routeId.replace(/-[0-9]+$/, "");
+}
 
 const COURSE = /^([0-9A-Za-z]+)-([0-9]+)$/;
 
@@ -62,7 +72,8 @@ export function findCourseTrip(
   const ref = parseCourse(course);
   if (!ref) return { status: "invalid-course" };
   const routeId = Object.hasOwn(routes, ref.line) ? routes[ref.line] : undefined;
-  const lines = routeId === undefined ? [] : packages.filter((p) => p.route.id === routeId);
+  const code = routeId === undefined ? undefined : routeLineCode(routeId);
+  const lines = code === undefined ? [] : packages.filter((p) => routeLineCode(p.route.id) === code);
   if (lines.length === 0) return { status: "unknown-line", line: ref.line };
 
   let hits: { trip: Trip; pkg: LinePackage }[] = [];

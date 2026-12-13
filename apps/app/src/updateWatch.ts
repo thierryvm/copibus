@@ -30,7 +30,9 @@ export const browserUpdateWatchEnv: UpdateWatchEnv = {
  *
  * The registration callback can fire more than once (hot reload, a new
  * registration), so each new watch first stops the previous one: listeners
- * and timers never pile up.
+ * and timers never pile up. A repeated callback for the registration already
+ * watched changes nothing, and once a registration has been replaced, a late
+ * callback for it is ignored: an older registration never takes over again.
  */
 /** The one thing the watch needs from a service worker registration. */
 export interface Updatable {
@@ -39,9 +41,16 @@ export interface Updatable {
 
 export function createUpdateWatcher(env: UpdateWatchEnv) {
   let stop: (() => void) | null = null;
+  let current: Updatable | null = null;
+  // Registrations that were watched and then replaced; never watched again.
+  const retired = new WeakSet<Updatable>();
   return {
     watch(registration: Updatable): void {
+      if (registration === current && stop !== null) return;
+      if (retired.has(registration)) return;
+      if (current !== null && current !== registration) retired.add(current);
       stop?.();
+      current = registration;
       const check = () => {
         if (!env.isVisible() || !env.isOnline()) return;
         // A failed check (network drop) is retried at the next resume or hour.

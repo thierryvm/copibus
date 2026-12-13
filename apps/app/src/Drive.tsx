@@ -33,6 +33,8 @@ import {
   isApproaching,
   pointAlong,
   projectOnLine,
+  lineLength,
+  turnCall,
   stepAt,
   activeStep,
   stopLabel,
@@ -47,6 +49,7 @@ import {
   type LatLon,
   type StopTime,
   type Connection,
+  type TurnManeuver,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
@@ -100,6 +103,8 @@ export interface DriveLeg extends DayLeg {
   readonly front?: string | null | undefined;
   /** Connections of the sheet for this course: shown and said as the bus nears their stop. */
   readonly connections?: readonly Connection[] | undefined;
+  /** Where the course's precomputed turns live in maneuvers.json (GTFS route id and pattern index). */
+  readonly turns?: { readonly routeId: string; readonly pattern: number } | undefined;
 }
 
 interface Fix {
@@ -181,6 +186,56 @@ export interface Deadhead {
   readonly status: string;
   readonly note: string | null;
   readonly line: readonly LatLon[];
+  /** Turns along `line` (metres), for Ève's turn-by-turn calls. */
+  readonly maneuvers: readonly TurnManeuver[];
+}
+
+/** Keeps only well-formed maneuvers from a downloaded file. */
+function parseTurns(raw: unknown): TurnManeuver[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TurnManeuver[] = [];
+  for (const item of raw as unknown[]) {
+    if (typeof item !== "object" || item === null) continue;
+    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown };
+    if (typeof m.type !== "number" || typeof m.along !== "number" || !Number.isFinite(m.along)) continue;
+    if (m.street !== null && m.street !== undefined && typeof m.street !== "string") continue;
+    const street = typeof m.street === "string" ? m.street : null;
+    out.push(typeof m.exit === "number" ? { type: m.type, along: m.along, street, exit: m.exit } : { type: m.type, along: m.along, street });
+  }
+  // turnCall walks them in order along the line.
+  return out.sort((a, b) => a.along - b.along);
+}
+
+/** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
+function useManeuvers(): ReadonlyMap<string, readonly TurnManeuver[]> {
+  const [map, setMap] = useState<ReadonlyMap<string, readonly TurnManeuver[]>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    fetch("/data/maneuvers.json")
+      .then((r) => (r.ok ? (r.json() as Promise<unknown>) : null))
+      .then((data) => {
+        if (!alive || typeof data !== "object" || data === null) return;
+        const lines = (data as { lines?: unknown }).lines;
+        if (typeof lines !== "object" || lines === null) return;
+        const out = new Map<string, readonly TurnManeuver[]>();
+        for (const [routeId, patterns] of Object.entries(lines as Record<string, unknown>)) {
+          if (typeof patterns !== "object" || patterns === null) continue;
+          for (const [pattern, value] of Object.entries(patterns as Record<string, unknown>)) {
+            if (typeof value !== "object" || value === null) continue;
+            const turns = parseTurns((value as { maneuvers?: unknown }).maneuvers);
+            if (turns.length > 0) out.set(`${routeId}:${pattern}`, turns);
+          }
+        }
+        setMap(out);
+      })
+      .catch(() => {
+        // Offline before the first visit: no turn calls until the file is cached.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return map;
 }
 
 /** The day's empty-run routes; missing or unreadable, the map draws a straight line. */
@@ -196,12 +251,13 @@ function useDeadheads(): ReadonlyMap<string, Deadhead> {
         if (typeof raw !== "object" || raw === null) return;
         const out = new Map<string, Deadhead>();
         for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-          const v = value as { status?: unknown; note?: unknown; polyline?: unknown };
+          const v = value as { status?: unknown; note?: unknown; polyline?: unknown; maneuvers?: unknown };
           if (typeof v.polyline !== "string") continue;
           out.set(key, {
             status: typeof v.status === "string" ? v.status : "unknown",
             note: typeof v.note === "string" ? v.note : null,
             line: decodePolyline(v.polyline, 6),
+            maneuvers: parseTurns(v.maneuvers),
           });
         }
         setMap(out);
@@ -290,6 +346,7 @@ export default function Drive({
     return driveSteps(legs, { stop: home, visits: depotVisits(entries, home) });
   }, [legs, entries, depot]);
   const deadheads = useDeadheads();
+  const maneuvers = useManeuvers();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -705,6 +762,43 @@ export default function Drive({
     return [];
   }, [step, deadheads]);
   const deadhead = step?.kind === "transfer" ? deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`) : undefined;
+
+  // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
+  // or deadhead (bus-profile route), and where the bus is along that same line.
+  const turns: readonly TurnManeuver[] | undefined =
+    leg?.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : deadhead?.maneuvers;
+  let turnAlong: number | null = null;
+  if (leg) turnAlong = along;
+  else if (deadhead && step?.kind === "transfer") {
+    if (sim) {
+      const span = step.end - step.start;
+      const t = span > 0 ? Math.min(1, Math.max(0, (nowSec - step.start) / span)) : 0;
+      turnAlong = lineLength(deadhead.line) * t;
+    } else if (fix && !rough) {
+      const p = projectOnLine(deadhead.line, fix.pos);
+      turnAlong = p && p.off <= OFF_ROUTE_M ? p.along : null;
+    }
+  }
+  // Each call (far, then near) is said once per maneuver, queued behind Ève;
+  // a muted voice or a full queue retries on the next tick. A simulation keeps
+  // its own list, so it never silences the real drive.
+  const turnsSaidRef = useRef(new Set<string>());
+  // A new simulation (or a replay) starts with every turn unsaid.
+  const simStart = sim?.t0 ?? null;
+  useEffect(() => {
+    if (simStart === null) return;
+    for (const k of turnsSaidRef.current) if (k.startsWith("sim:")) turnsSaidRef.current.delete(k);
+  }, [simStart]);
+  useEffect(() => {
+    if (otherDay || muted || turnAlong === null || !turns?.length) return;
+    const prefix = `${sim ? "sim" : "road"}:${idx}:`;
+    const said = new Set<string>();
+    for (const k of turnsSaidRef.current) if (k.startsWith(prefix)) said.add(k.slice(prefix.length));
+    const call = turnCall(turns, turnAlong, said);
+    if (call && say(call.text)) for (const k of [call.key, ...call.covers]) turnsSaidRef.current.add(prefix + k);
+    // turnAlong moves every tick; the maneuver list only changes with the step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
   const lineStops = useMemo(
     (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : []),
     [step],

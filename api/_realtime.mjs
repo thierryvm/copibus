@@ -220,7 +220,7 @@ function parseVehicleMonitoring(doc) {
     if (!route || !line || lat === void 0 || lon === void 0) continue;
     const framed = mvj.FramedVehicleJourneyRef;
     const trip = unref(framed?.DatedVehicleJourneyRef);
-    const vehicle = text(mvj.VehicleRef);
+    const vehicle = unref(mvj.VehicleRef);
     const bearing2 = num(mvj.Bearing);
     const destination = text(mvj.DestinationName);
     const delay = text(mvj.Delay);

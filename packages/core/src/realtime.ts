@@ -88,7 +88,7 @@ export function parseVehicleMonitoring(doc: unknown): LiveFeed {
     if (!route || !line || lat === undefined || lon === undefined) continue;
     const framed = mvj.FramedVehicleJourneyRef as Record<string, unknown> | undefined;
     const trip = unref(framed?.DatedVehicleJourneyRef);
-    const vehicle = text(mvj.VehicleRef);
+    const vehicle = unref(mvj.VehicleRef);
     const bearing = num(mvj.Bearing);
     const destination = text(mvj.DestinationName);
     const delay = text(mvj.Delay);

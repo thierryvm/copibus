@@ -6,7 +6,7 @@ const activity = (line: string, lat: number, lon: number, recorded: string, extr
   MonitoredVehicleJourney: {
     LineRef: `BE:BMC:Line:${line}:`,
     FramedVehicleJourneyRef: { DatedVehicleJourneyRef: "BE:BMC:VehicleJourney:trip_1:" },
-    VehicleRef: "V101620",
+    VehicleRef: "BE:BMC:Vehicle:V101620_1:",
     VehicleLocation: { Latitude: lat, Longitude: lon },
     ...extra,
   },
@@ -34,7 +34,7 @@ describe("realtime", () => {
     const f = parseVehicleMonitoring(doc);
     expect(f.at).toBe("2026-12-13T16:00:00+01:00");
     expect(f.vehicles).toHaveLength(3);
-    expect(f.vehicles[0]).toMatchObject({ line: "727", route: "gr_tec_L0727_24310", trip: "trip_1", vehicle: "V101620", delaySec: 120, destination: "Louveigné" });
+    expect(f.vehicles[0]).toMatchObject({ line: "727", route: "gr_tec_L0727_24310", trip: "trip_1", vehicle: "V101620_1", delaySec: 120, destination: "Louveigné" });
     expect(parseVehicleMonitoring(null).vehicles).toEqual([]);
   });
 

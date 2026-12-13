@@ -1,0 +1,317 @@
+import { useEffect, useRef } from "react";
+import {
+  dutyServices,
+  isoWeekdayOfYmd,
+  readableDays,
+  serviceVersionsOn,
+  sheetDayMask,
+  type DayCodeResult,
+  type DutyVersion,
+  type IsoWeekday,
+} from "@copibus/core";
+import { DAY_STATUS_LABELS, type DayStatus } from "./dayStatus.ts";
+import { DAY_CODE_LABELS, clock, saveDayService, saveDayVersion, savedOrPlannedService, savedVersionId, useDayChoices, ymdToDate } from "./data.ts";
+
+const dayMonth = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Whole days from `from` to `to` (YYYYMMDD), in local time. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((ymdToDate(to).getTime() - ymdToDate(from).getTime()) / 86_400_000);
+}
+
+/** "Aujourd'hui", "Demain", "Hier", "Dans 3 jours", "Il y a 2 jours". */
+export function relativeDay(ymd: string, todayYmd: string): string {
+  const n = daysBetween(todayYmd, ymd);
+  if (n === 0) return "Aujourd'hui";
+  if (n === 1) return "Demain";
+  if (n === -1) return "Hier";
+  return n > 0 ? `Dans ${n} jours` : `Il y a ${-n} jours`;
+}
+
+function toYmd(d: Date): string {
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The day `days` after (or before) a YYYYMMDD day, in local time. */
+export function shiftYmd(ymd: string, days: number): string {
+  const d = ymdToDate(ymd);
+  d.setDate(d.getDate() + days);
+  return toYmd(d);
+}
+
+/** Date with arrows: one tap per day, a tap on the date opens the phone's calendar. */
+export function DayNav({ ymd, todayYmd, onChange }: { ymd: string; todayYmd: string; onChange: (ymd: string) => void }) {
+  const rel = relativeDay(ymd, todayYmd);
+  return (
+    <div className="day-nav-wrap">
+      <div className="day-nav" role="group" aria-label="Changer de jour">
+        <button type="button" className="day-nav-arrow" aria-label="Jour précédent" onClick={() => onChange(shiftYmd(ymd, -1))}>
+          <Chevron dir="left" />
+        </button>
+        <label className="day-nav-date">
+          <span className="day-nav-long">{capitalize(dayMonth.format(ymdToDate(ymd)))}</span>
+          <span className={`day-nav-rel${ymd === todayYmd ? " is-today" : ""}`}>{rel}</span>
+          <input
+            type="date"
+            className="day-nav-input"
+            aria-label="Choisir une date"
+            value={`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`}
+            onChange={(e) => {
+              if (e.target.value) onChange(e.target.value.replaceAll("-", ""));
+            }}
+          />
+        </label>
+        <button type="button" className="day-nav-arrow" aria-label="Jour suivant" onClick={() => onChange(shiftYmd(ymd, 1))}>
+          <Chevron dir="right" />
+        </button>
+      </div>
+      {ymd !== todayYmd && (
+        <button type="button" className="link-btn" onClick={() => onChange(todayYmd)}>
+          Revenir à aujourd'hui
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Chevron({ dir }: { dir: "left" | "right" }) {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d={dir === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
+    </svg>
+  );
+}
+
+const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
+
+/** The day mask drawn as on the sheet: the version's days filled, the date's weekday outlined. */
+export function MaskCells({ days, weekday }: { days: readonly IsoWeekday[]; weekday: IsoWeekday }) {
+  return (
+    <span className="mask-cells" aria-hidden="true">
+      {LETTERS.map((l, i) => {
+        const d = (i + 1) as IsoWeekday;
+        return (
+          <span key={i} className={`mask-cell${days.includes(d) ? " is-on" : ""}${d === weekday ? " is-day" : ""}`}>
+            {l}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** "Dimanche · dimanche" reads badly: the day code alone when it already names the days. */
+export function versionLabel(version: DutyVersion): string {
+  const code = DAY_CODE_LABELS[version.dayCode];
+  const days = readableDays(version.days);
+  return capitalize(code.includes(days) ? code : `${code} · ${days}`);
+}
+
+/** "08:24 → 20:20" from the first entry to the end of the day; null when the sheet has neither. */
+export function versionHours(version: DutyVersion): string | null {
+  const start = version.entries[0];
+  const end = version.entries.find((e) => e.kind === "end") ?? version.entries.at(-1);
+  return start && end ? `${clock(start.start)} → ${clock(end.start)}` : null;
+}
+
+/** Breaks of the day, as "coupure 15:33 → 17:47". */
+export function versionBreaks(version: DutyVersion): string[] {
+  return version.entries.flatMap((e, i) => {
+    if (e.kind !== "break") return [];
+    const next = version.entries[i + 1];
+    return [`coupure ${clock(e.start)}${next ? ` → ${clock(next.start)}` : ""}`];
+  });
+}
+
+/**
+ * The day in one card: service, version, hours, day mask and what Copibus
+ * checked. A tap opens the sheet to change the service or the version.
+ */
+export function ServiceCard({
+  ymd,
+  service,
+  version,
+  status,
+  onOpen,
+}: {
+  ymd: string;
+  service: string | null;
+  version: DutyVersion | null;
+  status: DayStatus;
+  onOpen: () => void;
+}) {
+  const weekday = isoWeekdayOfYmd(ymd);
+  const hours = version ? versionHours(version) : null;
+  const breaks = version ? versionBreaks(version) : [];
+  const title = service === null ? "Pas encore de service" : `Service ${service}`;
+  const sub =
+    service === null
+      ? "Touche pour choisir le service de ce jour"
+      : version
+        ? versionLabel(version)
+        : status === "missing"
+          ? `Pas de version connue pour un ${dayMonth.format(ymdToDate(ymd)).split(" ")[0]}`
+          : "Version à vérifier";
+  return (
+    <button
+      type="button"
+      className={`svc-card svc-${status}`}
+      onClick={onOpen}
+      aria-label={`${title}. ${sub}. ${DAY_STATUS_LABELS[status]}. Toucher pour changer.`}
+    >
+      <span className="svc-top">
+        <span className="svc-title">{title}</span>
+        {service !== null && <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>}
+      </span>
+      <span className="svc-sub">{sub}</span>
+      {(hours || breaks.length > 0) && (
+        <span className="svc-hours">
+          {hours && <strong>{hours}</strong>}
+          {breaks.map((b) => (
+            <span key={b}> · {b}</span>
+          ))}
+        </span>
+      )}
+      <span className="svc-foot">
+        <MaskCells days={version?.days ?? []} weekday={weekday} />
+        {version && <span className="mask-text">{sheetDayMask(version.days)}</span>}
+        <span className="svc-change">{service === null ? "Choisir" : "Changer"}</span>
+      </span>
+    </button>
+  );
+}
+
+/** What the sheet says once a service is picked for the date. */
+function pickResult(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null) {
+  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  const weekdayName = dayMonth.format(ymdToDate(ymd)).split(" ")[0] ?? "";
+  const dayKind = day?.status === "known" ? DAY_CODE_LABELS[day.code] : weekdayName;
+  const only = onDay[0];
+  if (onDay.length === 1 && only) {
+    return { ok: true, title: `Version trouvée : ${versionLabel(only).toLowerCase()}`, text: `Masque ${sheetDayMask(only.days)}. Copibus la reprendra tout seul pour ce type de jour.` };
+  }
+  if (onDay.length > 1) {
+    return { ok: false, title: "Plusieurs versions possibles", text: "Copibus ne choisit pas à ta place : force la bonne version ci-dessous, d'après ta feuille." };
+  }
+  if (day === null || day.status === "unknown") {
+    return { ok: false, title: "Type de jour inconnu", text: "Les horaires TEC ne disent pas quel type de jour c'est. Fie-toi à ta feuille de service." };
+  }
+  const known = versions.filter((v) => v.service === service).map((v) => sheetDayMask(v.days));
+  return {
+    ok: false,
+    title: "Version pas encore connue",
+    text:
+      known.length > 0
+        ? `Copibus connaît le ${service} en ${known.join(", ")}, mais pas pour un jour comme celui-ci (${dayKind}). Un même numéro change beaucoup selon le jour : il ne devine jamais. Photographie la feuille au dépôt.`
+        : `Copibus ne connaît pas encore le ${service}. Photographie la feuille au dépôt.`,
+  };
+}
+
+/** Bottom sheet "Quel service ce jour-là ?": service, then Copibus's version or a missing-version alert. */
+export function ServiceSheet({
+  ymd,
+  versions,
+  day,
+  onClose,
+  onStorageError,
+}: {
+  ymd: string;
+  versions: readonly DutyVersion[];
+  day: DayCodeResult | null;
+  onClose: () => void;
+  onStorageError: (failed: boolean) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // Choices are read from storage on each render: re-render when one changes.
+  useDayChoices();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  const services = dutyServices(versions);
+  const chosen = savedOrPlannedService(versions, services, ymd);
+  const forcedId = savedVersionId(ymd);
+  const own = chosen === null ? [] : versions.filter((v) => v.service === chosen);
+  const result = chosen === null ? null : pickResult(versions, chosen, ymd, day);
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby="sheet-title"
+      onClose={onClose}
+      onClick={(e) => {
+        // A tap on the dimmed backdrop closes the sheet.
+        if (e.target === e.currentTarget) ref.current?.close();
+      }}
+    >
+      <div className="sheet-body">
+        <div className="sheet-head">
+          <div>
+            <p className="eyebrow eyebrow-plain">{capitalize(dayMonth.format(ymdToDate(ymd)))}</p>
+            <h2 id="sheet-title">Quel service ce jour-là&nbsp;?</h2>
+          </div>
+          <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
+            Fermer
+          </button>
+        </div>
+        <div className="sheet-grid" role="group" aria-label="Services">
+          {services.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="sheet-opt"
+              aria-pressed={chosen === s}
+              onClick={() => onStorageError(!saveDayService(ymd, s))}
+            >
+              {s}
+            </button>
+          ))}
+          <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={chosen === null} onClick={() => onStorageError(!saveDayService(ymd, null))}>
+            Aucun
+          </button>
+        </div>
+        {result && (
+          <div className={`sheet-result${result.ok ? " is-ok" : " is-warn"}`} role="status">
+            <p>
+              <strong>{result.title}</strong>
+            </p>
+            <p>{result.text}</p>
+          </div>
+        )}
+        {own.length > 0 && (
+          <details className="more" open={forcedId !== null || (result !== null && !result.ok && own.length > 1)}>
+            <summary>Forcer une version (d'après ta feuille)</summary>
+            <div className="version-picker" role="group" aria-label={`Version du service ${chosen}`}>
+              <button type="button" className="line-chip version-chip" aria-pressed={forcedId === null} onClick={() => onStorageError(!saveDayVersion(ymd, null))}>
+                <span>Auto</span>
+                <span className="chip-days">selon le jour</span>
+              </button>
+              {own.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="line-chip version-chip"
+                  aria-pressed={forcedId === v.id}
+                  onClick={() => onStorageError(!saveDayVersion(ymd, v.id))}
+                >
+                  <span>{sheetDayMask(v.days)}</span>
+                  <span className="chip-days">{versionLabel(v)}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
+        <button type="button" className={`btn btn-big${result === null || result.ok ? "" : " btn-ghost"}`} onClick={() => ref.current?.close()}>
+          {result === null || result.ok ? "Valider" : "Plus tard"}
+        </button>
+        <a className="sheet-lines" href="#/lines" onClick={() => ref.current?.close()}>
+          Ou lancer une ligne seule, n'importe quel jour
+        </a>
+      </div>
+    </dialog>
+  );
+}

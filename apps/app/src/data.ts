@@ -393,3 +393,55 @@ export function useStorageChanges(prefix: string): number {
   }, [prefix]);
   return version;
 }
+
+/** Fired in this tab when the driver changes a day's service or version (`storage` only reaches other tabs). */
+const CHOICE_EVENT = "copibus:choice";
+
+function announceChoice(): void {
+  window.dispatchEvent(new Event(CHOICE_EVENT));
+}
+
+/**
+ * Saves the service of a date (null forgets it) and resets that date's
+ * version to Copibus's choice: a version belongs to one service. False when
+ * the phone refused to store it.
+ */
+export function saveDayService(ymd: string, service: string | null): boolean {
+  const savedService = writeStorage(SERVICE_KEY_PREFIX + ymd, service);
+  const savedVersion = writeStorage(VERSION_KEY_PREFIX + ymd, null);
+  announceChoice();
+  return savedService && savedVersion;
+}
+
+/** Saves the version forced for a date, by its id; null lets Copibus choose. */
+export function saveDayVersion(ymd: string, id: string | null): boolean {
+  const saved = writeStorage(VERSION_KEY_PREFIX + ymd, id);
+  announceChoice();
+  return saved;
+}
+
+/** The version forced for a date, if any. */
+export function savedVersionId(ymd: string): string | null {
+  return readStorage(VERSION_KEY_PREFIX + ymd);
+}
+
+/**
+ * A number that grows whenever a day's service or version changes, in this
+ * tab or another one, so a view reads the saved choices again.
+ */
+export function useDayChoices(): number {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setVersion((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key.startsWith(SERVICE_KEY_PREFIX) || e.key.startsWith(VERSION_KEY_PREFIX)) bump();
+    };
+    window.addEventListener(CHOICE_EVENT, bump);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(CHOICE_EVENT, bump);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+  return version;
+}

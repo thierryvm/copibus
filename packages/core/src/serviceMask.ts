@@ -30,6 +30,17 @@ export function formatDayMask(days: readonly IsoWeekday[]): string {
   return mask;
 }
 
+/**
+ * The mask as the depot's sheets print it: trailing days off are dropped, but
+ * never below five positions. [1, 2, 4, 5] gives "12*45", [3] gives "**3**",
+ * [7] gives "******7".
+ */
+export function sheetDayMask(days: readonly IsoWeekday[]): string {
+  const full = formatDayMask(days);
+  const trimmed = full.replace(/\*+$/, "");
+  return trimmed.length >= 5 ? trimmed : full.slice(0, 5);
+}
+
 const SHORT_DAY_NAMES = ["lu", "ma", "me", "je", "ve", "sa", "di"] as const;
 
 /** French short names of the days, in weekday order: [1, 2, 4, 5] gives "lu ma je ve". */

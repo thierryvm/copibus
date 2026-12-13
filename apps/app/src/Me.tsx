@@ -3,6 +3,7 @@ import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, ver
 import { NIGHT_END_HOUR } from "./useToday.ts";
 import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
+import { GuideCard } from "./Guide.tsx";
 import { planningHistoryCsv, restorePlanningHistoryCsv } from "./planning.ts";
 import { versionLabel } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
@@ -367,6 +368,7 @@ export function Me() {
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
+      <GuideCard />
       <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
       <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
 

@@ -1,0 +1,138 @@
+import { useFlag } from "./settings.ts";
+
+/**
+ * Step-by-step guide in Moi, for drivers who open Copibus for the first time.
+ * Keep it in step with the app: each new option that a driver must do once
+ * gets its step here (Thierry, 13/12/2026). Works the same on iPhone and Android.
+ */
+export interface GuideStep {
+  /** Stable id: the "done" tick is remembered under it. */
+  readonly id: string;
+  readonly title: string;
+  /** What to do, in plain words, one sentence per line. */
+  readonly lines: readonly string[];
+  /** Where to do it in the app. */
+  readonly go?: { readonly href: string; readonly label: string };
+}
+
+export const GUIDE: readonly GuideStep[] = [
+  {
+    id: "install",
+    title: "Mettre Copibus sur l'écran d'accueil",
+    lines: [
+      "iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ».",
+      "Android (Chrome) : menu ⋮ en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+      "Ouvre ensuite toujours Copibus depuis cette icône : c'est là que tes données sont gardées.",
+    ],
+  },
+  {
+    id: "depot",
+    title: "Choisir ton dépôt",
+    lines: ["Dans Moi, en haut : « Je pars du dépôt de… ». Banneux par défaut."],
+    go: { href: "#/me", label: "Voir en haut de Moi" },
+  },
+  {
+    id: "planning",
+    title: "Donner ton planning de la semaine",
+    lines: [
+      "Dans l'appli Keolis, ouvre « Mon planning » et fais une capture d'écran.",
+      "Dans Semaine, appuie sur « Choisir la capture de Mon planning », vérifie la liste, puis « C'est bon, enregistrer ».",
+      "Refais-le dès que ton planning change : l'ancien est gardé dans l'historique.",
+    ],
+    go: { href: "#/week", label: "Aller à Semaine" },
+  },
+  {
+    id: "versions",
+    title: "Vérifier que chaque service est connu",
+    lines: [
+      "Dans Semaine, un jour en ambre « version manquante » veut dire que Copibus n'a pas encore la feuille de ce service pour ce type de jour.",
+      "Un collègue du même dépôt l'a peut-être déjà : sinon, photographie la farde (étape suivante).",
+    ],
+    go: { href: "#/week", label: "Aller à Semaine" },
+  },
+  {
+    id: "scanner",
+    title: "Ajouter une feuille de service qui manque",
+    lines: [
+      "Dans Scanner, prends les pages de la farde ou de « Mon planning » (détail du jour), dans l'ordre.",
+      "Copibus lit sur le téléphone, compare aux horaires TEC et montre en ambre ce qui diffère.",
+      "Un champ illisible bloque l'enregistrement : reprends la photo plus nette.",
+    ],
+    go: { href: "#/scan", label: "Aller au Scanner" },
+  },
+  {
+    id: "prepare",
+    title: "Préparer ta journée",
+    lines: ["Dans Aujourd'hui, avec du réseau (Wi-Fi à la maison) : « Préparer ma journée ». Carte, tracés et voix restent alors disponibles sans réseau."],
+    go: { href: "#/today", label: "Aller à Aujourd'hui" },
+  },
+  {
+    id: "drive",
+    title: "Conduire avec Ève",
+    lines: [
+      "Dans Aujourd'hui, lance le mode conduite : la prochaine étape en grand, la carte, et Ève qui annonce arrêts, départs et correspondances.",
+      "Quand une correspondance approche, Copibus montre où est le bus du collègue, s'il roule avec sa position.",
+    ],
+    go: { href: "#/today", label: "Aller à Aujourd'hui" },
+  },
+  {
+    id: "history",
+    title: "Garder ton historique",
+    lines: [
+      "Dans Moi, « Historique de mes plannings » : « Exporter » de temps en temps (tableur, à ranger dans Fichiers ou Drive).",
+      "Sur l'ordinateur, « Reprendre un fichier d'historique » pour le retrouver là aussi.",
+    ],
+    go: { href: "#/me", label: "Voir plus bas dans Moi" },
+  },
+];
+
+const KEY = (id: string) => `copibus.guide.${id}`;
+
+function Step({ step, n }: { step: GuideStep; n: number }) {
+  const [done, setDone] = useFlag(KEY(step.id));
+  return (
+    <li className={`guide-step${done ? " is-done" : ""}`}>
+      <details>
+        <summary>
+          <span className="guide-num" aria-hidden="true">
+            {done ? "✓" : n}
+          </span>
+          <span>{step.title}</span>
+        </summary>
+        <div className="guide-body">
+          {step.lines.map((l) => (
+            <p key={l} className="small">
+              {l}
+            </p>
+          ))}
+          <div className="plan-actions">
+            {step.go && (
+              <a className="btn btn-ghost" href={step.go.href}>
+                {step.go.label}
+              </a>
+            )}
+            <button type="button" className="btn" onClick={() => setDone(!done)}>
+              {done ? "À refaire" : "C'est fait"}
+            </button>
+          </div>
+        </div>
+      </details>
+    </li>
+  );
+}
+
+export function GuideCard() {
+  return (
+    <details className="card me-card guide">
+      <summary>
+        <strong>Guide : bien démarrer avec Copibus</strong>
+      </summary>
+      <p className="muted small">Pas à pas, dans l'ordre. Touche une étape pour la voir ; coche-la quand c'est fait.</p>
+      <ol className="guide-steps" role="list">
+        {GUIDE.map((s, i) => (
+          <Step key={s.id} step={s} n={i + 1} />
+        ))}
+      </ol>
+    </details>
+  );
+}

@@ -40,7 +40,8 @@ describe("depot list", () => {
   it("lets the driver choose only the depots Copibus can drive from", async () => {
     const { DEPOT_LIST } = await import("./Me.tsx");
     const { DEPOTS } = await import("@copibus/core");
-    expect(DEPOT_LIST.filter((d) => d.ready).map((d) => d.id)).toEqual([...DEPOTS]);
+    expect(DEPOT_LIST.map((d) => d.id)).toEqual([...DEPOTS]);
+    expect(DEPOT_LIST.filter((d) => d.ready).map((d) => d.id)).toEqual(["Banneux", "Sprimont"]);
     expect(DEPOT_LIST.map((d) => d.name)).toContain("Flémalle");
   });
 });

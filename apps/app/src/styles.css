@@ -693,3 +693,14 @@ h2, h3 { font-family: var(--font-display); }
 .paste-plan .btn { margin: 8px 8px 8px 0; }
 .paste-plan textarea { display: block; width: 100%; box-sizing: border-box; overflow-wrap: anywhere; margin-top: 4px; font: inherit; font-size: 16px; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .alert-text { color: var(--warn, #ffb547); }
+.plan-update-title { font-size: 1.05rem; margin: 0 0 8px; }
+.plan-steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+.plan-pick { justify-content: center; position: relative; }
+.plan-review { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.plan-review-day { display: inline-block; min-width: 7.5em; color: var(--muted); }
+.plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.plan-update .paste-plan { margin-top: 12px; }
+.history-table-wrap { max-height: 50vh; overflow: auto; margin: 8px 0; }
+.history-table { width: 100%; border-collapse: collapse; }
+.history-table th, .history-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.history-table tr.muted td { color: var(--muted); text-decoration: line-through; }

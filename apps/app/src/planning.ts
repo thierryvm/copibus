@@ -11,7 +11,7 @@
  * version itself and says when it is missing. The planning hours are shown
  * only while no version gives the real ones.
  */
-import { isoWeekdayOfYmd } from "@copibus/core";
+import { isoWeekdayOfYmd, type WeekScreenDay } from "@copibus/core";
 import { readStorage, saveDayService, writeStorage } from "./data.ts";
 
 export const PLAN_KEY_PREFIX = "copibus.plan.";
@@ -244,4 +244,86 @@ export function takeImportedCount(): number | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Saves the days read from screenshots of Mon planning (OCR on the phone): the
+ * main way in, the link staying for whoever receives one. Same window and same
+ * history as a link: a replaced day goes to the log.
+ */
+export function importPlanningDays(read: readonly WeekScreenDay[], today: string): PlanningImport {
+  const days = new Map<string, PlanDay>();
+  for (const d of read) {
+    if (!withinWindow(d.ymd, today)) continue;
+    days.set(d.ymd, "off" in d ? { off: d.off } : { service: d.service, start: d.start, end: d.end });
+  }
+  const saved = applyPlanning(days);
+  const last = saved > 0 ? ([...days.keys()].sort().at(-1) ?? null) : null;
+  return { found: days.size, saved, last };
+}
+
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ";") {
+      cells.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  cells.push(cur);
+  return cells;
+}
+
+const CLOCK = /^\d{2}:\d{2}$/;
+
+/**
+ * Takes back a history file made by planningHistoryCsv on another device (the
+ * phone's file opened on the PC): days this device does not know are added,
+ * older plannings join the day's log. A day already here is never overwritten;
+ * a different "current" planning from the file is kept in the log instead.
+ * Returns how many entries were added.
+ */
+export function restorePlanningHistoryCsv(text: string): number {
+  let added = 0;
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).slice(1);
+  for (const line of lines.slice(0, 5000)) {
+    const [date = "", service = "", start = "", end = "", , received = "", state = ""] = parseCsvLine(line.trim());
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
+    if (!m || !/^[A-Za-z0-9]{1,8}$/.test(service)) continue;
+    const ymd = `${m[3]}${m[2]}${m[1]}`;
+    try {
+      isoWeekdayOfYmd(ymd);
+    } catch {
+      continue;
+    }
+    const day: PlanDay = /^\d+$/.test(service)
+      ? { service, start: CLOCK.test(start) ? start : null, end: CLOCK.test(end) ? end : null }
+      : { off: service.toUpperCase() };
+    const replacedAt = /^remplacé le (\d{4}-\d{2}-\d{2})$/.exec(state)?.[1];
+    const receivedAt = /^\d{4}-\d{2}-\d{2}$/.test(received) ? received : null;
+    const current = readPlanDay(ymd);
+    if (state === "actuel" && current === null) {
+      if (writeStorage(PLAN_KEY_PREFIX + ymd, JSON.stringify({ ...day, received: receivedAt ? `${receivedAt}T00:00:00.000Z` : new Date().toISOString() }))) {
+        if (saveDayService(ymd, "service" in day ? day.service : null)) added += 1;
+      }
+      continue;
+    }
+    if (current !== null && state === "actuel" && sameDay(day, current)) continue;
+    const when = replacedAt ?? receivedAt ?? "";
+    const log = readPlanLog(ymd);
+    if (log.some((e) => e.replaced.slice(0, 10) === when && sameDay(e.day, day))) continue;
+    const next = [...log, { replaced: when ? `${when}T00:00:00.000Z` : "", day }].sort((a, b) => a.replaced.localeCompare(b.replaced)).slice(-MAX_LOG);
+    if (writeStorage(PLAN_LOG_PREFIX + ymd, JSON.stringify(next))) added += 1;
+  }
+  return added;
 }

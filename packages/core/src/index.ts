@@ -111,3 +111,4 @@ export {
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
 export { spokenText, spokenPlace, PRONUNCIATIONS } from "./pronunciation.ts";
+export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";

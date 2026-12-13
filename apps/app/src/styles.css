@@ -794,3 +794,30 @@ h2, h3 { font-family: var(--font-display); }
 /* A link styled as a button: same box as a <button>, label centred, no underline. */
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box; }
 a.btn-big { display: flex; }
+
+/* Mes heures (Moi) */
+.hours-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hours-month-name { font-family: var(--font-display); font-size: 1.15rem; text-transform: capitalize; }
+.btn-small { min-height: 44px; min-width: 44px; padding: 6px 12px; }
+.hours-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.hours-totals div { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; }
+.hours-totals dt { font-size: 0.8rem; color: var(--sub); }
+.hours-totals dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
+.hours-totals div:first-child dd { color: var(--accent); }
+.hours-missing { color: var(--warn-text); font-weight: 600; }
+.hours-week { border-top: 1px solid var(--line); padding-top: 6px; }
+.hours-week summary { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; cursor: pointer; min-height: 44px; }
+.hours-week-fig { font-weight: 700; }
+.hours-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--badge); overflow: hidden; }
+.hours-bar span { display: block; height: 100%; background: var(--accent); }
+.hours-days { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.hours-day { background: var(--surface-2); border-radius: 12px; padding: 6px 10px; }
+.hours-day.is-sunday { border-left: 4px solid var(--pause); }
+.hours-day-line { display: grid; grid-template-columns: 3.2em auto 1fr auto; gap: 8px; align-items: center; }
+.hours-day-name { color: var(--sub); }
+.hours-day-figs { display: grid; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.hours-source { margin: 0; }
+.hours-edit { display: grid; gap: 8px; margin-top: 8px; }
+.hours-fields { display: flex; gap: 12px; }
+.hours-fields label { display: grid; gap: 4px; font-weight: 600; }
+.hours-fields input { width: 6.5em; font: inherit; font-size: 16px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }

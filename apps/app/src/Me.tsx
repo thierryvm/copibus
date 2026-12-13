@@ -5,6 +5,8 @@ import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { GuideCard } from "./Guide.tsx";
 import { planningHistoryCsv, restorePlanningHistoryCsv } from "./planning.ts";
+import { HoursCard } from "./Hours.tsx";
+import { dayHours } from "./hours.ts";
 import { versionLabel } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
@@ -212,7 +214,7 @@ function readableKeys(): string[] | null {
   }
 }
 
-function PlanningHistoryCard() {
+function PlanningHistoryCard({ versions }: { versions: readonly DutyVersion[] }) {
   const [note, setNote] = useState<string | null>(null);
   const [rows, setRows] = useState<string[][] | null>(null);
 
@@ -222,7 +224,11 @@ function PlanningHistoryCard() {
       setNote("L'appareil refuse de lire ses données (navigation privée ?).");
       return null;
     }
-    const got = planningHistoryCsv(keys);
+    const hhmm = (m: number | null) => (m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    const got = planningHistoryCsv(keys, (ymd) => {
+      const h = dayHours(versions, ymd);
+      return h && h.work !== null ? { work: hhmm(h.work), duty: hhmm(h.duty), source: h.source === "planning" ? "Mon planning" : "fiche du service" } : null;
+    });
     if (got.days === 0) {
       setNote("Aucun planning sur cet appareil pour l'instant. Les plannings restent sur l'appareil qui les a reçus : pour les voir ici, reprends le fichier du téléphone (en bas).");
       return null;
@@ -372,6 +378,9 @@ export function Me() {
       <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
       <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
 
+      <h2 className="me-title">Mes heures</h2>
+      <HoursCard versions={duties.state === "ok" ? duties.versions : []} todayYmd={todayYmd} />
+
       <h2 className="me-title">Mes services connus</h2>
       {duties.state === "ok" ? (
         <ul className="me-list" role="list">
@@ -457,7 +466,7 @@ export function Me() {
           <p>Le téléphone refuse de garder ton fichier (navigation privée ?).</p>
         </div>
       )}
-      <PlanningHistoryCard />
+      <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
       <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
       <div className="card me-card">
         <p className="small">

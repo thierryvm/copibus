@@ -50,6 +50,12 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(file(version({ home: "Paris" })))).toThrow("versions[0].home");
   });
 
+  it("keeps the working time and TD of the sheet, and refuses odd ones", () => {
+    const [v] = parseDutyFile(file(version({ workTime: "07:58", dutyTime: "09:19" })));
+    expect([v?.workTime, v?.dutyTime]).toEqual(["07:58", "09:19"]);
+    expect(() => parseDutyFile(file(version({ workTime: "7h58" })))).toThrow(/workTime/);
+    expect(() => parseDutyFile(file(version({ workTime: "09:19", dutyTime: "07:58" })))).toThrow(/dutyTime/);
+  });
   it("refuses a depot it does not know", () => {
     expect(() => parseDutyFile(file(version({ depot: "Liège" })))).toThrow("versions[0].depot");
   });

@@ -137,6 +137,17 @@ export interface DutyVersion {
    * and adds only what is missing.
    */
   readonly home?: Depot;
+  /**
+   * Working time of the day, "HH:MM": the sheet's « Temps de travail », which
+   * Mon planning shows as TTE. Unpaid waits are left out; each wait at a
+   * terminus counts 15 minutes.
+   */
+  readonly workTime?: string;
+  /**
+   * Mon planning's TD, "HH:MM": the working time plus the parking premium
+   * (« prime de stationnement »), when the sheet or the planning gives it.
+   */
+  readonly dutyTime?: string;
   readonly entries: readonly DutyEntry[];
 }
 

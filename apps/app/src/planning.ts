@@ -142,28 +142,36 @@ function csvCell(value: string): string {
   return /[;"\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function csvRow(ymd: string, day: PlanDay, received: string, state: string): string {
+function csvRow(ymd: string, day: PlanDay, received: string, state: string, hours: readonly string[] = ["", "", ""]): string {
   const date = `${ymd.slice(6, 8)}/${ymd.slice(4, 6)}/${ymd.slice(0, 4)}`;
-  if ("off" in day) return [date, day.off, "", "", "", received, state].map(csvCell).join(";");
+  if ("off" in day) return [date, day.off, "", "", "", received, state, "", "", ""].map(csvCell).join(";");
   const a = minutesOf(day.start);
   let b = minutesOf(day.end);
   if (a !== null && b !== null && b < a) b += 24 * 60;
   const span = a !== null && b !== null ? `${String(Math.floor((b - a) / 60)).padStart(2, "0")}:${String((b - a) % 60).padStart(2, "0")}` : "";
-  return [date, day.service, day.start ?? "", day.end ?? "", span, received, state].map(csvCell).join(";");
+  return [date, day.service, day.start ?? "", day.end ?? "", span, received, state, ...hours].map(csvCell).join(";");
+}
+
+/** A day's TTE, TD and where they come from, for the history file. */
+export interface CsvHours {
+  readonly work: string;
+  readonly duty: string;
+  readonly source: string;
 }
 
 /** Every planning day kept on this phone, oldest first, as a spreadsheet file (semicolons, for Excel in French). */
-export function planningHistoryCsv(keys: readonly string[]): { csv: string; days: number } {
+export function planningHistoryCsv(keys: readonly string[], hoursOf: (ymd: string) => CsvHours | null = () => null): { csv: string; days: number } {
   const ymds = keys
     .filter((k) => k.startsWith(PLAN_KEY_PREFIX) && /^\d{8}$/.test(k.slice(PLAN_KEY_PREFIX.length)))
     .map((k) => k.slice(PLAN_KEY_PREFIX.length))
     .sort();
-  const rows = ["Date;Service;Début;Fin;Amplitude;Reçu le;État"];
+  const rows = ["Date;Service;Début;Fin;Amplitude;Reçu le;État;TTE;TD;Source des heures"];
   for (const ymd of ymds) {
     for (const old of readPlanLog(ymd)) rows.push(csvRow(ymd, old.day, "", `remplacé le ${old.replaced.slice(0, 10)}`));
     const day = readPlanDay(ymd);
     const raw = readStorage(PLAN_KEY_PREFIX + ymd);
-    if (day) rows.push(csvRow(ymd, day, (raw && receivedOf(raw)?.slice(0, 10)) ?? "", "actuel"));
+    const h = day && "service" in day ? hoursOf(ymd) : null;
+    if (day) rows.push(csvRow(ymd, day, (raw && receivedOf(raw)?.slice(0, 10)) ?? "", "actuel", h ? [h.work, h.duty, h.source] : undefined));
   }
   return { csv: "\uFEFF" + rows.join("\r\n") + "\r\n", days: ymds.length };
 }

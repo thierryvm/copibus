@@ -72,6 +72,33 @@ describe("shipped duties.json", () => {
     ]);
   });
 
+  it("keeps the Saturday 202 as on the paper sheet, with its two connections", () => {
+    const saturday = versions.filter((v) => v.service === "202" && v.dayCode === "SA");
+    expect(saturday.map((v) => [v.id, v.days])).toEqual([["202-NT6", [6]]]);
+    const entries = saturday.flatMap((v) => v.entries);
+    expect(entries.map((e) => [e.start, e.kind, e.vehicle, e.course ?? null])).toEqual([
+      ["08:26", "other", null, null],
+      ["08:36", "HLP", "505046", null],
+      ["08:51", "COM", "505046", "265-219"],
+      ["09:18", "COM", "505046", "265-222"],
+      ["09:47", "HLP", "505046", null],
+      ["10:07", "break", null, null],
+      ["11:55", "other", null, null],
+      ["12:05", "HLP", "505047", null],
+      ["12:06", "COM", "505047", "64-8"],
+      ["13:20", "COM", "505047", "64-7"],
+      ["15:07", "COM", "505047", "64-12"],
+      ["16:20", "COM", "505047", "65-29"],
+      ["17:35", "COM", "505047", "65-40"],
+      ["19:00", "COM", "505047", "64-15"],
+      ["19:40", "HLP", "505047", null],
+      ["19:51", "end", null, null],
+    ]);
+    // The sheet's connections travel with the course Ève announces.
+    expect(entries.find((e) => e.course === "265-222")?.note).toContain("10 h 06 avec la ligne 65");
+    expect(entries.find((e) => e.course === "65-29")?.note).toContain("17 h 15 avec la ligne 265");
+  });
+
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
     const sunday = versions.find((v) => v.id === "201-NT7");
     const holiday = versions.find((v) => v.id === "201-NT7-FE");

@@ -34,6 +34,8 @@ import {
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
+import { FixPanel } from "./FixPanel.tsx";
+import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
 import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
@@ -314,7 +316,13 @@ function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
  * found in the TEC timetable (see `courseMatches`).
  */
 function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: readonly (CourseMatch | null)[]; ymd: string }) {
-  const entries = version.entries;
+  // The driver's own corrections (film, platform, note) lie over the sheet.
+  const fixTick = useCorrections();
+  const fixes = useMemo(() => readCorrections(version.id, version.entries),
+    // fixTick: re-read when a correction is saved or removed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version, fixTick]);
+  const entries = useMemo(() => applyCorrections(version.entries, fixes), [version, fixes]);
   const changes = useMemo(() => new Map(vehicleChanges(entries).map((c) => [c.index, c])), [entries]);
   const [driving, setDriving] = useState(false);
   // One step open at a time: the one under way today, the first one otherwise.
@@ -425,6 +433,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             {badge && <span className={badge.className}>{badge.text}</span>}
             <span className="step-summary">{summary}</span>
             {flags.length > 0 && <span className="step-alert">⚠ {flags.join(" · ")}</span>}
+            {fixes.has(i) && <span className="step-fixed">✎ Corrigé par toi</span>}
           </span>
           <span className="step-chevron" aria-hidden="true" />
         </button>
@@ -463,6 +472,9 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             </p>
           )}
           {entry.note && !onTheSpot && <p className="note">{entry.note}</p>}
+          {entry.kind !== "end" && entry.kind !== "break" && (
+            <FixPanel versionId={version.id} index={i} sheet={version.entries[i] ?? entry} fix={fixes.get(i) ?? null} />
+          )}
           {entry.connections?.map((c) => (
             <p key={`${c.at}-${c.line}-${c.trip ?? ""}`} className="note connection-note">
               <strong>Correspondance</strong> · {connectionLabel(c)}

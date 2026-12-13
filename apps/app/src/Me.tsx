@@ -25,6 +25,7 @@ import {
   type Duties,
   type Network,
 } from "./data.ts";
+import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 
 export function ImportCard({
   duties,
@@ -348,6 +349,54 @@ function PlanningHistoryCard({ versions }: { versions: readonly DutyVersion[] })
   );
 }
 
+/** The driver's corrections of courses: how many, and a file to keep them. */
+function CorrectionsCard() {
+  useCorrections();
+  const list = allCorrections();
+  const [note, setNote] = useState<string | null>(null);
+  const exportFile = async () => {
+    const name = `copibus-corrections-${new Date().toISOString().slice(0, 10)}.csv`;
+    const file = new File([correctionsCsv(list)], name, { type: "text/csv" });
+    const phone = window.matchMedia("(pointer: coarse)").matches;
+    if (phone && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Mes corrections Copibus" });
+        setNote(`${list.length} correction${list.length > 1 ? "s" : ""} dans le fichier.`);
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    setNote(`${list.length} correction${list.length > 1 ? "s" : ""} dans le fichier.`);
+  };
+  return (
+    <div className="card me-card">
+      <p>
+        <strong>Mes corrections</strong>
+      </p>
+      <p className="muted small">
+        {list.length === 0
+          ? "Aucune pour l'instant. Une girouette, un quai ou une consigne faux sur la feuille ? Dans Aujourd'hui, ouvre l'étape et touche « Corriger »."
+          : `${list.length} correction${list.length > 1 ? "s" : ""} gardée${list.length > 1 ? "s" : ""} sur ce téléphone. Les heures et les arrêts restent ceux du TEC.`}
+      </p>
+      {list.length > 0 && (
+        <button type="button" className="btn btn-ghost" onClick={() => void exportFile()}>
+          Exporter mes corrections (tableur)
+        </button>
+      )}
+      {note && <p className="small" role="status">{note}</p>}
+    </div>
+  );
+}
+
 export function Me() {
   const { setRaw, duties, added, standalone, imported, importInvalid } = useDuties();
   // Days prepared in another tab show up here.
@@ -467,6 +516,7 @@ export function Me() {
         </div>
       )}
       <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
+      <CorrectionsCard />
       <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
       <div className="card me-card">
         <p className="small">

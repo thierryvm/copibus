@@ -119,6 +119,17 @@ describe("protocol", () => {
     });
     expect((await handleMcp(req, ctx())).status).toBe(413);
   });
+  it("counts bytes, not characters, against the body limit", async () => {
+    // 40 000 two-byte characters: under 64 Ki characters, over 64 KiB.
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { pad: "é".repeat(40_000) } });
+    const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body: big });
+    expect((await handleMcp(req, ctx())).status).toBe(413);
+  });
+  it("still reads a small multibyte body", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { note: "Liège Guillemins" } });
+    const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body });
+    expect((await handleMcp(req, ctx())).status).toBe(200);
+  });
   it("refuses an oversized body sent without its length", async () => {
     const big = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { pad: "x".repeat(70 * 1024) } });
     const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body: big });
@@ -135,14 +146,23 @@ describe("rate limit", () => {
     expect(limit("b", 2_000)).toBe(0);
     expect(limit("a", 60_000)).toBe(0);
   });
-  it("forgets the oldest client when full", () => {
+  it("never evicts a running window, so flooding cannot reset a throttled client", () => {
     const limit = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 2 });
     limit("a", 0);
+    expect(limit("a", 0)).toBe(60);
+    limit("b", 1_000);
+    // Full of running windows: the newcomer waits instead of pushing "a" out.
+    expect(limit("c", 2_000)).toBe(58);
+    expect(limit("a", 2_000)).toBe(58);
+  });
+  it("makes room by dropping expired windows first", () => {
+    const limit = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 2 });
     limit("a", 0);
-    limit("b", 0);
-    limit("c", 0);
-    // "a" was dropped to make room, so it starts a fresh window.
-    expect(limit("a", 10)).toBe(0);
+    limit("b", 30_000);
+    limit("b", 30_000);
+    // "a" expired at 60 s: "c" takes its place, "b" stays throttled.
+    expect(limit("c", 61_000)).toBe(0);
+    expect(limit("b", 61_000)).toBe(29);
   });
   it("answers 429 after too many wrong tokens", async () => {
     const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 10 });

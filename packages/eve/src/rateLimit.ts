@@ -7,7 +7,11 @@ export interface RateLimitOptions {
   /** Requests allowed per window and per client. */
   readonly limit: number;
   readonly windowMs: number;
-  /** Clients remembered at most; the oldest window is dropped first. */
+  /**
+   * Clients remembered at most. Expired windows are dropped first; when every
+   * remembered window is still running, a new client is told to wait instead of
+   * evicting someone, so a throttled source cannot reset itself by flooding.
+   */
   readonly maxClients: number;
 }
 
@@ -21,8 +25,16 @@ export function createRateLimiter({ limit, windowMs, maxClients }: RateLimitOpti
     if (!current || nowMs - current.start >= windowMs) {
       windows.delete(client);
       if (windows.size >= maxClients) {
-        const oldest = windows.keys().next();
-        if (!oldest.done) windows.delete(oldest.value);
+        // Windows are kept in start order, so expired ones sit at the front.
+        for (const [key, w] of windows) {
+          if (nowMs - w.start < windowMs) break;
+          windows.delete(key);
+        }
+      }
+      if (windows.size >= maxClients) {
+        const oldest = windows.values().next();
+        const ends = oldest.done ? nowMs + windowMs : oldest.value.start + windowMs;
+        return Math.max(1, Math.ceil((ends - nowMs) / 1000));
       }
       windows.set(client, { start: nowMs, count: 1 });
       return 0;

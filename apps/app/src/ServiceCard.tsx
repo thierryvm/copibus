@@ -185,11 +185,19 @@ export function ServiceCard({
   );
 }
 
-/** What the sheet says once a service is picked for the date. */
-function pickResult(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null) {
-  const onDay = serviceVersionsOn(versions, service, ymd, day);
+/** What the sheet says once a service is picked for the date, or a version forced. */
+export function pickResult(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null, forced: DutyVersion | null) {
+  if (forced) {
+    return {
+      ok: true,
+      title: `Version forcée : ${versionLabel(forced).toLowerCase()}`,
+      text: `Masque ${sheetDayMask(forced.days)}. Choisie à la main d'après ta feuille ; « Auto » rend le choix à Copibus.`,
+    };
+  }
   const weekdayName = dayMonth.format(ymdToDate(ymd)).split(" ")[0] ?? "";
-  const dayKind = day?.status === "known" ? DAY_CODE_LABELS[day.code] : weekdayName;
+  // Without the TEC day type, only a version read for this exact date is sure.
+  const dayKnown = day !== null && day.status === "known";
+  const onDay = dayKnown ? serviceVersionsOn(versions, service, ymd, day) : versions.filter((v) => v.service === service && v.date === ymd);
   const only = onDay[0];
   if (onDay.length === 1 && only) {
     return { ok: true, title: `Version trouvée : ${versionLabel(only).toLowerCase()}`, text: `Masque ${sheetDayMask(only.days)}. Copibus la reprendra tout seul pour ce type de jour.` };
@@ -197,9 +205,10 @@ function pickResult(versions: readonly DutyVersion[], service: string, ymd: stri
   if (onDay.length > 1) {
     return { ok: false, title: "Plusieurs versions possibles", text: "Copibus ne choisit pas à ta place : force la bonne version ci-dessous, d'après ta feuille." };
   }
-  if (day === null || day.status === "unknown") {
-    return { ok: false, title: "Type de jour inconnu", text: "Les horaires TEC ne disent pas quel type de jour c'est. Fie-toi à ta feuille de service." };
+  if (!dayKnown) {
+    return { ok: false, title: "Type de jour inconnu", text: "Les horaires TEC ne disent pas (encore) quel type de jour c'est. Fie-toi à ta feuille de service." };
   }
+  const dayKind = DAY_CODE_LABELS[day.code] ?? weekdayName;
   const known = versions.filter((v) => v.service === service).map((v) => sheetDayMask(v.days));
   return {
     ok: false,
@@ -234,9 +243,11 @@ export function ServiceSheet({
   }, []);
   const services = dutyServices(versions);
   const chosen = savedOrPlannedService(versions, services, ymd);
-  const forcedId = savedVersionId(ymd);
   const own = chosen === null ? [] : versions.filter((v) => v.service === chosen);
-  const result = chosen === null ? null : pickResult(versions, chosen, ymd, day);
+  // A saved id the current services no longer have counts as "Auto", as for the day screen.
+  const forced = own.find((v) => v.id === savedVersionId(ymd)) ?? null;
+  const forcedId = forced?.id ?? null;
+  const result = chosen === null ? null : pickResult(versions, chosen, ymd, day, forced);
   return (
     <dialog
       ref={ref}

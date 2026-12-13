@@ -36,3 +36,19 @@ describe("dayStatus", () => {
     expect(dayStatus("201", "ok", { status: "out-of-range" }, null)).toBe("check");
   });
 });
+
+describe("courseMatches", () => {
+  it("never skips an in-service entry without a course number", async () => {
+    const { courseMatches } = await import("./dayStatus.ts");
+    const matches = courseMatches(
+      [
+        { start: "08:00", kind: "HLP", place: "Dépôt", vehicle: null },
+        { start: "08:10", kind: "COM", place: "Banneux", vehicle: null },
+      ],
+      [],
+      "20261214",
+    );
+    expect(matches).toEqual([null, { status: "invalid-course" }]);
+    expect(dayStatus("201", "ok", ready, matches)).toBe("gap");
+  });
+});

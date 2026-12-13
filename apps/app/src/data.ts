@@ -165,12 +165,17 @@ export function useDuties() {
   };
 }
 
+/** Saved instead of a service number when the driver says "no service" that day. */
+export const NO_SERVICE = "";
+
 /**
  * The service for a date: the driver's saved choice while the services still
- * list it (a new file may drop it), otherwise the one dated for that day.
+ * list it (a new file may drop it), otherwise the one dated for that day. A
+ * saved "no service" wins over the planned one.
  */
 export function savedOrPlannedService(versions: readonly DutyVersion[], services: readonly string[], ymd: string): string | null {
   const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
+  if (saved === NO_SERVICE) return null;
   return saved !== null && services.includes(saved) ? saved : plannedService(versions, ymd);
 }
 
@@ -402,13 +407,17 @@ function announceChoice(): void {
 }
 
 /**
- * Saves the service of a date (null forgets it) and resets that date's
- * version to Copibus's choice: a version belongs to one service. False when
- * the phone refused to store it.
+ * Saves the service of a date (null: no service that day). A new service
+ * resets the date's version to Copibus's choice, since a version belongs to
+ * one service; picking the same service again keeps a forced version. False
+ * when the phone refused to store it.
  */
 export function saveDayService(ymd: string, service: string | null): boolean {
-  const savedService = writeStorage(SERVICE_KEY_PREFIX + ymd, service);
-  const savedVersion = writeStorage(VERSION_KEY_PREFIX + ymd, null);
+  const next = service ?? NO_SERVICE;
+  const changed = readStorage(SERVICE_KEY_PREFIX + ymd) !== next;
+  // Version first: a refused second write then leaves no stale version on a new service.
+  const savedVersion = changed ? writeStorage(VERSION_KEY_PREFIX + ymd, null) : true;
+  const savedService = writeStorage(SERVICE_KEY_PREFIX + ymd, next);
   announceChoice();
   return savedService && savedVersion;
 }

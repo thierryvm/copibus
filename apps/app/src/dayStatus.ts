@@ -1,13 +1,15 @@
 import { findCourseTrip, parseServiceTime, type CourseMatch, type DutyEntry, type DutyPlan, type DutyVersion, type LinePackage } from "@copibus/core";
 
 /**
- * Each entry's course looked up in the TEC timetable of `ymd` (null for an
- * entry without a course). The start time only breaks ties; it never makes a
- * course match.
+ * Each in-service entry's course looked up in the TEC timetable of `ymd`;
+ * null for the other entries. An in-service entry without a course number
+ * cannot be checked: it is "invalid-course", never skipped. The start time
+ * only breaks ties; it never makes a course match.
  */
 export function courseMatches(entries: readonly DutyEntry[], packages: readonly LinePackage[], ymd: string): (CourseMatch | null)[] {
   return entries.map((e) => {
-    if (e.kind !== "COM" || !e.course) return null;
+    if (e.kind !== "COM") return null;
+    if (!e.course) return { status: "invalid-course" };
     let start: number | undefined;
     try {
       start = parseServiceTime(e.start);

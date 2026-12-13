@@ -129,7 +129,7 @@ export default defineConfig({
           },
         ],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/data\//],
         cleanupOutdatedCaches: true,
       },
     }),

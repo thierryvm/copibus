@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DAY_DATA_FILES, isComplete, missingFromCache, pickProbes, styleAssets, tileTemplate, tileUrl } from "./prefetch.ts";
+import { DAY_DATA_FILES, isComplete, linePackageUrls, missingFromCache, pickProbes, styleAssets, tileTemplate, tileUrl } from "./prefetch.ts";
 
 // Shaped like the OpenFreeMap "liberty" style, trimmed to what the prefetch reads.
 const style = {
@@ -109,5 +109,33 @@ describe("DAY_DATA_FILES", () => {
       .map((e) => `/data/${e.name}`)
       .sort();
     expect([...DAY_DATA_FILES].sort()).toEqual(onDisk);
+  });
+});
+
+describe("linePackageUrls", () => {
+  it("lists every line package of the shipped index", () => {
+    const dir = fileURLToPath(new URL("../public/data/", import.meta.url));
+    const index: unknown = JSON.parse(readFileSync(`${dir}index.json`, "utf8"));
+    const onDisk = readdirSync(`${dir}lines`)
+      .filter((n) => n.endsWith(".json"))
+      .map((n) => `/data/lines/${n}`)
+      .sort();
+    expect(linePackageUrls(index).sort()).toEqual(onDisk);
+  });
+
+  it("ignores malformed entries and paths that leave the lines folder", () => {
+    const index = {
+      lines: [
+        { file: "lines/a.json" },
+        { file: "../secret.json" },
+        { file: "https://evil.example/x.json" },
+        { file: "lines/../index.json" },
+        { file: 42 },
+        null,
+      ],
+    };
+    expect(linePackageUrls(index)).toEqual(["/data/lines/a.json"]);
+    expect(linePackageUrls(null)).toEqual([]);
+    expect(linePackageUrls({ lines: "x" })).toEqual([]);
   });
 });

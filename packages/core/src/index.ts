@@ -138,3 +138,5 @@ export {
   guessFilm,
 } from "./omSheet.ts";
 export type { OmSheet, OmHeader, OmRow, OmVoyagePage, OmItem, OmDraft, OmPeriod } from "./omSheet.ts";
+export { isCountedExit, roundaboutPasses } from "./roundabout.ts";
+export type { RoundaboutPass, TraceEdge, TraceIntersectingEdge } from "./roundabout.ts";

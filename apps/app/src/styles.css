@@ -821,3 +821,19 @@ a.btn-big { display: flex; }
 .hours-fields { display: flex; gap: 12px; }
 .hours-fields label { display: grid; gap: 4px; font-weight: 600; }
 .hours-fields input { width: 6.5em; font: inherit; font-size: 16px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* The driver's own corrections of a step. */
+.step-fixed { color: var(--accent); font-size: 0.85rem; font-weight: 600; line-height: 1.3; }
+.fix { margin-top: 8px; display: grid; gap: 8px; }
+.fix-card { padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--accent); background: rgba(63, 216, 255, 0.06); }
+.fix-card p { margin: 0 0 4px; }
+.fix-title { margin: 0 0 6px; font-weight: 700; color: var(--accent); }
+.fix-form { display: grid; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.fix-form p { margin: 0; }
+.fix-form textarea {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: max(16px, 1em); resize: vertical;
+}
+.fix-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fix-open { justify-self: start; min-height: 44px; }
+.fix-undo { width: 100%; }

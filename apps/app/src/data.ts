@@ -123,7 +123,9 @@ export function combineDuties(imported: Duties, bundled: Duties): CombinedDuties
   if (bundled.state !== "ok") return { duties: imported, added: 0, importInvalid: false, standalone: true };
   const shipped = bundled.versions;
   const extra = imported.versions.filter(
-    (v) => !shipped.some((s) => (s.service === v.service && s.id === v.id) || versionsOverlap(s, v)),
+    (v) =>
+      // Same id replaces only within one depot: another depot's sheet keeps its own version.
+      !shipped.some((s) => (s.service === v.service && s.id === v.id && versionDepot(s) === versionDepot(v)) || versionsOverlap(s, v)),
   );
   return { duties: { state: "ok", versions: [...shipped, ...extra] }, added: extra.length, importInvalid: false, standalone: false };
 }

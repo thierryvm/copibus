@@ -127,6 +127,14 @@ describe("combineDuties", () => {
     expect(added).toBe(1);
   });
 
+  it("keeps an imported version of another depot even with a shipped id", () => {
+    const shipped = ok(v("204-NSA", "204"));
+    const sprimont = { ...v("204-NSA", "204"), depot: "Sprimont" as const };
+    const { duties, added } = combineDuties(ok(sprimont), shipped);
+    expect(duties.state === "ok" && duties.versions).toEqual([v("204-NSA", "204"), sprimont]);
+    expect(added).toBe(1);
+  });
+
   it("keeps an imported version of another service even with a shipped id", () => {
     const shipped = ok({ ...v("X1", "201"), days: [7] as const, dayCode: "DI" as const });
     const { duties } = combineDuties(ok(v("X1", "202")), shipped);

@@ -478,33 +478,36 @@ h2, h3 { font-family: var(--font-display); }
 /* Week */
 .eyebrow-plain { text-transform: none; }
 .week { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
-.week-day {
-  display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 12px; align-items: center;
-  padding: 14px 16px; min-height: 64px; border-radius: var(--radius);
-  background: var(--surface); border: 1px solid var(--line); color: var(--text); text-decoration: none;
+.week-head { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 4px; }
+.week-title { text-align: center; }
+.week-title h1 { margin: 0; font-size: 1.4rem; }
+.week-title p { margin: 0; }
+.week-back { display: block; margin: 4px auto 0; }
+.week-help { margin: 12px 0 0; text-align: center; }
+.wk-day {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
+  display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 68px;
+  border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
 }
-.week-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.week-day.is-today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 24px -8px var(--accent); }
-.week-day.has-warning { border-color: var(--warn); }
-.week-day.is-empty { opacity: .6; }
-.week-date { display: grid; }
-.week-weekday { font-family: var(--font-display); font-weight: 600; }
-.week-weekday::first-letter { text-transform: uppercase; }
-.week-dm { color: var(--muted); font-size: .9rem; }
-.week-body { display: grid; gap: 2px; min-width: 0; }
-.week-service { font-weight: 600; }
-.week-hours { font-variant-numeric: tabular-nums; color: var(--sub); }
-.week-break { font-size: .85rem; color: var(--sub); }
-.week-note { color: var(--muted); font-size: .9rem; }
-.week-warning { color: var(--warn-text); font-size: .9rem; }
-.week-badge {
-  font-size: .75rem; font-weight: 700; padding: 4px 8px; border-radius: 999px;
-  background: var(--accent); color: var(--accent-ink);
-}
-@media (max-width: 380px) {
-  .week-day { grid-template-columns: 1fr auto; }
-  .week-body { grid-column: 1 / -1; }
-}
+.wk-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wk-day:active { transform: scale(0.99); }
+.wk-day:disabled { cursor: default; opacity: .6; }
+.wk-day.is-today { background: var(--surface-open); border: 1.5px solid rgba(63, 216, 255, .53); }
+.wk-day.wk-missing, .wk-day.wk-gap { border: 1.5px solid var(--warn); }
+.wk-day.wk-none { background: transparent; border: 1.5px dashed var(--accent); }
+.wk-date { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; }
+.wk-dow { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: capitalize; }
+.wk-num { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; }
+.is-today .wk-dow, .is-today .wk-num { color: var(--accent); }
+.wk-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.wk-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-svc { font-family: var(--font-display); font-size: 1rem; font-weight: 700; background: var(--badge); border-radius: 8px; padding: 3px 8px; }
+.wk-svc-empty { font-weight: 600; color: var(--accent); }
+.wk-hours { font-variant-numeric: tabular-nums; color: var(--sub); }
+.wk-mask { font-size: .85rem; }
+.wk-note { font-size: .85rem; line-height: 1.3; color: var(--muted); }
+.wk-missing .wk-status, .wk-gap .wk-status { color: var(--warn-text); font-weight: 600; }
+.wk-none .wk-status { color: var(--accent); }
 
 /* PC and tablet: keep the phone layout in a readable centred column instead of
    stretching cards and buttons across the whole screen. Driving mode keeps its

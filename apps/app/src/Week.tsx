@@ -1,59 +1,73 @@
-import { dayCodeOn, dutyServices, feedCovers, previousServiceDate, selectDutyVersion, toServiceDate } from "@copibus/core";
-import { useMemo } from "react";
+import {
+  dayCodeOn,
+  dutyServices,
+  feedCovers,
+  planDutyDay,
+  previousServiceDate,
+  sheetDayMask,
+  toServiceDate,
+  type DutyVersion,
+} from "@copibus/core";
+import { useMemo, useState } from "react";
+import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
+import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
-  DAY_CODE_LABELS,
   REGION,
-  SERVICE_KEY_PREFIX,
-  clock,
   requestDay,
   savedOrPlannedService,
+  savedVersionId,
+  useDayChoices,
   useDuties,
   useNetwork,
-  useStorageChanges,
   weekDays,
   ymdToDate,
   type Duties,
   type Network,
 } from "./data.ts";
 
-const weekday = new Intl.DateTimeFormat("fr-BE", { weekday: "long" });
+const weekdayShort = new Intl.DateTimeFormat("fr-BE", { weekday: "short" });
+const weekdayLong = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 const shortDate = new Intl.DateTimeFormat("fr-BE", { day: "numeric", month: "long" });
 
 type DayInfo = {
   ymd: string;
   service: string | null;
+  version: DutyVersion | null;
+  status: DayStatus;
   hours: string | null;
-  /** Breaks of the day, as "Pause 10:05 – 10:40 à Place". */
   breaks: string[];
-  note: string | null;
-  /** Something the driver should check on the paper sheet. */
-  warning: string | null;
 };
 
+/** One day of the week: the same rules as the day screen, so both always agree. */
 function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
-  if (duties.state !== "ok") return { ymd, service: null, hours: null, breaks: [], note: null, warning: null };
+  const empty = { ymd, version: null, hours: null, breaks: [] };
+  if (duties.state !== "ok") return { ...empty, service: null, status: "none" };
   const service = savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd);
-  if (service === null) return { ymd, service, hours: null, breaks: [], note: null, warning: null };
-  if (network.state === "loading") return { ymd, service, hours: null, breaks: [], note: null, warning: null };
-  if (network.state === "error" || !feedCovers(network.source, ymd))
-    return { ymd, service, hours: null, breaks: [], note: null, warning: "Type de jour inconnu : vérifie ta feuille." };
-  const day = dayCodeOn(network.services, ymd, REGION);
-  const selection = selectDutyVersion(duties.versions, service, ymd, day);
-  const note = day.status === "known" ? DAY_CODE_LABELS[day.code] : null;
-  if (selection.status !== "found")
-    return { ymd, service, hours: null, breaks: [], note, warning: "Pas de version claire pour ce jour : vérifie ta feuille." };
-  const entries = selection.version.entries;
-  const start = entries[0];
-  const end = entries.find((e) => e.kind === "end") ?? entries.at(-1);
-  const hours = start && end ? `${clock(start.start)} – ${clock(end.start)}` : null;
-  const breaks = entries.flatMap((e, i) => {
-    if (e.kind !== "break") return [];
-    const next = entries[i + 1];
-    return [`Pause ${clock(e.start)}${next ? ` – ${clock(next.start)}` : ""} à ${e.place}`];
-  });
-  return { ymd, service, hours, breaks, note, warning: null };
+  if (service === null || network.state !== "ok") return { ...empty, service, status: dayStatus(service, network.state, null, null) };
+  const forced = savedVersionId(ymd);
+  const picked = duties.versions.find((v) => v.service === service && v.id === forced) ?? null;
+  const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), picked?.id ?? null);
+  const matches = plan.status === "ready" ? cachedCourseMatches(plan.version, network.packages, plan.timetableYmd) : null;
+  const version = plan.status === "ready" || plan.status === "no-timetable" ? plan.version : null;
+  return {
+    ymd,
+    service,
+    version,
+    status: dayStatus(service, network.state, plan, matches),
+    hours: version ? versionHours(version) : null,
+    breaks: version ? versionBreaks(version) : [],
+  };
 }
+
+const NOTES: Record<DayStatus, string> = {
+  verified: "Prêt",
+  gap: "Écart avec les horaires TEC : vérifie ta feuille",
+  missing: "Version manquante : scanne la feuille",
+  none: "Touche pour choisir le service",
+  check: "À vérifier sur ta feuille",
+  loading: "Chargement du calendrier TEC…",
+};
 
 export function Week() {
   const now = useToday();
@@ -63,54 +77,81 @@ export function Week() {
     const ymd = toServiceDate(now);
     return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
   }, [now]);
-  // A service chosen in another tab changes this number and renders the week
-  // again; seven days are cheap enough to describe on every render.
-  useStorageChanges(SERVICE_KEY_PREFIX);
-  const days = weekDays(today).map((ymd) => describeDay(ymd, duties, network));
+  const [offset, setOffset] = useState(0);
+  const [sheetYmd, setSheetYmd] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState(false);
+  // Choices live in storage; this number changes whenever one does.
+  useDayChoices();
+  const days = weekDays(shiftYmd(today, offset * 7)).map((ymd) => describeDay(ymd, duties, network));
+  const first = days[0]?.ymd ?? today;
+  const last = days.at(-1)?.ymd ?? today;
 
   return (
     <section aria-labelledby="week-title">
-      <p className="eyebrow eyebrow-plain">
-        Du {shortDate.format(ymdToDate(days[0]?.ymd ?? today))} au {shortDate.format(ymdToDate(days.at(-1)?.ymd ?? today))}
+      <div className="week-head">
+        <button type="button" className="day-nav-arrow" aria-label="Semaine précédente" onClick={() => setOffset((n) => n - 1)}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
+        <div className="week-title">
+          <h1 id="week-title">Ma semaine</h1>
+          <p className="muted">
+            {shortDate.format(ymdToDate(first))} → {shortDate.format(ymdToDate(last))}
+          </p>
+        </div>
+        <button type="button" className="day-nav-arrow" aria-label="Semaine suivante" onClick={() => setOffset((n) => n + 1)}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+      {offset !== 0 && (
+        <button type="button" className="link-btn week-back" onClick={() => setOffset(0)}>
+          Revenir à cette semaine
+        </button>
+      )}
+      <p className="muted small week-help">
+        Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
       </p>
-      <h1 id="week-title">Ma semaine</h1>
-      {duties.state !== "ok" && <p className="muted">Aucun service chargé. Importe tes services dans l'onglet Aujourd'hui.</p>}
-      {network.state === "loading" && duties.state === "ok" && <p className="muted">Chargement du calendrier TEC…</p>}
+      {storageError && (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Enregistrement impossible</strong>
+          </p>
+          <p>Le téléphone refuse de garder tes choix (navigation privée ?).</p>
+        </div>
+      )}
+      {duties.state !== "ok" && <p className="muted">Aucun service chargé. Importe tes services dans l'onglet Moi.</p>}
       <ul className="week" role="list">
         {days.map((d) => {
-          const date = ymdToDate(d.ymd);
           const isToday = d.ymd === today;
+          const date = ymdToDate(d.ymd);
+          const label = `${weekdayLong.format(date)}, ${d.service === null ? "aucun service" : `service ${d.service}`}, ${DAY_STATUS_LABELS[d.status]}`;
           return (
             <li key={d.ymd}>
-              <a
-                className={`week-day${isToday ? " is-today" : ""}${d.warning ? " has-warning" : ""}${d.service === null ? " is-empty" : ""}`}
-                href="#/today"
+              <button
+                type="button"
+                className={`wk-day wk-${d.status}${isToday ? " is-today" : ""}`}
                 aria-current={isToday ? "date" : undefined}
-                onClick={() => requestDay(d.ymd)}
+                aria-label={label}
+                disabled={duties.state !== "ok"}
+                onClick={() => setSheetYmd(d.ymd)}
               >
-                <span className="week-date">
-                  <span className="week-weekday">{weekday.format(date)}</span>
-                  <span className="week-dm">{shortDate.format(date)}</span>
+                <span className="wk-date">
+                  <span className="wk-dow">{weekdayShort.format(date).replace(".", "")}</span>
+                  <span className="wk-num">{date.getDate()}</span>
                 </span>
-                <span className="week-body">
-                  {d.service === null ? (
-                    <span className="week-service">Aucun service choisi</span>
-                  ) : (
-                    <>
-                      <span className="week-service">Service {d.service}</span>
-                      {d.hours && <span className="week-hours">{d.hours}</span>}
-                      {d.breaks.map((b) => (
-                        <span key={b} className="week-break">
-                          {b}
-                        </span>
-                      ))}
-                      {d.note && <span className="week-note">{d.note}</span>}
-                      {d.warning && <span className="week-warning">{d.warning}</span>}
-                    </>
-                  )}
+                <span className="wk-body">
+                  <span className="wk-line">
+                    <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Non attribué"}</span>
+                    {d.hours && <span className="wk-hours">{d.hours}</span>}
+                    {d.version && <span className="mask-text wk-mask">{sheetDayMask(d.version.days)}</span>}
+                  </span>
+                  {d.breaks.length > 0 && <span className="wk-note">{d.breaks.join(" · ")}</span>}
+                  <span className="wk-note wk-status">{NOTES[d.status]}</span>
                 </span>
-                {isToday && <span className="week-badge">Aujourd'hui</span>}
-              </a>
+              </button>
             </li>
           );
         })}
@@ -120,6 +161,19 @@ export function Week() {
           Horaires TEC version {network.source.feed_version}, valables du {shortDate.format(ymdToDate(network.source.feed_start))} au{" "}
           {shortDate.format(ymdToDate(network.source.feed_end))}. {network.source.modified}
         </p>
+      )}
+      {sheetYmd !== null && duties.state === "ok" && (
+        <ServiceSheet
+          ymd={sheetYmd}
+          versions={duties.versions}
+          day={network.state === "ok" ? dayCodeOn(network.services, sheetYmd, REGION) : null}
+          onClose={() => setSheetYmd(null)}
+          onStorageError={setStorageError}
+          onOpenDay={() => {
+            requestDay(sheetYmd);
+            window.location.hash = "#/today";
+          }}
+        />
       )}
     </section>
   );

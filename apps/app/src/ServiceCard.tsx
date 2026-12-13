@@ -227,12 +227,15 @@ export function ServiceSheet({
   day,
   onClose,
   onStorageError,
+  onOpenDay,
 }: {
   ymd: string;
   versions: readonly DutyVersion[];
   day: DayCodeResult | null;
   onClose: () => void;
   onStorageError: (failed: boolean) => void;
+  /** Shown from the week: opens that day's detail. */
+  onOpenDay?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Choices are read from storage on each render: re-render when one changes.
@@ -263,7 +266,7 @@ export function ServiceSheet({
         <div className="sheet-head">
           <div>
             <p className="eyebrow eyebrow-plain">{capitalize(dayMonth.format(ymdToDate(ymd)))}</p>
-            <h2 id="sheet-title">Quel service ce jour-là&nbsp;?</h2>
+            <h2 id="sheet-title">Quel service ce jour&#8209;là&nbsp;?</h2>
           </div>
           <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
             Fermer
@@ -319,6 +322,11 @@ export function ServiceSheet({
         <button type="button" className={`btn btn-big${result === null || result.ok ? "" : " btn-ghost"}`} onClick={() => ref.current?.close()}>
           {result === null || result.ok ? "Valider" : "Plus tard"}
         </button>
+        {onOpenDay && chosen !== null && (
+          <button type="button" className="btn btn-ghost" onClick={onOpenDay}>
+            Voir le détail de ce jour
+          </button>
+        )}
         <a className="sheet-lines" href="#/lines" onClick={() => ref.current?.close()}>
           Ou lancer une ligne seule, n'importe quel jour
         </a>

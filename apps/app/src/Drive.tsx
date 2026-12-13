@@ -24,6 +24,9 @@ import {
   connectionLabel,
   connectionSentence,
   connectionStopIndex,
+  nearestBus,
+  nearestBusLabel,
+  nearestBusSentence,
   formatClock,
   headingAlong,
   nextStopIndex,
@@ -48,6 +51,7 @@ import {
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
 import { sayAfter as say, sayNow } from "./Mascot.tsx";
+import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 
@@ -336,9 +340,13 @@ export default function Drive({
     leg?.connections && nextIdx !== null
       ? leg.connections.flatMap((c) => {
           const at = connectionStopIndex(leg.stops, c, leg.stops.map((s) => s.stop.name));
-          return at !== null && at >= nextIdx && at - nextIdx <= 1 ? [{ c, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
+          const where = at !== null ? leg.stops[at]?.stop : undefined;
+          return at !== null && where && at >= nextIdx && at - nextIdx <= 1 ? [{ c, where, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
         })
       : [];
+  // Where the colleague's bus is, for today's real drive only (another day has no live bus to show).
+  const live = useLiveBuses(otherDay ? [] : nearConnections.map((n) => n.c.line));
+  const liveBus = (n: (typeof nearConnections)[number]) => (live ? nearestBus(live, n.c.line, n.where, nowMs) : null);
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
   // plainly instead of showing the first course as if it were running.
@@ -558,10 +566,11 @@ export default function Drive({
   const connectionsSaidRef = useRef(new Set<string>());
   useEffect(() => {
     if (offRoute || otherDay || muted || along === null) return;
-    for (const { c, key } of nearConnections) {
-      const said = `${sim ? "sim" : "road"}:${key}`;
+    for (const n of nearConnections) {
+      const said = `${sim ? "sim" : "road"}:${n.key}`;
       if (connectionsSaidRef.current.has(said)) continue;
-      if (say(connectionSentence(c))) connectionsSaidRef.current.add(said);
+      const bus = liveBus(n);
+      if (say(bus ? `${connectionSentence(n.c)} ${nearestBusSentence(n.c.line, bus)}` : connectionSentence(n.c))) connectionsSaidRef.current.add(said);
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -906,11 +915,15 @@ export default function Drive({
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
-            {nearConnections.map(({ c, key }) => (
-              <p key={key} className="drive-connection">
-                Correspondance · {connectionLabel(c)}
-              </p>
-            ))}
+            {nearConnections.map((n) => {
+              const bus = liveBus(n);
+              return (
+                <p key={n.key} className="drive-connection">
+                  Correspondance · {connectionLabel(n.c)}
+                  {bus && <span className="drive-connection-live"> · bus {nearestBusLabel(bus)}</span>}
+                </p>
+              );
+            })}
           </>
         ) : step.kind === "course" ? (
           <>

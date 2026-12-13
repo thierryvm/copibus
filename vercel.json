@@ -60,6 +60,9 @@
     "api/mcp.js": {
       "includeFiles": "apps/app/public/data/**",
       "maxDuration": 15
+    },
+    "api/realtime.js": {
+      "maxDuration": 10
     }
   }
 }

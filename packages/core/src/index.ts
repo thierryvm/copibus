@@ -99,3 +99,14 @@ export {
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
 export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";
 export { connectionLabel, connectionSentence, connectionStopIndex } from "./connections.ts";
+export {
+  parseVehicleMonitoring,
+  parseLinesQuery,
+  lineOfRoute,
+  isoDurationSeconds,
+  nearestBus,
+  nearestBusLabel,
+  nearestBusSentence,
+  CONNECTION_RADIUS_M,
+} from "./realtime.ts";
+export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";

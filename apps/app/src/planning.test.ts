@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DutyVersion } from "@copibus/core";
 import { savedOrPlannedService } from "./data.ts";
-import { applyPlanning, parsePlanning, planHours, readPlanDay, withinWindow } from "./planning.ts";
+import { applyPlanning, importPlanningText, parsePlanning, planHours, readPlanDay, withinWindow } from "./planning.ts";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -45,5 +45,26 @@ describe("planning link", () => {
     expect(withinWindow("20261205", "20261213")).toBe(false);
     expect(withinWindow("20270213", "20261213")).toBe(true);
     expect(withinWindow("20270214", "20261213")).toBe(false);
+  });
+  it("takes a pasted link or its bare list, since an iPhone app does not see Safari's storage", () => {
+    expect(importPlanningText("https://example.org/#/week?planning=20261214.205.0643.2004%2C20261215.RH", "20261213")).toEqual({ found: 2, saved: 2 });
+    expect(readPlanDay("20261214")).toEqual({ service: "205", start: "06:43", end: "20:04" });
+    expect(importPlanningText("  20261216.205.0643.1344,20261217.RH \n", "20261213")).toEqual({ found: 2, saved: 2 });
+    expect(readPlanDay("20261217")).toEqual({ off: "RH" });
+    expect(importPlanningText("bonjour", "20261213")).toEqual({ found: 0, saved: 0 });
+    expect(importPlanningText("20250101.201", "20261213")).toEqual({ found: 0, saved: 0 });
+  });
+  it("tells a refused storage apart from an empty planning", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("quota");
+        },
+        removeItem: () => undefined,
+      },
+      dispatchEvent: () => true,
+    });
+    expect(importPlanningText("20261214.205.0643.2004", "20261213")).toEqual({ found: 1, saved: 0 });
   });
 });

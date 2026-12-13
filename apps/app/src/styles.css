@@ -682,3 +682,7 @@ h2, h3 { font-family: var(--font-display); }
 .depot-row.is-later { opacity: 0.55; cursor: default; }
 .scan-howto ol { margin: 8px 0 0; padding-left: 20px; }
 .scan-howto li { margin: 4px 0; }
+.paste-plan summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.paste-plan .btn { margin: 8px 8px 8px 0; }
+.paste-plan textarea { display: block; width: 100%; margin-top: 4px; font: inherit; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.alert-text { color: var(--warn, #ffb547); }

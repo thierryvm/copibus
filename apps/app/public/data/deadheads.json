@@ -423,7 +423,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 2e sortie vers Sprimont.",
      "street": null,
-     "exit": 2,
+     "exit": 1,
      "along": 6075
     },
     {
@@ -495,7 +495,7 @@
      "type": 26,
      "instruction": "Entrez dans Rue Tillot et prenez la 2e sortie vers Spa.",
      "street": "Rue Tillot",
-     "exit": 2,
+     "exit": 1,
      "along": 5941
     },
     {
@@ -539,7 +539,7 @@
      "type": 26,
      "instruction": "Entrez dans Rond-Point Amaury Delrez et prenez la 3ème sortie vers E42/N62/E42/Centre.",
      "street": "Rond-Point Amaury Delrez",
-     "exit": 3,
+     "exit": 2,
      "along": 13798
     },
     {
@@ -610,7 +610,7 @@
      "type": 26,
      "instruction": "Entrez dans Rue Tillot et prenez la 2e sortie vers Spa.",
      "street": "Rue Tillot",
-     "exit": 2,
+     "exit": 1,
      "along": 5941
     },
     {
@@ -664,7 +664,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 3ème sortie vers Theux.",
      "street": null,
-     "exit": 3,
+     "exit": 2,
      "along": 5006
     },
     {
@@ -1217,7 +1217,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 2e sortie vers Sprimont.",
      "street": null,
-     "exit": 2,
+     "exit": 1,
      "along": 6047
     },
     {
@@ -1594,7 +1594,7 @@
      "type": 26,
      "instruction": "Entrez dans Rue Tillot et prenez la 2e sortie vers Spa.",
      "street": "Rue Tillot",
-     "exit": 2,
+     "exit": 1,
      "along": 5913
     },
     {
@@ -1638,7 +1638,7 @@
      "type": 26,
      "instruction": "Entrez dans Rond-Point Amaury Delrez et prenez la 3ème sortie vers E42/N62/E42/Centre.",
      "street": "Rond-Point Amaury Delrez",
-     "exit": 3,
+     "exit": 2,
      "along": 13770
     },
     {
@@ -2247,7 +2247,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 4ème sortie vers Theux.",
      "street": null,
-     "exit": 4,
+     "exit": 3,
      "along": 21678
     },
     {
@@ -2618,7 +2618,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 4ème sortie vers Theux.",
      "street": null,
-     "exit": 4,
+     "exit": 3,
      "along": 21678
     },
     {
@@ -3014,7 +3014,7 @@
      "type": 26,
      "instruction": "Entrez dans le rond-point et prenez la 4ème sortie vers Theux.",
      "street": null,
-     "exit": 4,
+     "exit": 3,
      "along": 21678
     },
     {

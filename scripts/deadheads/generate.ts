@@ -20,10 +20,13 @@ import {
   parseLinePackage,
   parseNetworkIndex,
   parseServiceTime,
+  ringMatcher,
+  roundaboutPasses,
   type DayLeg,
   type DutyVersion,
   type LinePackage,
   type StopTime,
+  type TraceEdge,
 } from "../../packages/core/src/index.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -163,6 +166,56 @@ async function route(from: StopTime, to: StopTime, via: readonly [number, number
   return leg;
 }
 
+/** A roundabout maneuver takes the exit of the ring entered this close to it. */
+const MAX_RING_GAP_M = 30;
+
+/** One drive through a roundabout, located by where the bus enters the ring. */
+interface Ring {
+  readonly at: [number, number];
+  readonly exit: number | undefined;
+}
+
+/**
+ * Counts roundabout exits on the routed shape with `trace_attributes`, which
+ * names each arm met on the ring. Valhalla's own `roundabout_exit_count`
+ * counts private driveways too; `roundaboutPasses` does not.
+ */
+async function rings(shape: string): Promise<Ring[]> {
+  const body = {
+    encoded_polyline: shape,
+    costing: "bus",
+    shape_match: "map_snap",
+    filters: {
+      attributes: [
+        "shape",
+        "edge.roundabout",
+        "edge.begin_shape_index",
+        "edge.end_shape_index",
+        "edge.use",
+        "edge.way_id",
+        "node.intersecting_edge.driveability",
+        "node.intersecting_edge.use",
+        "node.intersecting_edge.road_class",
+        "node.intersecting_edge.begin_heading",
+      ],
+      action: "include",
+    },
+  };
+  const res = await fetch(`${valhalla}/trace_attributes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`Valhalla trace_attributes HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const json = (await res.json()) as { shape: string; edges: TraceEdge[] };
+  const pts = decode6(json.shape);
+  const out: Ring[] = [];
+  for (const pass of roundaboutPasses(json.edges)) {
+    const at = pts[pass.entryShapeIndex];
+    if (at) out.push({ at, exit: pass.exit });
+  }
+  return out;
+}
+
+/** Roundabout maneuvers whose exit could not be recounted: kept out of the data. */
+const unmatched: string[] = [];
+
 // A deadhead much longer than the straight line is suspect (wrong snap, forced
 // detour): list them so a human checks the map before shipping.
 const DETOUR_RATIO = 2;
@@ -173,6 +226,7 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
   const confirmed = CONFIRMED[key];
   const leg = await route(from, to, confirmed?.via ?? []);
   const pts = decode6(leg.shape);
+  const nextRing = ringMatcher(await rings(leg.shape), MAX_RING_GAP_M);
   const cumulative = [0];
   for (let i = 1; i < pts.length; i++) cumulative.push((cumulative[i - 1] ?? 0) + haversine(pts[i - 1] as [number, number], pts[i] as [number, number]));
   out[key] = {
@@ -182,13 +236,23 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
     note: confirmed?.note ?? null,
     polyline: leg.shape,
     length_m: Math.round(cumulative[cumulative.length - 1] ?? 0),
-    maneuvers: leg.maneuvers.map((m) => ({
-      type: m.type,
-      instruction: m.instruction,
-      street: m.street_names?.[0] ?? null,
-      ...(m.type === 26 && m.roundabout_exit_count ? { exit: m.roundabout_exit_count } : {}),
-      along: Math.round(cumulative[m.begin_shape_index] ?? 0),
-    })),
+    maneuvers: leg.maneuvers.map((m) => {
+      let exit: number | undefined;
+      if (m.type === 26) {
+        const at = pts[m.begin_shape_index];
+        const ring = at ? nextRing(at) : undefined;
+        exit = ring?.exit;
+        if (exit === undefined) unmatched.push(`${key} at ${Math.round(cumulative[m.begin_shape_index] ?? 0)} m (Valhalla said ${m.roundabout_exit_count ?? "?"})`);
+        else if (exit !== m.roundabout_exit_count) console.log(`  ~ ${key}: roundabout exit ${m.roundabout_exit_count ?? "?"} -> ${exit}`);
+      }
+      return {
+        type: m.type,
+        instruction: m.instruction,
+        street: m.street_names?.[0] ?? null,
+        ...(exit !== undefined ? { exit } : {}),
+        along: Math.round(cumulative[m.begin_shape_index] ?? 0),
+      };
+    }),
   };
   const straight = haversine([from.stop.lat, from.stop.lon], [to.stop.lat, to.stop.lon]);
   const ratio = straight > 500 ? out[key].length_m / straight : 1;
@@ -201,6 +265,10 @@ writeFileSync(
   `${JSON.stringify({ format: "copibus-deadheads/1", source: "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing", deadheads: out }, null, 1)}\n`,
 );
 console.log(`${Object.keys(out).length} deadheads written`);
+if (unmatched.length > 0) {
+  console.warn(`\n${unmatched.length} roundabout(s) without a recounted exit, announced without a number:`);
+  for (const line of unmatched) console.warn(`  ${line}`);
+}
 if (suspects.length > 0) {
   console.warn(`\n${suspects.length} suspect detour(s), check them on a map:`);
   for (const line of suspects) console.warn(`  ${line}`);

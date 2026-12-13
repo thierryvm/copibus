@@ -23,9 +23,13 @@ import {
   parseNetworkIndex,
   parseServiceTime,
   projectOnLine,
+  ringMatcher,
+  roundaboutPasses,
   type DutyVersion,
   type LatLon,
   type LinePackage,
+  type TraceEdge,
+  type TraceIntersectingEdge,
 } from "../../packages/core/src/index.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -38,6 +42,8 @@ const KEPT = new Set([9, 10, 11, 14, 15, 16, 18, 19, 20, 21, 23, 24, 26]);
 const MAX_LENGTH_GAP = 0.1;
 /** A stop farther than this from the matched road flags the match. */
 const MAX_STOP_GAP_M = 60;
+/** A roundabout maneuver takes the exit of the ring entered this close to it. */
+const MAX_RING_GAP_M = 30;
 
 interface Maneuver {
   readonly type: number;
@@ -101,7 +107,58 @@ function decode6(s: string): LatLon[] {
   return decodePolyline(s, 6);
 }
 
-async function trace(line: readonly LatLon[]): Promise<{ pts: LatLon[]; maneuvers: ValhallaManeuver[] }> {
+/** One drive through a roundabout, located by where the bus enters the ring. */
+interface Ring {
+  readonly at: LatLon;
+  readonly exit: number | undefined;
+  readonly skipped: readonly TraceIntersectingEdge[];
+}
+
+interface Traced {
+  pts: LatLon[];
+  maneuvers: ValhallaManeuver[];
+  rings: Ring[];
+}
+
+/**
+ * Counts roundabout exits on the same shape with `trace_attributes`, which
+ * names each arm met on the ring. Valhalla's own `roundabout_exit_count`
+ * counts private driveways too; `roundaboutPasses` does not.
+ */
+async function rings(line: readonly LatLon[]): Promise<Ring[]> {
+  const body = {
+    shape: line.map(([lat, lon]) => ({ lat, lon })),
+    costing: "bus",
+    shape_match: "map_snap",
+    filters: {
+      attributes: [
+        "shape",
+        "edge.roundabout",
+        "edge.begin_shape_index",
+        "edge.end_shape_index",
+        "edge.use",
+        "edge.way_id",
+        "node.intersecting_edge.driveability",
+        "node.intersecting_edge.use",
+        "node.intersecting_edge.road_class",
+        "node.intersecting_edge.begin_heading",
+      ],
+      action: "include",
+    },
+  };
+  const res = await fetch(`${valhalla}/trace_attributes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`Valhalla trace_attributes HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const json = (await res.json()) as { shape: string; edges: TraceEdge[] };
+  const shape = decode6(json.shape);
+  const out: Ring[] = [];
+  for (const pass of roundaboutPasses(json.edges)) {
+    const at = shape[pass.entryShapeIndex];
+    if (at) out.push({ at, exit: pass.exit, skipped: pass.skipped });
+  }
+  return out;
+}
+
+async function trace(line: readonly LatLon[]): Promise<Traced> {
   const body = {
     shape: line.map(([lat, lon]) => ({ lat, lon })),
     costing: "bus",
@@ -118,7 +175,7 @@ async function trace(line: readonly LatLon[]): Promise<{ pts: LatLon[]; maneuver
     pts.push(...decode6(leg.shape));
     for (const m of leg.maneuvers) maneuvers.push({ ...m, begin_shape_index: m.begin_shape_index + offset });
   }
-  return { pts, maneuvers };
+  return { pts, maneuvers, rings: await rings(line) };
 }
 
 /**
@@ -126,9 +183,10 @@ async function trace(line: readonly LatLon[]): Promise<{ pts: LatLon[]; maneuver
  * up halfway on a long trace (a gap in the map, a one-way it will not take);
  * pieces keep such a hiccup local instead of truncating the whole pattern.
  */
-async function traceInPieces(line: readonly LatLon[], pieceM: number): Promise<{ pts: LatLon[]; maneuvers: ValhallaManeuver[] }> {
+async function traceInPieces(line: readonly LatLon[], pieceM: number): Promise<Traced> {
   const pts: LatLon[] = [];
   const maneuvers: ValhallaManeuver[] = [];
+  const found: Ring[] = [];
   let start = 0;
   while (start < line.length - 1) {
     let end = start + 1;
@@ -141,9 +199,10 @@ async function traceInPieces(line: readonly LatLon[], pieceM: number): Promise<{
     const offset = pts.length;
     pts.push(...part.pts);
     for (const m of part.maneuvers) maneuvers.push({ ...m, begin_shape_index: m.begin_shape_index + offset });
+    found.push(...part.rings);
     start = end;
   }
-  return { pts, maneuvers };
+  return { pts, maneuvers, rings: found };
 }
 
 function length(pts: readonly LatLon[]): number {
@@ -158,6 +217,8 @@ function distanceTo(pts: readonly LatLon[], p: LatLon): number {
 }
 
 const lines: Record<string, Record<string, { maneuvers: Maneuver[] }>> = {};
+/** Roundabout audit: one line per distinct ring position and exit change. */
+const audit = new Map<string, string>();
 let rejected = 0;
 let total = 0;
 for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.localeCompare(b))) {
@@ -215,10 +276,15 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
     const scale = matchLen > 0 ? gtfsLen / matchLen : 1;
     const maneuvers: Maneuver[] = [];
     let last = 0;
+    // Rings pair with roundabout maneuvers in route order, and every
+    // roundabout maneuver takes its ring before any filter below, so a dropped
+    // maneuver cannot shift the next one onto the wrong pass.
+    const nextRing = ringMatcher(matched.rings, MAX_RING_GAP_M);
     for (const m of matched.maneuvers) {
       if (!KEPT.has(m.type)) continue;
       const at = matched.pts[m.begin_shape_index];
       if (!at) continue;
+      const ring = m.type === 26 ? nextRing(at) : undefined;
       const expected = (walked[m.begin_shape_index] ?? 0) * scale;
       const hint = Math.max(last, expected - 300);
       const proj = projectOnLine(line, at, hint);
@@ -227,7 +293,16 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
       const along = Math.round(proj.along);
       // Nothing to announce in the first metres: the bus is still at the stop.
       if (along < 20) continue;
-      const exit = m.type === 26 && m.roundabout_exit_count ? m.roundabout_exit_count : undefined;
+      let exit: number | undefined;
+      if (m.type === 26) {
+        exit = ring?.exit;
+        const was = m.roundabout_exit_count;
+        const skipped = ring?.skipped.map((x) => `${x.use ?? "?"}/${x.road_class ?? "?"}`).join(",") ?? "";
+        const key = `${at[0].toFixed(5)},${at[1].toFixed(5)} ${was ?? "-"}->${exit ?? "-"}`;
+        if (was !== exit || skipped || (exit ?? 0) >= 3) {
+          audit.set(key, `${pkg.route.short_name} p${p} @${Math.round(proj.along)} m ${m.street_names?.[0] ?? ""}: valhalla ${was ?? "-"} -> ${exit ?? "none"}${ring ? "" : " (no ring found)"}${skipped ? `, skipped ${skipped}` : ""}`);
+        }
+      }
       maneuvers.push({ type: m.type, along, street: m.street_names?.[0] ?? null, ...(exit ? { exit } : {}) });
     }
     (lines[routeId] ??= {})[String(p)] = { maneuvers };
@@ -243,4 +318,6 @@ writeFileSync(
   join(dataDir, "maneuvers.json"),
   `${JSON.stringify({ format: "copibus-maneuvers/1", source: "OpenStreetMap contributors (ODbL), map-matched with Valhalla, bus costing", lines })}\n`,
 );
+console.log(`\nRoundabout audit (${audit.size} positions):`);
+for (const [key, text] of [...audit].sort(([a], [b]) => a.localeCompare(b))) console.log(`  ${key}  ${text}`);
 console.log(`${Object.keys(lines).length} lines, ${total} maneuvers written; ${rejected} patterns rejected, ${unresolved} courses unresolved`);

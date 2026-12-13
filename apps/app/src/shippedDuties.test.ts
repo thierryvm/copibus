@@ -94,6 +94,14 @@ describe("shipped duties.json", () => {
       ["19:40", "HLP", "505047", null],
       ["19:51", "end", null, null],
     ]);
+    // Films handwritten on the sheet (13/12): 622 Chevron, then 625 Aywaille Gare.
+    expect(entries.filter((e) => e.film).map((e) => [e.course, e.film])).toEqual([
+      ["265-219", "622"],
+      ["265-222", "625"],
+      ["64-8", "401"],
+      ["64-7", "402"],
+      ["65-29", "511"],
+    ]);
     // The sheet's connections travel with the course Ève announces.
     expect(entries.find((e) => e.course === "265-222")?.connections).toEqual([
       { at: "09:47", stop: "Aywaille gare", line: "65", trip: "10", time: "10:06", toward: "Liège" },

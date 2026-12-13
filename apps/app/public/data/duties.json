@@ -118,7 +118,8 @@
      "place": "Aywaille Gare SNCB",
      "vehicle": "505046",
      "line": "265",
-     "course": "265-219"
+     "course": "265-219",
+     "film": "622"
     },
     {
      "start": "09:18",
@@ -127,6 +128,7 @@
      "vehicle": "505046",
      "line": "265",
      "course": "265-222",
+     "film": "625",
      "connections": [
       {
        "at": "09:47",

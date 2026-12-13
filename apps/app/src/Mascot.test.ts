@@ -53,6 +53,7 @@ describe("speech", () => {
       "Eh oh !",
       "Départ dans 2 minutes.",
     ]);
+    expect(speechChunks("Prochain arrêt : St. Hubert Place. Terminus.")).toEqual(["Prochain arrêt : St. Hubert Place.", "Terminus."]);
   });
 
   it("queues a driving announcement behind the one playing, never cutting it", async () => {
@@ -66,6 +67,27 @@ describe("speech", () => {
       sayAfter("Pause prévue de 12 minutes.");
       expect(synth.cancelled).toBe(cutsBefore);
       expect(spoken.map((u) => u.text)).toEqual(["Terminus : Aywaille Gare SNCB.", "Pause prévue de 12 minutes."]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refuses what does not fit the queue, and restarts an engine stuck for long", async () => {
+    const { synth, spoken } = fakeSynth();
+    vi.stubGlobal("window", { speechSynthesis: synth });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    try {
+      const { sayAfter, sayNow } = await import("./Mascot.tsx");
+      const t0 = Date.now();
+      sayNow("Un. Deux. Trois.");
+      expect(sayAfter("Quatre. Cinq.", t0)).toBe(false);
+      expect(sayAfter("Quatre.", t0)).toBe(true);
+      expect(spoken).toHaveLength(4);
+      const cuts = synth.cancelled;
+      // Still "speaking" a minute later without any event: stuck, so it restarts.
+      expect(sayAfter("Prochain arrêt : Banneux Eglise.", t0 + 60_000)).toBe(true);
+      expect(synth.cancelled).toBe(cuts + 1);
+      expect(spoken.at(-1)?.text).toBe("Prochain arrêt : Banneux Eglise.");
     } finally {
       vi.unstubAllGlobals();
     }

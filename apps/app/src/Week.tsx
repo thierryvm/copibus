@@ -57,11 +57,13 @@ function dayLabelOf(ymd: string, network: Network): string | null {
 function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
   const planned = readPlanDay(ymd);
   const empty = { ymd, version: null, hours: planHours(planned), breaks: [], dayLabel: dayLabelOf(ymd, network), offCode: null };
-  if (duties.state !== "ok") return { ...empty, service: null, status: "none" };
-  const service = savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd);
+  const service = duties.state === "ok"
+    ? savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd)
+    : planned && "service" in planned ? planned.service : null;
   if (service === null && planned && "off" in planned) return { ...empty, hours: null, service: null, status: "off", offCode: planned.off };
-  // Planning hours belong to the planned service only.
-  if (service !== null && !(planned && "service" in planned && planned.service === service)) empty.hours = null;
+  // Planning hours belong to the planned service only (also cleared when the driver picked "Aucun").
+  if (!(planned && "service" in planned && planned.service === service)) empty.hours = null;
+  if (duties.state !== "ok") return { ...empty, service, status: service === null ? "none" : "check" };
   if (service === null || network.state !== "ok") return { ...empty, service, status: dayStatus(service, network.state, null, null) };
   const forced = savedVersionId(ymd);
   const picked = duties.versions.find((v) => v.service === service && v.id === forced) ?? null;

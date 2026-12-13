@@ -64,6 +64,17 @@ export function readPlanDay(ymd: string): PlanDay | null {
   }
 }
 
+/** A week's link is about 200 characters; anything far longer is not a planning. */
+export const MAX_LINK_LENGTH = 2000;
+
+/** Only days around today are taken: a link cannot rewrite the driver's past or far future. */
+export function withinWindow(ymd: string, today: string, pastDays = 7, futureDays = 62): boolean {
+  const t = Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8));
+  const d = Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
+  const diff = Math.round((d - t) / 86_400_000);
+  return diff >= -pastDays && diff <= futureDays;
+}
+
 /** Saves each day of the planning as that day's service (or no service). Returns how many days were saved. */
 export function applyPlanning(days: ReadonlyMap<string, PlanDay>): number {
   let saved = 0;
@@ -85,18 +96,28 @@ const IMPORTED_KEY = "copibus.plan.imported";
  * Takes a planning out of the address (…#/week?planning=…), saves it and
  * leaves a clean address. Called once before the app renders.
  */
-export function importPlanningFromUrl(): void {
+export function importPlanningFromUrl(today: string): void {
   const hash = window.location.hash;
   const at = hash.indexOf("planning=");
   if (at < 0) return;
-  const days = parsePlanning(decodeURIComponent(hash.slice(at + "planning=".length).split("&")[0] ?? ""));
+  const raw = hash.slice(at + "planning=".length).split("&")[0] ?? "";
+  let text = "";
+  if (raw.length <= MAX_LINK_LENGTH) {
+    try {
+      text = decodeURIComponent(raw);
+    } catch {
+      text = "";
+    }
+  }
+  const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
   const saved = applyPlanning(days);
   try {
     window.sessionStorage.setItem(IMPORTED_KEY, String(saved));
   } catch {
     // Only the confirmation is lost.
   }
-  window.history.replaceState(null, "", `${window.location.pathname}#/week`);
+  // Keep the link in the address when nothing could be saved, so a reload can try again.
+  if (saved > 0) window.history.replaceState(null, "", `${window.location.pathname}#/week`);
 }
 
 /** How many days the last link brought in, once: the week screen says it, then forgets. */

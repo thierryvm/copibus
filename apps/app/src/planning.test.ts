@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DutyVersion } from "@copibus/core";
 import { savedOrPlannedService } from "./data.ts";
-import { applyPlanning, parsePlanning, planHours, readPlanDay } from "./planning.ts";
+import { applyPlanning, parsePlanning, planHours, readPlanDay, withinWindow } from "./planning.ts";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -38,5 +38,12 @@ describe("planning link", () => {
   it("still ignores a saved service that neither the catalogue nor the planning names", () => {
     store.set("copibus.service.20261217", "999");
     expect(savedOrPlannedService(versions, ["201"], "20261217")).toBeNull();
+  });
+  it("only takes days around today", () => {
+    expect(withinWindow("20261213", "20261213")).toBe(true);
+    expect(withinWindow("20261206", "20261213")).toBe(true);
+    expect(withinWindow("20261205", "20261213")).toBe(false);
+    expect(withinWindow("20270213", "20261213")).toBe(true);
+    expect(withinWindow("20270214", "20261213")).toBe(false);
   });
 });

@@ -181,8 +181,9 @@ export const NO_SERVICE = "";
 
 /**
  * The service for a date: the driver's saved choice while the services still
- * list it (a new file may drop it), otherwise the one dated for that day. A
- * saved "no service" wins over the planned one.
+ * list it (a new file may drop it) or while the driver's imported planning
+ * names it for that date (a service Copibus has no version of yet), otherwise
+ * the one dated for that day. A saved "no service" wins over the planned one.
  */
 export function savedOrPlannedService(versions: readonly DutyVersion[], services: readonly string[], ymd: string): string | null {
   const saved = readStorage(SERVICE_KEY_PREFIX + ymd);
@@ -456,7 +457,7 @@ export function useDayChoices(): number {
   useEffect(() => {
     const bump = () => setVersion((n) => n + 1);
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key.startsWith(SERVICE_KEY_PREFIX) || e.key.startsWith(VERSION_KEY_PREFIX)) bump();
+      if (e.key === null || e.key.startsWith(SERVICE_KEY_PREFIX) || e.key.startsWith(VERSION_KEY_PREFIX) || e.key.startsWith("copibus.plan.")) bump();
     };
     window.addEventListener(CHOICE_EVENT, bump);
     window.addEventListener("storage", onStorage);

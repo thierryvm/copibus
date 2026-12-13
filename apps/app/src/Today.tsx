@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   decodePolyline,
   dutyServices,
@@ -10,7 +10,6 @@ import {
   gpxFileName,
   haversine,
   headingAlong,
-  parseDutyFile,
   parseServiceTime,
   planDutyDay,
   previousServiceDate,
@@ -31,7 +30,7 @@ import {
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
-import { ScreenOnCard } from "./ScreenOn.tsx";
+import { AUTO_PREPARE_KEY, readFlag } from "./settings.ts";
 import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { secondsSinceMidnight } from "./clock.ts";
@@ -40,8 +39,6 @@ import { useOnline } from "./useOnline.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
   DAY_CODE_LABELS,
-  DUTIES_KEY,
-  MAX_FILE_BYTES,
   REGION,
   clock,
   formatYmd,
@@ -56,9 +53,7 @@ import {
   useDayChoices,
   useDuties,
   useNetwork,
-  writeStorage,
   ymdToDate,
-  type Duties,
 } from "./data.ts";
 
 const Drive = lazy(() => import("./Drive.tsx"));
@@ -315,6 +310,9 @@ const localYmd = (d: Date): string =>
   `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 
 
+/** Days being prepared in this tab, by "<ymd>:<slot>". */
+const preparing = new Set<string>();
+
 /** Downloads the map, the routes and the voice of the day ahead, for driving without network. */
 function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: string; slot: string }) {
   const online = useOnline();
@@ -334,7 +332,38 @@ function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd: strin
     };
   }, [ymd, slot]);
 
+  // With automatic preparation on (Moi tab), a day that is not fully kept on
+  // the phone (never prepared, prepared in part, or evicted since: the probe
+  // above then sets "idle") is prepared as soon as it is opened with network.
+  const idle = state.status === "idle" || (state.status === "done" && !state.complete);
+  // Once per screen: a day that stays partial (a dead zone) must not loop.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (autoTried.current || !readFlag(AUTO_PREPARE_KEY) || !online || !idle) return;
+    const timer = window.setTimeout(() => {
+      autoTried.current = true;
+      void run();
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per day, service, missing files and return of the network
+  }, [ymd, slot, online, idle]);
+
   async function run() {
+    const key = `${ymd}:${slot}`;
+    // One preparation per day at a time, in this tab and, where the browser
+    // has Web Locks, in the others: two runs would race on the same record.
+    if (preparing.has(key)) return;
+    preparing.add(key);
+    try {
+      const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+      if (locks) await locks.request(`copibus-prepare-${key}`, { ifAvailable: true }, async (lock) => (lock ? download() : undefined));
+      else await download();
+    } finally {
+      preparing.delete(key);
+    }
+  }
+
+  async function download() {
     setState({ status: "running", percent: 0 });
     try {
       const result = await prepareDay(
@@ -623,81 +652,9 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
   );
 }
 
-function ImportCard({
-  duties,
-  imported,
-  added,
-  standalone,
-  onChange,
-}: {
-  duties: Duties;
-  imported: boolean;
-  added: number;
-  /** The import is used alone: the shipped duties are unavailable. */
-  standalone: boolean;
-  onChange: (raw: string | null) => void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-
-  async function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (file.size > MAX_FILE_BYTES) {
-      setError("Ce fichier est trop gros pour être un fichier de services.");
-      return;
-    }
-    try {
-      const text = await file.text();
-      parseDutyFile(JSON.parse(text));
-      setError(null);
-      onChange(text);
-    } catch {
-      setError("Ce fichier n'est pas un fichier de services Copibus valide. Rien n'a été importé.");
-    }
-  }
-
-  return (
-    <div className="card duty-import">
-      {duties.state === "ok" && imported && (
-        <p>
-          {standalone
-            ? "Services préchargés indisponibles : j'utilise ton fichier seul. Il reste sur ce téléphone."
-            : added > 0
-            ? `Ton fichier ajoute ${added} version(s) aux services préchargés. Il reste sur ce téléphone.`
-            : "Ton fichier n'ajoute rien : tous ses services sont déjà préchargés. Tu peux le retirer."}
-        </p>
-      )}
-      {duties.state === "ok" && !imported && (
-        <p className="muted">
-          Services préchargés : {dutyServices(duties.versions).join(", ")}. Rien à importer. Tu peux quand même charger ton
-          propre fichier.
-        </p>
-      )}
-      {duties.state === "none" && <p className="muted">Importe ton fichier de services pour voir ton service du jour.</p>}
-      {error && (
-        <p role="alert">
-          <strong className="danger">{error}</strong>
-        </p>
-      )}
-      <div className="duty-actions">
-        <label className="btn btn-file">
-          {imported ? "Remplacer mon fichier" : "Importer mes services"}
-          <input type="file" accept="application/json,.json" onChange={onFile} />
-        </label>
-        {imported && (
-          <button type="button" className="btn btn-ghost" onClick={() => onChange(null)}>
-            Retirer mon fichier
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function Today() {
   const now = useToday();
-  const { setRaw, bundled, retryBundled, duties, added, importInvalid, standalone, imported } = useDuties();
+  const { bundled, retryBundled, duties, importInvalid } = useDuties();
   // The service day under way: before 03:00 the driver is most likely finishing yesterday's.
   const todayYmd = useMemo(() => {
     const ymd = toServiceDate(now);
@@ -727,11 +684,6 @@ export function Today() {
 
   const network = useNetwork();
   const day = network.state === "ok" ? dayCodeOn(network.services, ymd, REGION) : null;
-
-  function changeDuties(next: string | null) {
-    setStorageError(!writeStorage(DUTIES_KEY, next));
-    setRaw(next);
-  }
 
   const plan: DutyPlan | null =
     duties.state === "ok" && chosen !== null && network.state === "ok"
@@ -795,7 +747,6 @@ export function Today() {
             </div>
           )}
           <DutySheet key={`${ymd}:${version.id}`} version={version} matches={matches} ymd={ymd} />
-          <ScreenOnCard />
         </>
       );
     }
@@ -814,7 +765,7 @@ export function Today() {
           </p>
           <p>
             Le fichier de services de ce téléphone n'est plus valide
-            {duties.state === "ok" ? " : j'utilise les services préchargés." : "."} Retire-le ou importe-le à nouveau.
+            {duties.state === "ok" ? " : j'utilise les services préchargés." : "."} Retire-le ou importe-le à nouveau dans l'onglet Moi.
           </p>
         </div>
       )}
@@ -855,19 +806,12 @@ export function Today() {
           <p>
             <strong>Services préchargés indisponibles</strong>
           </p>
-          <p>Copibus n'a pas pu charger tes services (pas de réseau ?). Réessaie, ou importe ton fichier ci-dessous.</p>
+          <p>Copibus n'a pas pu charger tes services (pas de réseau ?). Réessaie, ou importe ton fichier dans l'onglet Moi.</p>
           <button type="button" className="btn" onClick={retryBundled}>
             Réessayer
           </button>
         </div>
       )}
-      <ImportCard
-        duties={duties}
-        imported={imported}
-        added={added}
-        standalone={standalone}
-        onChange={changeDuties}
-      />
     </section>
   );
 }

@@ -8,17 +8,37 @@ export function useWakeLock(): { state: WakeLockState; controller: WakeLockContr
   return { state, controller };
 }
 
+let shared: WakeLockController | null = null;
+
+/**
+ * The driver's own "keep the screen on" choice: one controller for the whole
+ * app, watched for good, so switching tabs never drops it.
+ */
+function sharedWakeLock(): WakeLockController {
+  if (!shared) {
+    shared = createWakeLockController(browserWakeLockEnv());
+    shared.watch();
+  }
+  return shared;
+}
+
+function useSharedWakeLock(): { state: WakeLockState; controller: WakeLockController } {
+  const controller = sharedWakeLock();
+  const state = useSyncExternalStore(controller.subscribe, controller.state, controller.state);
+  return { state, controller };
+}
+
 const STATUS: Record<WakeLockState, string> = {
   unsupported: "",
   off: "L'écran peut se mettre en veille.",
   pending: "Activation…",
-  on: "L'écran reste allumé tant que Copibus est ouvert.",
+  on: "L'écran reste allumé tant que Copibus est ouvert, quel que soit l'onglet.",
   lost: "Coupé pendant que Copibus était caché : il revient dès que tu rouvres l'app.",
   error: "Le téléphone a refusé (mode économie d'énergie ?). Utilise le réglage ci-dessous.",
 };
 
 export function ScreenOnCard() {
-  const { state, controller } = useWakeLock();
+  const { state, controller } = useSharedWakeLock();
   const active = state === "on" || state === "pending" || state === "lost";
 
   return (

@@ -12,7 +12,7 @@ export function nextMouthOpening(open: boolean, random: () => number = Math.rand
   return open ? 0.5 + random() * 0.5 : 0.25;
 }
 
-function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefined {
+export function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefined {
   const voices = synth.getVoices();
   return voices.find((v) => v.lang === "fr-BE") ?? voices.find((v) => v.lang.startsWith("fr"));
 }

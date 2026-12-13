@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
+import { Me } from "./Me.tsx";
 import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
@@ -51,19 +52,6 @@ function Icon({ d }: { d: string }) {
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d={d} />
     </svg>
-  );
-}
-
-function Me() {
-  return (
-    <section aria-labelledby="me-title">
-      <h1 id="me-title">Moi</h1>
-      <div className="card">
-        <p>Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
-        <p className="muted">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
-        <p className="muted">Version {__APP_VERSION__}</p>
-      </div>
-    </section>
   );
 }
 

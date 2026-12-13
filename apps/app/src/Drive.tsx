@@ -31,6 +31,7 @@ import {
   type StopTime,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
+import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
 import { sayNow as say } from "./Mascot.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
@@ -63,29 +64,10 @@ function arrowImage(): ImageData | null {
   g.stroke();
   return g.getImageData(0, 0, size, size);
 }
-const NIGHT_KEY = "copibus.drive.night";
 /** Simulated time runs this many times faster than the real clock. */
 const SIM_SPEED = 8;
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
-/** Remembered on the phone: whether every stop is announced, not only the terminus. */
-const EVERY_STOP_KEY = "copibus.drive.everyStop";
-
-/** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-function writeFlag(key: string, on: boolean): void {
-  try {
-    localStorage.setItem(key, on ? "1" : "0");
-  } catch {
-    // Not remembered on this phone; the choice still applies until the screen closes.
-  }
-}
 
 function isSpeaking(): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;

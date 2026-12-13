@@ -80,6 +80,24 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(withNote(42))).toThrow(/note/);
   });
 
+  it("keeps the film and the route mention of a course, and rejects a malformed or misplaced film", () => {
+    const withFront = (extra: Record<string, unknown>, at = 1) => {
+      const e: Record<string, unknown>[] = entries();
+      e[at] = { ...e[at], ...extra };
+      return file(version({ entries: e }));
+    };
+    const course = parseDutyFile(withFront({ film: "502", via: "Ninane" })).at(0)?.entries.at(1);
+    expect(course).toMatchObject({ film: "502", via: "Ninane" });
+    expect(parseDutyFile(withFront({ film: "2" })).at(0)?.entries.at(1)?.film).toBe("2");
+    expect(() => parseDutyFile(withFront({ film: "4080" }))).toThrow(/film/);
+    expect(() => parseDutyFile(withFront({ film: 502 }))).toThrow(/film/);
+    expect(() => parseDutyFile(withFront({ via: "" }))).toThrow(/via/);
+    // 408 is a line 64 film: never shown on a 65.
+    expect(() => parseDutyFile(withFront({ film: "408" }))).toThrow(/line 64/);
+    // Only a course carries a bus front.
+    expect(() => parseDutyFile(withFront({ film: "2" }, 0))).toThrow(/COM/);
+  });
+
   it("rejects lines out of time order", () => {
     const bad = entries();
     bad[2] = { ...bad[2], start: "06:00" } as (typeof bad)[number];

@@ -167,6 +167,9 @@ describe("shipped duties.json", () => {
       ["20:04", "end", null],
     ]);
     expect(new Set(entries.flatMap((e) => (e.vehicle ? [e.vehicle] : [])))).toEqual(new Set(["505045"]));
+    // 465-247 ends at La Reid Institut provincial: film 641, as handwritten on the depot's copy (13/12).
+    const lareid = entries.find((e) => e.course === "465-247");
+    expect([lareid?.film, lareid?.via]).toEqual(["641", "La Reffe"]);
   });
 
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {

@@ -677,3 +677,14 @@ h2, h3 { font-family: var(--font-display); }
 .btn:disabled { opacity: 0.5; }
 .drive-connection { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-text); border-left: 4px solid var(--warn); font-weight: 600; font-size: 1.05rem; }
 .connection-note { border-left-color: var(--warn); }
+.depot-list { border: 1px solid var(--line); }
+.depot-list legend { padding: 0 4px; }
+.depot-row { display: flex; gap: 12px; align-items: center; min-height: 52px; cursor: pointer; }
+.depot-row input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.depot-row.is-later { opacity: 0.55; cursor: default; }
+.scan-howto ol { margin: 8px 0 0; padding-left: 20px; }
+.scan-howto li { margin: 4px 0; }
+.paste-plan summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.paste-plan .btn { margin: 8px 8px 8px 0; }
+.paste-plan textarea { display: block; width: 100%; margin-top: 4px; font: inherit; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.alert-text { color: var(--warn, #ffb547); }

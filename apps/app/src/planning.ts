@@ -79,8 +79,12 @@ export function withinWindow(ymd: string, today: string, pastDays = 7, futureDay
 export function applyPlanning(days: ReadonlyMap<string, PlanDay>): number {
   let saved = 0;
   for (const [ymd, day] of days) {
-    const ok = writeStorage(PLAN_KEY_PREFIX + ymd, JSON.stringify(day)) && saveDayService(ymd, "service" in day ? day.service : null);
-    if (ok) saved += 1;
+    const key = PLAN_KEY_PREFIX + ymd;
+    const before = readStorage(key);
+    if (!writeStorage(key, JSON.stringify(day))) continue;
+    // The day's planning and its chosen service go together: undo the first if the second fails.
+    if (saveDayService(ymd, "service" in day ? day.service : null)) saved += 1;
+    else writeStorage(key, before);
   }
   return saved;
 }
@@ -98,19 +102,8 @@ const IMPORTED_KEY = "copibus.plan.imported";
  */
 export function importPlanningFromUrl(today: string): void {
   const hash = window.location.hash;
-  const at = hash.indexOf("planning=");
-  if (at < 0) return;
-  const raw = hash.slice(at + "planning=".length).split("&")[0] ?? "";
-  let text = "";
-  if (raw.length <= MAX_LINK_LENGTH) {
-    try {
-      text = decodeURIComponent(raw);
-    } catch {
-      text = "";
-    }
-  }
-  const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
-  const saved = applyPlanning(days);
+  if (!hash.includes("planning=")) return;
+  const { saved } = importPlanningText(hash, today);
   try {
     window.sessionStorage.setItem(IMPORTED_KEY, String(saved));
   } catch {
@@ -118,6 +111,27 @@ export function importPlanningFromUrl(today: string): void {
   }
   // Keep the link in the address when nothing could be saved, so a reload can try again.
   if (saved > 0) window.history.replaceState(null, "", `${window.location.pathname}#/week`);
+}
+
+/**
+ * Saves a planning given as the whole link or as its bare list
+ * ("20261214.205.0643.2004,20261215.RH"): on an iPhone the home-screen app
+ * does not share Safari's storage, so a link opened from a chat never reaches
+ * it and the driver pastes it instead. `found` days were read in the window,
+ * `saved` of them reached the phone's storage.
+ */
+export function importPlanningText(input: string, today: string): { found: number; saved: number } {
+  const at = input.indexOf("planning=");
+  const raw = (at < 0 ? input : input.slice(at + "planning=".length).split("&")[0] ?? "").trim();
+  if (raw.length > MAX_LINK_LENGTH) return { found: 0, saved: 0 };
+  let text: string;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    return { found: 0, saved: 0 };
+  }
+  const days = new Map([...parsePlanning(text)].filter(([ymd]) => withinWindow(ymd, today)));
+  return { found: days.size, saved: applyPlanning(days) };
 }
 
 /** How many days the last link brought in, once: the week screen says it, then forgets. */

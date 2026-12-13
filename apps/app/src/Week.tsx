@@ -98,7 +98,7 @@ const NOTES: Record<DayStatus, string> = {
  */
 function PastePlanning({ today }: { readonly today: string }) {
   const [text, setText] = useState("");
-  const [result, setResult] = useState<number | null>(null);
+  const [result, setResult] = useState<{ found: number; saved: number } | "clipboard" | null>(null);
   const save = (value: string) => setResult(importPlanningText(value, today));
   const fromClipboard = async () => {
     try {
@@ -106,7 +106,7 @@ function PastePlanning({ today }: { readonly today: string }) {
       setText(value);
       save(value);
     } catch {
-      setResult(-1);
+      setResult("clipboard");
     }
   };
   return (
@@ -121,18 +121,20 @@ function PastePlanning({ today }: { readonly today: string }) {
       </button>
       <label className="small">
         Ou colle-le à la main :
-        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="https://copibus.vercel.app/#/week?planning=…" />
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="…#/week?planning=…" />
       </label>
       <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => save(text)}>
         Enregistrer
       </button>
       {result !== null && (
-        <p role="status" className={result > 0 ? "" : "alert-text"}>
-          {result > 0
-            ? `Planning reçu : ${result} jour${result > 1 ? "s" : ""} enregistré${result > 1 ? "s" : ""} sur ce téléphone.`
-            : result === -1
-              ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case."
-              : "Je n'ai trouvé aucun jour dans ce texte, ou ils sont trop loin dans le passé."}
+        <p role="status" className={result !== "clipboard" && result.saved > 0 ? "" : "alert-text"}>
+          {result === "clipboard"
+            ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case."
+            : result.saved > 0
+              ? `Planning reçu : ${result.saved} jour${result.saved > 1 ? "s" : ""} enregistré${result.saved > 1 ? "s" : ""} sur ce téléphone.`
+              : result.found > 0
+                ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
+                : "Je n'ai trouvé aucun jour dans ce texte, ou ils sont trop loin dans le passé."}
         </p>
       )}
     </details>
@@ -193,7 +195,7 @@ export function Week() {
           </p>
         </div>
       )}
-      <PastePlanning today={today} />
+      <PastePlanning today={toServiceDate(now)} />
       {storageError && (
         <div className="card alert" role="alert">
           <p>

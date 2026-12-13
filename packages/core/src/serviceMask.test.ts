@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNames, formatDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, runsOn } from "./serviceMask.ts";
+import { dayNames, formatDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, readableDays, runsOn } from "./serviceMask.ts";
 
 describe("parseDayMask", () => {
   it("reads Monday, Tuesday, Thursday, Friday", () => {
@@ -78,5 +78,27 @@ describe("dayNames", () => {
     expect(dayNames([7])).toBe("di");
     expect(dayNames([6, 3])).toBe("me sa");
     expect(dayNames([])).toBe("");
+  });
+});
+
+describe("readableDays", () => {
+  it("writes a single day in full", () => {
+    expect(readableDays([7])).toBe("dimanche");
+    expect(readableDays([3])).toBe("mercredi");
+  });
+  it("collapses a run of three days or more", () => {
+    expect(readableDays([1, 2, 3, 4, 5])).toBe("lu à ve");
+    expect(readableDays([5, 6, 7])).toBe("ve à di");
+  });
+  it("keeps short names for broken sets and pairs", () => {
+    expect(readableDays([1, 2, 4, 5])).toBe("lu ma je ve");
+    expect(readableDays([6, 7])).toBe("sa di");
+  });
+  it("names the full week and the empty set", () => {
+    expect(readableDays([1, 2, 3, 4, 5, 6, 7])).toBe("tous les jours");
+    expect(readableDays([])).toBe("aucun jour");
+  });
+  it("ignores order and duplicates", () => {
+    expect(readableDays([5, 1, 3, 2, 4, 4])).toBe("lu à ve");
   });
 });

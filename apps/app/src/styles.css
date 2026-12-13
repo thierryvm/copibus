@@ -6,7 +6,7 @@
   --surface: #101827;
   --surface-2: #162133;
   --surface-open: #0e1e2c;
-  --line: #1a2538;
+  --line: #33435c;
   --badge: #24324a;
   --text: #eef3fa;
   --sub: #b3c0d2;
@@ -51,7 +51,8 @@ body { overscroll-behavior: none; }
 .content { flex: 1; padding: 8px 20px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px); }
 h1 { font-family: var(--font-display); font-size: 1.75rem; letter-spacing: -0.01em; margin: 0 0 16px; }
 h2, h3 { font-family: var(--font-display); }
-.eyebrow { margin: 0 0 4px; color: var(--muted); text-transform: capitalize; }
+.eyebrow { margin: 0 0 4px; color: var(--muted); }
+.eyebrow::first-letter { text-transform: uppercase; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .card p { margin: 0 0 8px; line-height: 1.5; }
 .card p:last-child { margin-bottom: 0; }
@@ -236,10 +237,10 @@ h2, h3 { font-family: var(--font-display); }
   min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--surface); color: var(--text); font: inherit;
 }
-.service-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.service-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
 .service-picker .line-chip { min-width: 64px; justify-content: center; font-weight: 700; }
 .service-chip, .version-chip { flex-direction: column; gap: 2px; }
-.chip-days { font-size: 0.72rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.chip-days { font-size: 0.85rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .version-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
 .version-chip { align-items: flex-start; min-width: 96px; }
 .note { margin-bottom: 16px; border-color: var(--accent); }
@@ -339,7 +340,7 @@ h2, h3 { font-family: var(--font-display); }
   background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
   font: inherit; font-size: 1.3rem; font-weight: 700; cursor: pointer;
 }
-.drive-exit-text { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.drive-exit-text { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .drive-badge {
   flex: none; min-width: 64px; height: 56px; padding: 0 10px; border-radius: 12px;
   display: grid; place-items: center; font-size: 1.7rem; font-weight: 800;
@@ -354,7 +355,7 @@ h2, h3 { font-family: var(--font-display); }
 .drive-dest {
   font-size: 1.35rem; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
 }
-.drive-gps { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+.drive-gps { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.875rem; color: var(--muted); }
 .drive-gps .clock { font-size: 1.35rem; color: var(--text); text-align: right; }
 .gps-ok { color: var(--ok); }
 .gps-denied, .gps-unavailable { color: var(--danger); }
@@ -431,11 +432,11 @@ h2, h3 { font-family: var(--font-display); }
   .drive-top { gap: 8px; padding: 10px; margin: 6px 8px 0; }
   .drive-exit { min-width: 48px; min-height: 48px; padding: 2px 4px; }
   .drive-badge { min-width: 48px; height: 48px; padding: 0 6px; font-size: 1.35rem; }
-  .drive-mode { font-size: 0.8rem; }
+  .drive-mode { font-size: 0.875rem; }
   .drive-dest { font-size: 1.1rem; }
   .drive-eve { margin-top: 8px; padding-top: 8px; gap: 10px; }
   .drive-eve-face { width: 52px; height: 52px; }
-  .drive-eve-line { font-size: 0.9rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .drive-eve-line { font-size: 0.9rem; }
   .drive-gps .clock { font-size: 1.15rem; }
   .drive-map { margin: 6px 8px 0; }
   .drive-next { margin: 6px 8px 0; padding: 12px; }
@@ -468,19 +469,20 @@ h2, h3 { font-family: var(--font-display); }
   .drive-exit { min-width: 44px; min-height: 44px; padding: 2px 4px; }
   .drive-exit-text { display: none; }
   .drive-badge { min-width: 44px; height: 44px; padding: 0 6px; font-size: 1.2rem; }
-  .drive-mode { font-size: 0.75rem; }
+  .drive-mode { font-size: 0.875rem; }
   .drive-dest { font-size: 1rem; }
   .drive-gps .clock { font-size: 1.05rem; }
   .drive-next { grid-column: 2; grid-row: 2; align-self: start; margin: 6px 6px 0; padding: 8px 12px; border-radius: 20px; overflow: auto; max-height: 100%; }
-  .drive-label { font-size: 0.75rem; }
+  .drive-label { font-size: 0.875rem; }
   .drive-stop, .drive-time { font-size: 1.25rem; }
   .drive-eve { margin-top: 6px; padding-top: 6px; gap: 8px; }
   .drive-eve-face { width: 40px; height: 40px; }
-  .drive-eve-line { font-size: 0.85rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .drive-eve-line { font-size: 0.9rem; }
   .drive-actions { grid-column: 2; grid-row: 3; gap: 6px; padding: 6px; }
   .drive-btn { min-height: 56px; font-size: 0.95rem; }
   .drive-btn-main { font-size: 1.1rem; }
-  .drive-menu { left: auto; right: 6px; bottom: calc(env(safe-area-inset-bottom) + 72px); width: min(360px, calc(100% - 12px)); max-height: calc(100% - 84px); overflow: auto; }
+  .drive-menu { left: auto; right: 6px; bottom: calc(env(safe-area-inset-bottom) + 72px); width: min(360px, calc(100% - 12px)); max-height: calc(100% - 84px); overflow: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+  .drive-menu .btn { min-height: 48px; font-size: 1rem; }
 }
 /* Attribution stays (licence), folded into MapLibre's small "i" in the top corner, away from the buttons. */
 .drive-map .maplibregl-ctrl-bottom-right { top: 0; bottom: auto; }
@@ -498,7 +500,8 @@ h2, h3 { font-family: var(--font-display); }
 .week-day.has-warning { border-color: var(--warn); }
 .week-day.is-empty { opacity: .6; }
 .week-date { display: grid; }
-.week-weekday { font-family: var(--font-display); font-weight: 600; text-transform: capitalize; }
+.week-weekday { font-family: var(--font-display); font-weight: 600; }
+.week-weekday::first-letter { text-transform: uppercase; }
 .week-dm { color: var(--muted); font-size: .9rem; }
 .week-body { display: grid; gap: 2px; min-width: 0; }
 .week-service { font-weight: 600; }

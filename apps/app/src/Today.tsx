@@ -6,8 +6,7 @@ import {
   findCourseTrip,
   firstDutyDate,
   dayGpx,
-  dayNames,
-  formatDayMask,
+  readableDays,
   formatClock,
   gpxDocument,
   gpxFileName,
@@ -929,8 +928,8 @@ export function Today() {
             {services.map((s) => {
               // The mask of the version that runs on this date, never the union of all versions.
               const onDay = serviceVersionsOn(duties.versions, s, ymd, chipDay);
-              const mask = onDay.length === 0 ? "pas ce jour" : onDay.map((v) => formatDayMask(v.days)).join(" / ");
-              const spoken = onDay.length === 0 ? "aucune version ce jour" : onDay.map((v) => dayNames(v.days)).join(" ou ");
+              const mask = onDay.length === 0 ? "pas ce jour" : onDay.map((v) => readableDays(v.days)).join(" / ");
+              const spoken = onDay.length === 0 ? "aucune version ce jour" : onDay.map((v) => readableDays(v.days)).join(" ou ");
               return (
                 <button
                   key={s}
@@ -961,9 +960,9 @@ export function Today() {
                   aria-pressed={pickedVersion?.id === v.id}
                   onClick={() => chooseVersion(v.id)}
                 >
-                  <span>{v.date ? formatYmd(v.date) : dayNames(v.days)}</span>
+                  <span>{v.date ? formatYmd(v.date) : readableDays(v.days)}</span>
                   <span className="chip-days">
-                    {formatDayMask(v.days)} · {DAY_CODE_LABELS[v.dayCode]}
+                    {v.date ? `${readableDays(v.days)} · ` : ""}{DAY_CODE_LABELS[v.dayCode]}
                   </span>
                 </button>
               ))}

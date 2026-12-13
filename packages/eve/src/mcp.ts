@@ -4,6 +4,7 @@
  * custom connectors: initialize, ping, tools/list, tools/call.
  */
 import { checkAuth } from "./auth.ts";
+import { clientAddress, type RateLimiter } from "./rateLimit.ts";
 import { brusselsNow } from "./clock.ts";
 import { dutySummary, nextStep, type EveData } from "./duty.ts";
 import { weather, type Fetch } from "./weather.ts";
@@ -57,6 +58,8 @@ export interface EveContext {
   readonly now: () => Date;
   /** Receives one line per request, without personal data or secrets. */
   readonly log?: (line: string) => void;
+  /** Throttles failed authentication per client address; see rateLimit.ts. */
+  readonly rateLimit?: RateLimiter;
 }
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
@@ -143,16 +146,57 @@ export async function handleMcp(request: Request, ctx: EveContext): Promise<Resp
   return res;
 }
 
+/** True when the declared body size is over the limit, so it is refused unread. */
+function declaresTooBig(headers: Headers): boolean {
+  const declared = headers.get("content-length");
+  if (declared === null) return false;
+  const size = Number(declared);
+  return !Number.isFinite(size) || size < 0 || size > MAX_BODY;
+}
+
+/**
+ * Reads the body as UTF-8, counting bytes as they arrive: a missing or false
+ * Content-Length cannot make it buffer more than `max` bytes. Null when over.
+ */
+async function readBounded(request: Request, max: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function route(request: Request, ctx: EveContext, seen: (method: string) => void): Promise<Response> {
   const auth = await checkAuth(request.headers, ctx.token);
   if (auth === "missing-config") return new Response("Connecteur non configuré.", { status: 503 });
   if (auth === "denied") {
+    // Only failed attempts count: clients share egress addresses, so strangers
+    // guessing tokens must not lock out the holder of the real one.
+    const wait = ctx.rateLimit?.(clientAddress(request.headers), ctx.now().getTime()) ?? 0;
+    if (wait > 0) return new Response("Trop de requêtes.", { status: 429, headers: { "retry-after": String(wait) } });
     return new Response("Jeton manquant ou invalide.", { status: 401, headers: { "www-authenticate": 'Bearer realm="copibus"' } });
   }
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
 
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return rpcError(null, -32600, "Requête trop grosse", 413);
+  if (declaresTooBig(request.headers)) return rpcError(null, -32600, "Requête trop grosse", 413);
+  const raw = await readBounded(request, MAX_BODY);
+  if (raw === null) return rpcError(null, -32600, "Requête trop grosse", 413);
   let msg: unknown;
   try {
     msg = JSON.parse(raw);

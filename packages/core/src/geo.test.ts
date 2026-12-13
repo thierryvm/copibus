@@ -77,7 +77,7 @@ const stopAt = (name: string, quai: string | null, seconds: number): StopTime =>
 describe("stopLabel", () => {
   it("adds the platform once", () => {
     expect(stopLabel(stopAt("Gare", "D", 0).stop)).toBe("Gare · quai D");
-    expect(stopLabel(stopAt("Gare - Quai D", "D", 0).stop)).toBe("Gare - Quai D");
+    expect(stopLabel(stopAt("Gare - Quai D", "D", 0).stop)).toBe("Gare, quai D");
     expect(stopLabel(stopAt("Place", null, 0).stop)).toBe("Place");
   });
 });
@@ -92,8 +92,8 @@ describe("tripGpx", () => {
     expect(gpx).toContain("<metadata><name>12:45 64-18 &lt;Sprimont&gt; → Gare</name></metadata>");
     expect(gpx).toContain("<name>Départ 12:45 · A &amp; B</name><desc>");
     expect(gpx).toContain("<name>12:50 · Mid</name>");
-    expect(gpx).toContain("<name>Terminus 13:05 · Gare - Quai D</name>");
-    expect(gpx).not.toContain("quai D");
+    expect(gpx).toContain("<name>Terminus 13:05 · Gare, quai D</name>");
+    expect(gpx.match(/quai D/g)).toHaveLength(1);
     expect(gpx.match(/<wpt /g)).toHaveLength(3);
     expect(gpx.match(/<trkpt /g)).toHaveLength(3);
     expect(gpx.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);

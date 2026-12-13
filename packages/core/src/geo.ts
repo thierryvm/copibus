@@ -4,6 +4,7 @@
  * facing that direction, and a GPX file of a trip for offline map apps.
  */
 import type { Stop, StopTime } from "./network.ts";
+import { displayStopName } from "./pronunciation.ts";
 import { formatClock } from "./time.ts";
 
 export type LatLon = readonly [number, number];
@@ -85,8 +86,9 @@ const xml = (s: string): string =>
 
 /** A stop's name with its platform, unless TEC already put it in the name ("... - Quai C"). */
 export function stopLabel(stop: Stop): string {
-  if (!stop.quai || stop.name.toLowerCase().includes(`quai ${stop.quai.toLowerCase()}`)) return stop.name;
-  return `${stop.name} · quai ${stop.quai}`;
+  const name = displayStopName(stop.name);
+  if (!stop.quai || stop.name.toLowerCase().includes(`quai ${stop.quai.toLowerCase()}`)) return name;
+  return `${name} · quai ${stop.quai}`;
 }
 
 /** A named point of a GPX file; map apps show the name and let the driver route to it. */

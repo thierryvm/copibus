@@ -25,13 +25,13 @@ function planned(service: string, ymd: string): string | null {
 describe("shipped versions land on the right day", () => {
   // Week of 14 to 20 December 2026: school days, then the weekend.
   const week: Array<[string, Record<string, string | null>]> = [
-    ["20261214", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "207": "207-NSA" }],
-    ["20261215", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "207": "207-NSA" }],
-    ["20261216", { "201": "201-NS3", "202": null, "203": "203-NS3", "204": null, "205": "205-NS3", "207": null }],
-    ["20261217", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "207": "207-NSA" }],
-    ["20261218", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "207": "207-NSA" }],
-    ["20261219", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "207": null }],
-    ["20261220", { "201": "201-NT7", "202": null, "203": null, "204": null, "205": null, "207": null }],
+    ["20261214", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": "206-NSD", "207": "207-NSA" }],
+    ["20261215", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": "206-NSD", "207": "207-NSA" }],
+    ["20261216", { "201": "201-NS3", "202": null, "203": "203-NS3", "204": null, "205": "205-NS3", "206": null, "207": null }],
+    ["20261217", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": "206-NSD", "207": "207-NSA" }],
+    ["20261218", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": null, "207": "207-NSA" }],
+    ["20261219", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "206": null, "207": null }],
+    ["20261220", { "201": "201-NT7", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
   ];
   for (const [ymd, expected] of week) {
     it(`picks the sheet of each service on ${ymd}`, () => {
@@ -48,6 +48,7 @@ describe("shipped versions land on the right day", () => {
       "204-NSA": "12*45",
       "205-NSA": "12*45",
       "205-NS3": "**3**",
+      "206-NSD": "12*4*",
       "201-NT7": "******7",
     });
   });
@@ -56,7 +57,7 @@ describe("shipped versions land on the right day", () => {
 describe("every course of the shipped versions is in the TEC timetable", () => {
   // One date per day type of the school week above.
   const dates: Array<[string, string[]]> = [
-    ["20261217", ["201-NSA", "202-NSA", "203-NSA", "204-NSA", "205-NSA", "207-NSA"]],
+    ["20261217", ["201-NSA", "202-NSA", "203-NSA", "204-NSA", "205-NSA", "206-NSD", "207-NSA"]],
     ["20261216", ["201-NS3", "203-NS3", "205-NS3"]],
     ["20261219", ["201-NT6", "202-NT6"]],
     ["20261220", ["201-NT7"]],
@@ -102,7 +103,7 @@ describe("films of the shipped versions", () => {
 
 describe("connections of the shipped versions", () => {
   // One date each version runs on, in the school week of 14-20/12.
-  const dateOf: Record<string, string> = { NSA: "20261217", NS3: "20261216", NT6: "20261219", NT7: "20261220" };
+  const dateOf: Record<string, string> = { NSA: "20261217", NSD: "20261217", NS3: "20261216", NT6: "20261219", NT7: "20261220" };
   it("puts each connection on a stop the course really serves at that minute", () => {
     const lost: string[] = [];
     let seen = 0;

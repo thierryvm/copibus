@@ -48,6 +48,8 @@ export interface OmRow {
   readonly from: string | null;
   readonly film: string | null;
   readonly via: string | null;
+  /** A row with neither a legible line code nor "à vide": a course whose code was lost, or an empty run. */
+  readonly uncoded?: boolean;
 }
 
 /** A one-course page of the binder: "N° Ligne : 64 … N° Voyage : 24 … NUM. VOITURE : 505045". */
@@ -204,7 +206,8 @@ function readRow(text: string, previous: string, known: ReadonlySet<string>): Om
     }
   }
   const via = /\bvia\s*([A-ZÀ-Ý][\p{L}'’]+(?:-[A-ZÀ-Ý][\p{L}'’]+)*)/u.exec(text)?.[1] ?? null;
-  return { kind, line, voyage: kind === "COM" ? (code?.voyage ?? null) : null, vehicle, times, repaired, from, film, via };
+  const uncoded = !code && !emptyRun;
+  return { kind, line, voyage: kind === "COM" ? (code?.voyage ?? null) : null, vehicle, times, repaired, from, film, via, ...(uncoded ? { uncoded } : {}) };
 }
 
 function readVoyagePage(flat: string): OmVoyagePage | null {
@@ -363,6 +366,23 @@ function settleRow(row: OmRow, packages: readonly LinePackage[], ymd: string, ro
   return null;
 }
 
+/** A row whose line code was lost: the one TEC trip of the depot's lines leaving that town at that time. */
+function settleUncoded(row: OmRow, packages: readonly LinePackage[], ymd: string, routes: Readonly<Record<string, string>>): Settled | null {
+  const t = row.times[0];
+  const town = norm(row.from ?? "").split(/[\s,]+/)[0] ?? "";
+  if (t === undefined || town.length < 3) return null;
+  const hits: { trip: Trip; line: string }[] = [];
+  for (const line of Object.keys(routes)) {
+    for (const trip of tripsOfLine(packages, line, ymd, routes)) {
+      if (!departsAt(trip, t)) continue;
+      const first = norm(trip.times[0] === undefined ? "" : stopName(trip, 0)).split(/[\s,]+/)[0] ?? "";
+      if (first === town) hits.push({ trip, line });
+    }
+  }
+  const hit = hits.length === 1 ? hits[0] : undefined;
+  return hit ? { trip: hit.trip, line: hit.line, status: "check", note: "Ligne et voyage illisibles : retrouvé au TEC par l'heure et le lieu de départ" } : null;
+}
+
 /**
  * Builds the draft day: every course settled against the TEC trips running
  * on `ymd` (a date the version runs), empty runs between them, shift times
@@ -397,6 +417,16 @@ export function buildOmDraft(
         via: seen.via ?? row.via,
       });
     }
+  }
+
+  // Rows without a line code nor "à vide": a course when one TEC trip leaves that town at that time.
+  const recovered = new Set<OmRow>();
+  for (const row of sheet.rows.filter((r) => r.uncoded)) {
+    const settled = settleUncoded(row, packages, ymd, routes);
+    if (!settled) continue;
+    recovered.add(row);
+    const key = `${settled.line}-${settled.trip.shortName ?? settled.trip.id}`;
+    if (!courses.has(key)) courses.set(key, { settled, row, vehicle: row.vehicle, film: null, via: row.via });
   }
 
   const items: OmItem[] = [];
@@ -451,7 +481,7 @@ export function buildOmDraft(
   }
 
   const hlpAt = new Set<number>();
-  for (const row of sheet.rows.filter((r) => r.kind === "HLP")) {
+  for (const row of sheet.rows.filter((r) => r.kind === "HLP" && !recovered.has(r))) {
     const t = row.times[0];
     if (t === undefined) continue;
     const at = omMinutes(t);
@@ -467,8 +497,14 @@ export function buildOmDraft(
       start: t,
       place: place ?? "Lieu illisible",
       vehicle: row.vehicle,
-      status: place ? (reread ? "check" : "ok") : "unresolved",
-      note: place ? (reread ? "Trajet à vide · heure relue (un 1 lu comme 4) : vérifie" : "Trajet à vide") : "Lieu de départ illisible",
+      status: place ? (reread || row.uncoded ? "check" : "ok") : "unresolved",
+      note: place
+        ? reread
+          ? "Trajet à vide · heure relue (un 1 lu comme 4) : vérifie"
+          : row.uncoded
+            ? "Lu comme trajet à vide, sans « à vide » lisible : vérifie sur la feuille"
+            : "Trajet à vide"
+        : "Lieu de départ illisible",
     });
   }
   items.sort((a, b) => omMinutes(a.start) - omMinutes(b.start));

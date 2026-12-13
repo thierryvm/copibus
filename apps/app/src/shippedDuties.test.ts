@@ -103,6 +103,29 @@ describe("shipped duties.json", () => {
     ]);
   });
 
+  it("keeps the 206 of Monday, Tuesday and Thursday as on the paper sheet (mask 12*4****)", () => {
+    const v = versions.filter((x) => x.service === "206");
+    expect(v.map((x) => [x.id, x.dayCode, x.days])).toEqual([["206-NSD", "N3", [1, 2, 4]]]);
+    const entries = v.flatMap((x) => x.entries);
+    expect(entries.map((e) => [e.start, e.kind, e.vehicle, e.course ?? null])).toEqual([
+      ["07:11", "other", null, null],
+      ["07:21", "HLP", "505053", null],
+      ["07:22", "COM", "505053", "64-6"],
+      ["08:01", "HLP", "505053", null],
+      ["08:31", "break", null, null],
+      ["14:53", "other", null, null],
+      ["15:03", "HLP", "505053", null],
+      ["15:18", "COM", "505053", "389-3"],
+      ["16:15", "HLP", "505053", null],
+      ["16:39", "COM", "505053", "64-19"],
+      ["17:18", "HLP", "505053", null],
+      ["17:24", "end", null, null],
+    ]);
+    expect(entries.find((e) => e.course === "64-19")?.connections).toEqual([
+      { at: "17:00", stop: "Beaufays Air Pur", line: "65", trip: "59", toward: "Aywaille" },
+    ]);
+  });
+
   it("keeps the school-day 204 as on the paper sheet (mask 12*45***)", () => {
     const v = versions.filter((x) => x.service === "204");
     expect(v.map((x) => [x.id, x.dayCode, x.days])).toEqual([["204-NSA", "N3", [1, 2, 4, 5]]]);

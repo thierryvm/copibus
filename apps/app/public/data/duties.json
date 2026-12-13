@@ -641,6 +641,127 @@
    ]
   },
   {
+   "id": "206-NSD",
+   "service": "206",
+   "days": [
+    1,
+    2,
+    4
+   ],
+   "dayCode": "N3",
+   "entries": [
+    {
+     "start": "07:11",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "07:21",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505053"
+    },
+    {
+     "start": "07:22",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505053",
+     "line": "64",
+     "course": "64-6",
+     "connections": [
+      {
+       "at": "08:01",
+       "stop": "Chênée Pont",
+       "line": "65",
+       "trip": "16",
+       "time": "08:01",
+       "toward": "Liège"
+      },
+      {
+       "at": "08:01",
+       "stop": "Chênée Pont",
+       "line": "65",
+       "trip": "18",
+       "time": "08:01",
+       "toward": "Liège"
+      }
+     ]
+    },
+    {
+     "start": "08:01",
+     "kind": "HLP",
+     "place": "Chênée Pont",
+     "vehicle": "505053"
+    },
+    {
+     "start": "08:31",
+     "kind": "break",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Coupure. Au dépôt, fermer les portes à la clé carrée"
+    },
+    {
+     "start": "14:53",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "15:03",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505053"
+    },
+    {
+     "start": "15:18",
+     "kind": "COM",
+     "place": "Fraipont Ecole d'Havegnée",
+     "vehicle": "505053",
+     "line": "389",
+     "course": "389-3"
+    },
+    {
+     "start": "16:15",
+     "kind": "HLP",
+     "place": "Beaufays Air Pur",
+     "vehicle": "505053"
+    },
+    {
+     "start": "16:39",
+     "kind": "COM",
+     "place": "Chênée Pont",
+     "vehicle": "505053",
+     "line": "64",
+     "course": "64-19",
+     "connections": [
+      {
+       "at": "17:00",
+       "stop": "Beaufays Air Pur",
+       "line": "65",
+       "trip": "59",
+       "toward": "Aywaille"
+      }
+     ]
+    },
+    {
+     "start": "17:18",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505053"
+    },
+    {
+     "start": "17:24",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Fin de service. Fermer les portes à la clé carrée"
+    }
+   ]
+  },
+  {
    "id": "201-NSA",
    "service": "201",
    "days": [

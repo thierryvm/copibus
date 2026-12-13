@@ -134,6 +134,14 @@ describe("buildOmDraft", () => {
     expect(draft.checks.some((c) => c.includes("il manque peut-être une ligne"))).toBe(true);
   });
 
+  it("finds a course whose line code was lost by its departure time and town", () => {
+    // The OCR lost "123456 64 0064 12" and kept no "à vide": not an empty run, the 07:00 trip from Alpha.
+    const text = SHEET.replace("123456 64 0064 12 OUT ALPHA Alpha Place 07:00", "f ; Les) OUT |Alpha Alpha Place 07:00");
+    const draft = buildOmDraft(parseOmSheet([text]), [l64], MONDAY);
+    const item = draft.items.find((i) => i.start === "07:00");
+    expect([item?.kind, item?.course, item?.status]).toEqual(["COM", "64-12", "check"]);
+  });
+
   it("merges two readings of the same photo", () => {
     const blurred = SHEET.replace("123456 64 0064 12 OUT ALPHA Alpha Place 07:00", "123456 64 0064 ii OUT ALPHA Alpha Place 07:0O");
     const draft = buildOmDraft(parseOmSheet([blurred, SHEET]), [l64], MONDAY);

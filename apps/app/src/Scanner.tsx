@@ -28,7 +28,7 @@ import {
 } from "@copibus/core";
 import { FardeReview } from "./FardeScan.tsx";
 import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, readStorage, useDuties, useNetwork, writeStorage } from "./data.ts";
-import { readPictures, type OcrProgress } from "./ocr.ts";
+import { OcrEngineError, prefetchOcr, readPictures, type OcrProgress } from "./ocr.ts";
 
 type Page = { id: number; file: File; url: string };
 
@@ -42,7 +42,7 @@ type Step =
   | { name: "review"; day: ScanDay }
   | { name: "farde"; sheet: OmSheet }
   | { name: "saved"; version: DutyVersion }
-  | { name: "failed" };
+  | { name: "failed"; engine?: OcrEngineError["reason"] };
 
 const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
 
@@ -294,6 +294,19 @@ export default function Scanner() {
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // The engine downloads while the driver picks the photos: the reading then starts at once.
+  const [engine, setEngine] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    let alive = true;
+    prefetchOcr().then(
+      () => alive && setEngine("ready"),
+      () => alive && setEngine("failed"),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // Pictures are shown from object URLs, freed when they are removed or the screen closes.
   const pagesRef = useRef(pages);
   useEffect(() => {
@@ -346,7 +359,7 @@ export default function Scanner() {
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error(error);
-      setStep({ name: "failed" });
+      setStep(error instanceof OcrEngineError ? { name: "failed", engine: error.reason } : { name: "failed" });
     }
   }
 
@@ -449,6 +462,13 @@ export default function Scanner() {
                 Lire {mode === "farde" ? (pages.length === 1 ? "la photo" : `les ${pages.length} photos`) : pages.length === 1 ? "la capture" : `les ${pages.length} captures`}
               </button>
             )}
+            <p className="muted small" role="status">
+              {engine === "ready"
+                ? "✓ Moteur de lecture prêt sur ce téléphone."
+                : engine === "failed"
+                  ? "Moteur de lecture pas encore téléchargé : il le sera à la lecture (réseau nécessaire, mieux en wifi)."
+                  : "Téléchargement du moteur de lecture en arrière-plan (environ 5 Mo, une seule fois)…"}
+            </p>
           </div>
           <p className="muted small">
             Rien ne quitte ton téléphone : la lecture se fait ici, sans intelligence artificielle, et seuls les heures, lieux, courses, bus et
@@ -469,7 +489,21 @@ export default function Scanner() {
           <div className="scan-bar" aria-hidden="true">
             <span style={{ width: `${progress === null ? 5 : progress.phase === "loading" ? progress.percent / 4 : 25 + ((progress.done + progress.percent / 100) / progress.total) * 75}%` }} />
           </div>
-          <p className="muted small">Reste sur cet écran{mode === "farde" ? " : une feuille est lue deux fois pour éviter les erreurs, compte une minute." : "."}</p>
+          <p className="muted small">
+            {progress === null || progress.phase === "loading"
+              ? "Téléchargement du moteur de lecture (environ 5 Mo, une seule fois). Mieux en wifi."
+              : `Reste sur cet écran${mode === "farde" ? " : chaque photo est lue deux fois pour éviter les erreurs, compte une minute." : "."}`}
+          </p>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              abortRef.current?.abort();
+              setStep({ name: "pick" });
+            }}
+          >
+            Annuler
+          </button>
         </div>
       )}
       {step.name === "failed" && (
@@ -478,7 +512,13 @@ export default function Scanner() {
             <strong>Lecture impossible</strong>
           </p>
           <p>
-            {mode === "farde"
+            {step.engine === "offline"
+              ? "Pas de réseau pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Connecte-toi, en wifi de préférence, puis relance."
+              : step.engine === "slow"
+                ? "Le réseau est trop lent pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Réessaie en wifi ; ensuite, la lecture marche même sans réseau."
+                : step.engine === "start"
+                  ? "Le moteur de lecture n'a pas démarré. Ferme complètement Copibus, rouvre-le et relance ; si ça recommence, essaie avec moins de photos à la fois."
+                  : mode === "farde"
               ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
               : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?"}
           </p>

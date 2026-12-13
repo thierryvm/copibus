@@ -99,6 +99,31 @@ describe("shipped duties.json", () => {
     expect(entries.find((e) => e.course === "65-29")?.note).toContain("17 h 15 avec la ligne 265");
   });
 
+  it("keeps the school-day 204 as on the paper sheet (mask 12*45***)", () => {
+    const v = versions.filter((x) => x.service === "204");
+    expect(v.map((x) => [x.id, x.dayCode, x.days])).toEqual([["204-NSA", "N3", [1, 2, 4, 5]]]);
+    const entries = v.flatMap((x) => x.entries);
+    expect(entries.map((e) => [e.start, e.kind, e.course ?? null])).toEqual([
+      ["06:23", "other", null],
+      ["06:33", "HLP", null],
+      ["06:34", "COM", "64-2"],
+      ["07:16", "HLP", null],
+      ["07:45", "COM", "389-2"],
+      ["08:37", "HLP", null],
+      ["10:29", "COM", "64-12"],
+      ["12:10", "COM", "64-7"],
+      ["13:23", "HLP", null],
+      ["13:43", "break", null],
+      ["15:17", "other", null],
+      ["15:27", "HLP", null],
+      ["15:38", "COM", "362-106"],
+      ["16:32", "COM", "64-22"],
+      ["17:51", "HLP", null],
+      ["18:26", "end", null],
+    ]);
+    expect(new Set(entries.flatMap((e) => (e.vehicle ? [e.vehicle] : [])))).toEqual(new Set(["505048"]));
+  });
+
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
     const sunday = versions.find((v) => v.id === "201-NT7");
     const holiday = versions.find((v) => v.id === "201-NT7-FE");

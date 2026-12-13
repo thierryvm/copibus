@@ -347,11 +347,18 @@ export default function Scanner() {
       <h1 id="scan-title">Scanner</h1>
       {step.name === "pick" && (
         <>
-          <p className="muted">
-            Fais des captures d'écran de ta journée dans l'app « Mon planning », du haut vers le bas, en les faisant se chevaucher un peu.
-            Copibus les lit sur ce téléphone, retrouve chaque course dans les horaires TEC et te montre ce qu'il a compris avant
-            d'enregistrer.
-          </p>
+          <div className="card scan-howto">
+            <p>
+              <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de l'app « Mon planning ».
+              Pour une feuille papier (farde du dépôt), envoie plutôt les photos dans la conversation avec Claude.
+            </p>
+            <ol className="small">
+              <li>Ouvre « Mon planning » sur le jour du service.</li>
+              <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
+              <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+              <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
+            </ol>
+          </div>
           <div className="card me-card">
             <label className="btn btn-big btn-file">
               {pages.length === 0 ? "Choisir mes captures" : "Ajouter des captures"}

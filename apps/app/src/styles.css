@@ -238,7 +238,7 @@ h2, h3 { font-family: var(--font-display); }
 /* Today: duty sheet */
 .version-chip { flex-direction: column; gap: 2px; }
 .chip-days { font-size: 0.85rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
-.version-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 16px; }
+.version-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
 .version-chip { align-items: flex-start; min-width: 96px; }
 .note { margin-bottom: 16px; border-color: var(--accent); }
 .danger { color: var(--danger); }
@@ -633,6 +633,9 @@ h2, h3 { font-family: var(--font-display); }
   min-height: 56px; border-radius: 14px; border: 1px solid var(--badge); background: var(--surface);
   color: var(--text); font-family: var(--font-display); font-size: 1.2rem; font-weight: 700;
 }
+.sheet-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; }
+.sheet-opt-sub { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 0.72rem; font-weight: 600; line-height: 1.2; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sheet-opt[aria-pressed="true"] .sheet-opt-sub { color: var(--accent-ink); }
 .sheet-opt-off { font-size: 0.95rem; color: var(--sub); }
 .sheet-opt[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .sheet-result { padding: 12px 14px; border-radius: 16px; }

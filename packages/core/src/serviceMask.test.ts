@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNames, formatDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, readableDays, runsOn } from "./serviceMask.ts";
+import { dayNames, formatDayMask, sheetDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, readableDays, runsOn } from "./serviceMask.ts";
 
 describe("parseDayMask", () => {
   it("reads Monday, Tuesday, Thursday, Friday", () => {
@@ -100,5 +100,16 @@ describe("readableDays", () => {
   });
   it("ignores order and duplicates", () => {
     expect(readableDays([5, 1, 3, 2, 4, 4])).toBe("lu à ve");
+  });
+});
+
+describe("sheetDayMask", () => {
+  it("prints the masks as the depot's sheets do", () => {
+    expect(sheetDayMask([1, 2, 4, 5])).toBe("12*45");
+    expect(sheetDayMask([3])).toBe("**3**");
+    expect(sheetDayMask([7])).toBe("******7");
+    expect(sheetDayMask([6])).toBe("*****6");
+    expect(sheetDayMask([1, 2, 3, 4, 5, 6, 7])).toBe("1234567");
+    expect(sheetDayMask([])).toBe("*****");
   });
 });

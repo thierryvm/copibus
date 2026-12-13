@@ -88,6 +88,8 @@ export interface DriveLeg extends DayLeg {
   readonly headsign: string;
   /** The sheet's remark for this course (a connection to give, a trap), said by Ève. */
   readonly note?: string | undefined;
+  /** Film and route mention to set on the bus front, from the sheet ("Girouette 408, Liège Guillemins via Banneux"). */
+  readonly front?: string | null | undefined;
 }
 
 interface Fix {
@@ -228,7 +230,8 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     const note = step.leg.note ? ` ${step.leg.note}` : "";
-    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}${note}`;
+    const front = step.leg.front ? ` ${step.leg.front}.` : "";
+    return `Course ${step.leg.course}, ${line}direction ${step.leg.headsign}.${front}${first ? ` Départ de ${first.stop.name} à ${spokenClock(first.departure)}.` : ""}${note}`;
   }
   if (step.kind === "transfer") {
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`;

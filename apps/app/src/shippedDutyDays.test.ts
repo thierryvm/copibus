@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
+import { findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -49,5 +49,20 @@ describe("shipped versions land on the right day", () => {
       "205-NS3": "**3**",
       "201-NT7": "******7",
     });
+  });
+});
+
+describe("films of the shipped versions", () => {
+  it("only names films of the depot list, on a course of the film's own line", () => {
+    const wrong: string[] = [];
+    for (const v of versions) {
+      for (const e of v.entries) {
+        if (e.film === undefined) continue;
+        const film = findFilm(e.film);
+        const line = e.course?.split("-")[0];
+        if (!film || e.kind !== "COM" || film.line !== line) wrong.push(`${v.id} ${e.course ?? e.start} ${e.film}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });

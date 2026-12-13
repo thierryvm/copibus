@@ -96,3 +96,4 @@ export {
   layover,
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
+export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";

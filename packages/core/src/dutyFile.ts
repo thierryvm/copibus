@@ -17,12 +17,13 @@ const MAX_ENTRIES = 300;
 const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
 const CODES: ReadonlySet<string> = new Set(DAY_CODES);
 const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "entries"]);
-const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note"]);
+const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note", "film", "via"]);
 
 const SERVICE = /^[0-9A-Za-z]{1,8}$/;
 const CLOCK = /^(\d{1,2}):([0-5]\d)$/;
 const VEHICLE = /^[0-9A-Za-z]{1,10}$/;
 const COURSE = /^[0-9A-Za-z]{1,8}-\d{1,6}$/;
+const FILM = /^\d{1,3}$/;
 const YMD = /^\d{8}$/;
 
 function fail(path: string, what: string): never {
@@ -81,7 +82,7 @@ function parseDays(value: unknown, path: string): IsoWeekday[] {
 function parseEntry(value: unknown, path: string): DutyEntry {
   if (!isRecord(value)) fail(path, "must be an object");
   checkKeys(value, ENTRY_KEYS, path);
-  const { start, kind, place, vehicle, line, course, note } = value;
+  const { start, kind, place, vehicle, line, course, note, film, via } = value;
   clockMinutes(start, `${path}.start`);
   if (typeof kind !== "string" || !KINDS.has(kind)) fail(`${path}.kind`, "must be COM, HLP, break, end or other");
   if (vehicle !== null && (typeof vehicle !== "string" || !VEHICLE.test(vehicle))) {
@@ -89,6 +90,10 @@ function parseEntry(value: unknown, path: string): DutyEntry {
   }
   if (line !== undefined) text(line, `${path}.line`, 16);
   if (note !== undefined) text(note, `${path}.note`, 200);
+  if (via !== undefined) text(via, `${path}.via`, 60);
+  if (film !== undefined && (typeof film !== "string" || !FILM.test(film))) {
+    fail(`${path}.film`, "must be a film number of 1 to 3 digits");
+  }
   if (course !== undefined && (typeof course !== "string" || !COURSE.test(course))) {
     fail(`${path}.course`, 'must look like "LINE-NUMBER"');
   }
@@ -100,6 +105,8 @@ function parseEntry(value: unknown, path: string): DutyEntry {
     ...(line === undefined ? {} : { line: line as string }),
     ...(course === undefined ? {} : { course: course as string }),
     ...(note === undefined ? {} : { note: note as string }),
+    ...(film === undefined ? {} : { film: film as string }),
+    ...(via === undefined ? {} : { via: via as string }),
   };
 }
 

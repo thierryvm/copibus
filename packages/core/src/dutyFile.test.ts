@@ -80,6 +80,18 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(withNote(42))).toThrow(/note/);
   });
 
+  it("keeps the film and the route mention of a course, and rejects a malformed film", () => {
+    const withFront = (extra: Record<string, unknown>) => {
+      const e = entries();
+      return file(version({ entries: [{ ...e[0], ...extra }, ...e.slice(1)] }));
+    };
+    const first = parseDutyFile(withFront({ film: "408", via: "Banneux" })).at(0)?.entries.at(0);
+    expect(first).toMatchObject({ film: "408", via: "Banneux" });
+    expect(() => parseDutyFile(withFront({ film: "4080" }))).toThrow(/film/);
+    expect(() => parseDutyFile(withFront({ film: 408 }))).toThrow(/film/);
+    expect(() => parseDutyFile(withFront({ via: "" }))).toThrow(/via/);
+  });
+
   it("rejects lines out of time order", () => {
     const bad = entries();
     bad[2] = { ...bad[2], start: "06:00" } as (typeof bad)[number];

@@ -144,10 +144,15 @@ function haversine(a: [number, number], b: [number, number]): number {
 }
 
 async function route(from: StopTime, to: StopTime, via: readonly [number, number][]): Promise<{ shape: string; maneuvers: ValhallaManeuver[] }> {
+  // A bus stop or a depot is never on a motorway, but some sit right under one
+  // (Remouchamps Gare is below the E25 viaduct). Without this filter Valhalla
+  // snaps them to the motorway and routes a long detour through the next exit.
+  // Via points are left free: a confirmed route may well pass a motorway exit.
+  const offMotorway = { max_road_class: "trunk" };
   const locations = [
-    { lat: from.stop.lat, lon: from.stop.lon, type: "break" },
+    { lat: from.stop.lat, lon: from.stop.lon, type: "break", search_filter: offMotorway },
     ...via.map(([lat, lon]) => ({ lat, lon, type: "through" })),
-    { lat: to.stop.lat, lon: to.stop.lon, type: "break" },
+    { lat: to.stop.lat, lon: to.stop.lon, type: "break", search_filter: offMotorway },
   ];
   const body = { locations, costing: "bus", directions_options: { units: "kilometers", language: "fr-FR" } };
   const res = await fetch(`${valhalla}/route`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -157,6 +162,11 @@ async function route(from: StopTime, to: StopTime, via: readonly [number, number
   if (!leg) throw new Error(`No route for ${from.stop.id}>${to.stop.id}`);
   return leg;
 }
+
+// A deadhead much longer than the straight line is suspect (wrong snap, forced
+// detour): list them so a human checks the map before shipping.
+const DETOUR_RATIO = 2;
+const suspects: string[] = [];
 
 const out: Record<string, Deadhead> = {};
 for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(b))) {
@@ -180,6 +190,9 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
       along: Math.round(cumulative[m.begin_shape_index] ?? 0),
     })),
   };
+  const straight = haversine([from.stop.lat, from.stop.lon], [to.stop.lat, to.stop.lon]);
+  const ratio = straight > 500 ? out[key].length_m / straight : 1;
+  if (!confirmed && ratio > DETOUR_RATIO) suspects.push(`${key} (${from.stop.name} → ${to.stop.name}): ${out[key].length_m} m for ${Math.round(straight)} m straight, ×${ratio.toFixed(1)}`);
   console.log(`${key} ${from.stop.name} → ${to.stop.name}: ${out[key].length_m} m, ${out[key].maneuvers.length} maneuvers${confirmed ? " (confirmed)" : ""}`);
 }
 
@@ -188,3 +201,7 @@ writeFileSync(
   `${JSON.stringify({ format: "copibus-deadheads/1", source: "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing", deadheads: out }, null, 1)}\n`,
 );
 console.log(`${Object.keys(out).length} deadheads written`);
+if (suspects.length > 0) {
+  console.warn(`\n${suspects.length} suspect detour(s), check them on a map:`);
+  for (const line of suspects) console.warn(`  ${line}`);
+}

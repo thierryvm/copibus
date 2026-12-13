@@ -42,6 +42,8 @@ interface Maneuver {
   readonly type: number;
   readonly instruction: string;
   readonly street: string | null;
+  /** Roundabout exit number, on a roundabout entry (type 26). */
+  readonly exit?: number;
   /** Metres from the start of the run where the maneuver happens. */
   readonly along: number;
 }
@@ -104,6 +106,7 @@ interface ValhallaManeuver {
   type: number;
   instruction: string;
   street_names?: string[];
+  roundabout_exit_count?: number;
   begin_shape_index: number;
 }
 
@@ -173,6 +176,7 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
       type: m.type,
       instruction: m.instruction,
       street: m.street_names?.[0] ?? null,
+      ...(m.type === 26 && m.roundabout_exit_count ? { exit: m.roundabout_exit_count } : {}),
       along: Math.round(cumulative[m.begin_shape_index] ?? 0),
     })),
   };

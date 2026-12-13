@@ -111,3 +111,14 @@ export {
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
 export { spokenText, spokenPlace, PRONUNCIATIONS } from "./pronunciation.ts";
+export {
+  TURN_FAR_M,
+  TURN_FAR_MIN_M,
+  TURN_NEAR_M,
+  TURN_PASSED_M,
+  TURN_CHAIN_M,
+  isAnnounced,
+  maneuverPhrase,
+  turnCall,
+} from "./guidance.ts";
+export type { TurnManeuver, TurnCall } from "./guidance.ts";

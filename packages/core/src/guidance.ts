@@ -1,0 +1,112 @@
+import { spokenDistance } from "./drive.ts";
+
+/**
+ * Turn-by-turn guidance: precomputed maneuvers (Valhalla, map-matched on the
+ * GTFS shapes or routed for deadheads) turned into short French voice calls.
+ * Positions are metres along the leg's own line, the same frame as the GPS
+ * projection, so no geometry is needed here.
+ */
+export interface TurnManeuver {
+  /** Valhalla maneuver type. */
+  type: number;
+  /** Metres along the leg line where the maneuver happens. */
+  along: number;
+  street: string | null;
+  /** Roundabout exit number (type 26 only). */
+  exit?: number;
+}
+
+/** First call: "Dans 300 mètres, …". */
+export const TURN_FAR_M = 300;
+/** Below this the far call is not worth it any more: the near call follows. */
+export const TURN_FAR_MIN_M = 120;
+/** Second call, right before the maneuver. */
+export const TURN_NEAR_M = 80;
+/** A maneuver this far behind (GPS noise) still counts as the current one. */
+export const TURN_PASSED_M = 15;
+/** Two maneuvers this close are said together: "…, puis …". */
+export const TURN_CHAIN_M = 60;
+
+const TURNS: Record<number, string> = {
+  9: "tourne légèrement à droite",
+  10: "tourne à droite",
+  11: "tourne franchement à droite",
+  14: "tourne franchement à gauche",
+  15: "tourne à gauche",
+  16: "tourne légèrement à gauche",
+};
+
+const OTHERS: Record<number, string> = {
+  18: "prends la bretelle à droite",
+  19: "prends la bretelle à gauche",
+  20: "prends la sortie à droite",
+  21: "prends la sortie à gauche",
+  23: "garde la droite",
+  24: "garde la gauche",
+};
+
+function ordinal(n: number): string {
+  return n === 1 ? "1re" : `${n}e`;
+}
+
+/** The action alone, without the street: null for maneuvers the driver need not hear. */
+function action(m: TurnManeuver): string | null {
+  if (m.type === 26) {
+    return m.exit && m.exit > 0 ? `au rond-point, prends la ${ordinal(m.exit)} sortie` : "entre dans le rond-point";
+  }
+  return TURNS[m.type] ?? OTHERS[m.type] ?? null;
+}
+
+/** Whether Ève announces this maneuver at all (turns, ramps, forks, roundabouts). */
+export function isAnnounced(m: TurnManeuver): boolean {
+  return action(m) !== null;
+}
+
+/** "tourne à droite sur Rue de Liège", "au rond-point, prends la 2e sortie vers N30". */
+export function maneuverPhrase(m: TurnManeuver): string | null {
+  const a = action(m);
+  if (!a) return null;
+  const street = m.street?.trim();
+  if (!street) return a;
+  return `${a}${TURNS[m.type] ? " sur" : " vers"} ${street}`;
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export interface TurnCall {
+  /** Stable per leg: `${index}:far` or `${index}:near`. */
+  key: string;
+  text: string;
+}
+
+/**
+ * The call to make now, or null. `maneuvers` must be sorted by `along`;
+ * `said` holds the keys already spoken on this leg, so each call is made once.
+ * The nearest maneuver wins; a far call is skipped when the bus is already
+ * too close for it to help.
+ */
+export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said: ReadonlySet<string>): TurnCall | null {
+  for (let i = 0; i < maneuvers.length; i++) {
+    const m = maneuvers[i];
+    if (!m) continue;
+    const d = m.along - along;
+    if (d < -TURN_PASSED_M) continue;
+    if (d > TURN_FAR_M) return null;
+    const phrase = maneuverPhrase(m);
+    if (!phrase) continue;
+    if (d <= TURN_NEAR_M) {
+      const key = `${i}:near`;
+      if (said.has(key)) continue;
+      const next = maneuvers.slice(i + 1).find((n) => n.along - m.along <= TURN_CHAIN_M && isAnnounced(n));
+      const then = next ? maneuverPhrase(next) : null;
+      return { key, text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.` };
+    }
+    if (d < TURN_FAR_MIN_M) continue;
+    const key = `${i}:far`;
+    if (said.has(key)) continue;
+    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.` };
+  }
+  return null;
+}

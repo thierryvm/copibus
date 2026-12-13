@@ -473,6 +473,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
             note: entries[i]?.note,
             front: entries[i] ? courseFront(entries[i]) : null,
             connections: entries[i]?.connections,
+            turns: { routeId: pkg.route.id, pattern: trip.pattern },
           },
         ];
       }),

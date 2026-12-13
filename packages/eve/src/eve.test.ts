@@ -6,6 +6,7 @@ import { nextStep, dutySummary } from "./duty.ts";
 import { handleMcp, parseEveData, type EveContext, type EveData } from "./index.ts";
 import type { DutyVersion, IsoWeekday } from "@copibus/core";
 import { weatherLabel, weatherSentence } from "./weather.ts";
+import { clientAddress, createRateLimiter } from "./rateLimit.ts";
 
 const DATA_DIR = join(import.meta.dirname, "..", "..", "..", "apps", "app", "public", "data");
 const loaded = await parseEveData(async (p) => JSON.parse(await readFile(join(DATA_DIR, p), "utf8")));
@@ -109,6 +110,82 @@ describe("protocol", () => {
     const res = await handleMcp(post({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "meteo", arguments: {} } }), ctx());
     const json = (await res.json()) as { result: { content: { text: string }[]; isError: boolean } };
     expect(json.result.isError).toBe(true);
+  });
+  it("refuses a declared oversized body without reading it", async () => {
+    const req = new Request("https://x/api/mcp", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-length": String(65 * 1024) },
+      body: "{}",
+    });
+    expect((await handleMcp(req, ctx())).status).toBe(413);
+  });
+  it("counts bytes, not characters, against the body limit", async () => {
+    // 40 000 two-byte characters: under 64 Ki characters, over 64 KiB.
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { pad: "é".repeat(40_000) } });
+    const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body: big });
+    expect((await handleMcp(req, ctx())).status).toBe(413);
+  });
+  it("still reads a small multibyte body", async () => {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { note: "Liège Guillemins" } });
+    const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body });
+    expect((await handleMcp(req, ctx())).status).toBe(200);
+  });
+  it("refuses an oversized body sent without its length", async () => {
+    const big = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping", params: { pad: "x".repeat(70 * 1024) } });
+    const req = new Request("https://x/api/mcp", { method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body: big });
+    expect((await handleMcp(req, ctx())).status).toBe(413);
+  });
+});
+
+describe("rate limit", () => {
+  it("lets a client through up to the limit, then asks it to wait", () => {
+    const limit = createRateLimiter({ limit: 2, windowMs: 60_000, maxClients: 10 });
+    expect(limit("a", 0)).toBe(0);
+    expect(limit("a", 1_000)).toBe(0);
+    expect(limit("a", 2_000)).toBe(58);
+    expect(limit("b", 2_000)).toBe(0);
+    expect(limit("a", 60_000)).toBe(0);
+  });
+  it("never evicts a running window, so flooding cannot reset a throttled client", () => {
+    const limit = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 2 });
+    limit("a", 0);
+    expect(limit("a", 0)).toBe(60);
+    limit("b", 1_000);
+    // Full of running windows: the newcomer waits instead of pushing "a" out.
+    expect(limit("c", 2_000)).toBe(58);
+    expect(limit("a", 2_000)).toBe(58);
+  });
+  it("makes room by dropping expired windows first", () => {
+    const limit = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 2 });
+    limit("a", 0);
+    limit("b", 30_000);
+    limit("b", 30_000);
+    // "a" expired at 60 s: "c" takes its place, "b" stays throttled.
+    expect(limit("c", 61_000)).toBe(0);
+    expect(limit("b", 61_000)).toBe(29);
+  });
+  it("answers 429 after too many wrong tokens", async () => {
+    const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 10 });
+    const c = { ...ctx(new Date(0)), rateLimit: limiter };
+    const headers = { "x-forwarded-for": "203.0.113.7, 10.0.0.1" };
+    expect((await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }, headers), c)).status).toBe(401);
+    const res = await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }, headers), c);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+  });
+  it("still serves the right token from an address others have exhausted", async () => {
+    const limiter = createRateLimiter({ limit: 1, windowMs: 60_000, maxClients: 10 });
+    const c = { ...ctx(new Date(0)), rateLimit: limiter };
+    const shared = { "x-forwarded-for": "203.0.113.7" };
+    await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }, shared), c);
+    expect((await handleMcp(post({ jsonrpc: "2.0", id: 1, method: "ping" }, shared), c)).status).toBe(429);
+    const ok = await handleMcp(post({ jsonrpc: "2.0", id: 2, method: "ping" }, { ...shared, authorization: `Bearer ${TOKEN}` }), c);
+    expect(ok.status).toBe(200);
+  });
+  it("reads the first forwarded address", () => {
+    expect(clientAddress(new Headers({ "x-forwarded-for": " 203.0.113.7 , 10.0.0.1" }))).toBe("203.0.113.7");
+    expect(clientAddress(new Headers({ "x-vercel-forwarded-for": "198.51.100.2" }))).toBe("198.51.100.2");
+    expect(clientAddress(new Headers())).toBe("unknown");
   });
 });
 

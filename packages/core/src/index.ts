@@ -76,3 +76,5 @@ export {
 export type { DriveStep, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
 export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
 export type { Tile, TilePlan } from "./tiles.ts";
+export { parseScreen, mergeScreens, cleanPlace, readMask, scanDays, suggestDayCode, splitServiceCode, scanToVersion, unresolvedTasks } from "./planningScan.ts";
+export type { ScanEntry, ScanScreen, ScanDay } from "./planningScan.ts";

@@ -643,3 +643,31 @@ h2, h3 { font-family: var(--font-display); }
 .wk-off .wk-status { color: var(--muted); }
 .svc-card.svc-off { border-color: var(--pause-line); }
 .svc-off .svc-title { color: var(--pause); font-size: 1.35rem; }
+
+/* Scanner: pick screenshots, read them on the phone, review against TEC. */
+.scan-pages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.scan-page { display: flex; align-items: center; gap: 10px; }
+.scan-page img { width: 48px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.scan-page-n { font-family: var(--font-display); font-weight: 700; min-width: 1.5em; }
+.scan-page-actions { margin-left: auto; display: flex; gap: 6px; }
+.scan-page-actions .btn { min-width: 44px; padding: 0; }
+.scan-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.scan-bar span { display: block; height: 100%; background: var(--accent); transition: width 300ms; }
+.scan-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scan-field { display: flex; flex-direction: column; gap: 4px; }
+.scan-field input, .scan-field select {
+  min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font: inherit;
+}
+.scan-days { display: flex; gap: 6px; margin-top: 6px; }
+.scan-day { width: 44px; height: 44px; border: 1px solid var(--line); background: transparent; font: inherit; font-weight: 700; color: var(--muted); }
+.scan-day[aria-pressed="true"] { background: var(--badge); color: var(--text); border-color: var(--accent); }
+.scan-checks { margin: 0; padding-left: 18px; line-height: 1.45; }
+.scan-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.scan-row { display: flex; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.scan-row.is-gap { background: var(--warn-bg); border: 1.5px solid var(--warn); }
+.scan-row-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.scan-gap { color: var(--warn-text); font-weight: 600; }
+.scan-actions { display: flex; gap: 10px; margin-bottom: 12px; }
+.scan-actions .btn { flex: 1; min-height: 52px; }
+.btn:disabled { opacity: 0.5; }

@@ -13,6 +13,7 @@ import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCa
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import {
+  DAY_CODE_LABELS,
   REGION,
   requestDay,
   savedOrPlannedService,
@@ -37,11 +38,21 @@ type DayInfo = {
   status: DayStatus;
   hours: string | null;
   breaks: string[];
+  /** The TEC day type ("jour scolaire", "congé scolaire", "dimanche"…), null until the calendar is loaded. */
+  dayLabel: string | null;
 };
+
+function dayLabelOf(ymd: string, network: Network): string | null {
+  if (network.state !== "ok") return null;
+  if (!feedCovers(network.source, ymd)) return "hors des horaires TEC chargés";
+  const day = dayCodeOn(network.services, ymd, REGION);
+  if (day.status !== "known") return "type de jour inconnu";
+  return day.special ? `${DAY_CODE_LABELS[day.code]}, horaire spécial` : DAY_CODE_LABELS[day.code];
+}
 
 /** One day of the week: the same rules as the day screen, so both always agree. */
 function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
-  const empty = { ymd, version: null, hours: null, breaks: [] };
+  const empty = { ymd, version: null, hours: null, breaks: [], dayLabel: dayLabelOf(ymd, network) };
   if (duties.state !== "ok") return { ...empty, service: null, status: "none" };
   const service = savedOrPlannedService(duties.versions, dutyServices(duties.versions), ymd);
   if (service === null || network.state !== "ok") return { ...empty, service, status: dayStatus(service, network.state, null, null) };
@@ -57,6 +68,7 @@ function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
     status: dayStatus(service, network.state, plan, matches),
     hours: version ? versionHours(version) : null,
     breaks: version ? versionBreaks(version) : [],
+    dayLabel: empty.dayLabel,
   };
 }
 
@@ -122,12 +134,20 @@ export function Week() {
           <p>Le téléphone refuse de garder tes choix (navigation privée ?).</p>
         </div>
       )}
+      {network.state === "error" && (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Calendrier TEC indisponible</strong>
+          </p>
+          <p>Copibus ne sait pas quel type de jour c'est (scolaire, congé, dimanche) ni vérifier les versions. Fie-toi à ta feuille papier, et rouvre l'app avec du réseau.</p>
+        </div>
+      )}
       {duties.state !== "ok" && <p className="muted">Aucun service chargé. Importe tes services dans l'onglet Moi.</p>}
       <ul className="week" role="list">
         {days.map((d) => {
           const isToday = d.ymd === today;
           const date = ymdToDate(d.ymd);
-          const label = `${weekdayLong.format(date)}, ${d.service === null ? "aucun service" : `service ${d.service}`}, ${DAY_STATUS_LABELS[d.status]}`;
+          const label = `${weekdayLong.format(date)}${d.dayLabel ? ` (${d.dayLabel})` : ""}, ${d.service === null ? "aucun service" : `service ${d.service}`}, ${DAY_STATUS_LABELS[d.status]}`;
           return (
             <li key={d.ymd}>
               <button
@@ -150,6 +170,7 @@ export function Week() {
                   </span>
                   {d.breaks.length > 0 && <span className="wk-note">{d.breaks.join(" · ")}</span>}
                   <span className="wk-note wk-status">{NOTES[d.status]}</span>
+                  {d.dayLabel && <span className="wk-note wk-daytype">TEC : {d.dayLabel}</span>}
                 </span>
               </button>
             </li>

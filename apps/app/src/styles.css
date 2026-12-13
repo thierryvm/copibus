@@ -660,7 +660,7 @@ h2, h3 { font-family: var(--font-display); }
   background: var(--surface-2); color: var(--text); font: inherit;
 }
 .scan-days { display: flex; gap: 6px; margin-top: 6px; }
-.scan-day { width: 40px; height: 44px; border: 1px solid var(--line); background: transparent; font: inherit; font-weight: 700; color: var(--muted); }
+.scan-day { width: 44px; height: 44px; border: 1px solid var(--line); background: transparent; font: inherit; font-weight: 700; color: var(--muted); }
 .scan-day[aria-pressed="true"] { background: var(--badge); color: var(--text); border-color: var(--accent); }
 .scan-checks { margin: 0; padding-left: 18px; line-height: 1.45; }
 .scan-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }

@@ -15,7 +15,7 @@ export interface OcrProgress {
 }
 
 /** The text of each picture, in the order given; PSM 11 (sparse text) keeps the Obs boxes (ADR 0011). */
-export async function readPictures(pictures: readonly Blob[], onProgress: (p: OcrProgress) => void): Promise<string[]> {
+export async function readPictures(pictures: readonly Blob[], onProgress: (p: OcrProgress) => void, signal?: AbortSignal): Promise<string[]> {
   const Tesseract = await import("tesseract.js");
   let done = 0;
   let reading = false;
@@ -30,11 +30,16 @@ export async function readPictures(pictures: readonly Blob[], onProgress: (p: Oc
       onProgress({ done, total: pictures.length, phase: reading ? "reading" : "loading", percent });
     },
   });
+  // Terminating the worker makes a running recognize() reject at once.
+  const stop = () => void worker.terminate();
+  signal?.addEventListener("abort", stop, { once: true });
   try {
+    if (signal?.aborted) throw new DOMException("aborted", "AbortError");
     await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT });
     reading = true;
     const texts: string[] = [];
     for (const picture of pictures) {
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
       onProgress({ done, total: pictures.length, phase: "reading", percent: 0 });
       const { data } = await worker.recognize(picture);
       texts.push(data.text);
@@ -43,6 +48,7 @@ export async function readPictures(pictures: readonly Blob[], onProgress: (p: Oc
     onProgress({ done, total: pictures.length, phase: "reading", percent: 100 });
     return texts;
   } finally {
-    await worker.terminate();
+    signal?.removeEventListener("abort", stop);
+    if (!signal?.aborted) await worker.terminate();
   }
 }

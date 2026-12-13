@@ -15,6 +15,7 @@ import {
   stopLabel,
   suggestDayCode,
   toServiceDate,
+  unresolvedTasks,
   type DayCode,
   type DutyVersion,
   type IsoWeekday,
@@ -22,10 +23,14 @@ import {
   type ScanDay,
   type ScanEntry,
 } from "@copibus/core";
-import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, useDuties, useNetwork, writeStorage } from "./data.ts";
+import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, readStorage, useDuties, useNetwork, writeStorage } from "./data.ts";
 import { readPictures, type OcrProgress } from "./ocr.ts";
 
 type Page = { id: number; file: File; url: string };
+
+/** A day fits in a few screenshots; these bounds keep a small phone's memory safe. */
+export const MAX_PAGES = 12;
+export const MAX_PAGE_BYTES = 15 * 1024 * 1024;
 
 type Step =
   | { name: "pick" }
@@ -74,10 +79,15 @@ export function compareWithTec(task: ScanEntry, packages: readonly LinePackage[]
   }
 }
 
-/** Adds a version to the imported file, replacing one with the same id. */
+/**
+ * Adds a version to the imported file, replacing the ones it would clash with
+ * (same id, or same service on the same days and day type), so Copibus never
+ * ends up with two candidates. Refuses to overwrite an unreadable file.
+ */
 export function addToImport(raw: string | null, version: DutyVersion): string {
   const current = parseStored(raw);
-  const kept = current.state === "ok" ? current.versions.filter((v) => v.id !== version.id) : [];
+  if (raw !== null && current.state !== "ok") throw new Error("stored duties file is unreadable");
+  const kept = current.state === "ok" ? current.versions.filter((v) => v.id !== version.id && !versionsOverlap(v, version)) : [];
   const file = { format: "copibus-duties/1", versions: [...kept, version] };
   parseDutyFile(file);
   return JSON.stringify(file);
@@ -101,15 +111,24 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   const shipped = shippedFile.state === "ok" && draft ? shippedFile.versions.filter((v) => (v.service === draft.service && v.id === draft.id) || versionsOverlap(v, draft)) : [];
   const compared = network.state === "ok" ? day.tasks.map((t) => compareWithTec(t, network.packages, checkYmd)) : [];
   const gaps = compared.filter((c) => c !== null && !c.ok).length;
+  const checked = compared.filter((c) => c !== null).length;
+  const unchecked = day.tasks.filter((t) => t.kind !== "break" && t.kind !== "end").length - checked;
+  const unresolved = unresolvedTasks(day);
 
   function toggleDay(d: IsoWeekday) {
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort((a, b) => a - b)));
   }
 
   function save() {
-    if (!draft) return;
+    if (!draft || unresolved.length > 0) return;
+    // Merge with the file as stored now: another tab may have saved meanwhile.
+    const stored = readStorage(DUTIES_KEY);
+    if (stored !== null && parseStored(stored).state !== "ok") {
+      setError("Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer un scan, pour ne rien perdre.");
+      return;
+    }
     try {
-      const next = addToImport(raw, draft);
+      const next = addToImport(stored ?? raw, draft);
       if (!writeStorage(DUTIES_KEY, next)) {
         setError("Le téléphone refuse d'enregistrer (navigation privée ?).");
         return;
@@ -193,8 +212,12 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
       )}
 
       <h2 className="me-title">
-        Comparé aux horaires TEC {network.state === "ok" ? (gaps === 0 ? "· tout correspond" : `· ${gaps} écart(s)`) : ""}
+        Comparé aux horaires TEC{" "}
+        {network.state === "ok" ? (gaps > 0 ? `· ${gaps} écart(s)` : checked > 0 ? `· ${checked} course(s) identique(s)` : "· rien à comparer") : ""}
       </h2>
+      {network.state === "ok" && unchecked > 0 && (
+        <p className="muted small">{unchecked} tâche(s) sans numéro de course (trajets à vide, relèves) : pas comparées au TEC.</p>
+      )}
       {network.state === "loading" && <p className="muted">Chargement des horaires TEC…</p>}
       {network.state === "error" && <p className="muted">Horaires TEC indisponibles : comparaison impossible pour l'instant.</p>}
       <ol className="scan-list">
@@ -222,13 +245,26 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
           <strong className="danger">{error}</strong>
         </p>
       )}
+      {unresolved.length > 0 && (
+        <div className="card warn-card" role="alert">
+          <p>
+            <strong>Enregistrement bloqué : lecture incomplète</strong>
+          </p>
+          <ul className="scan-checks">
+            {unresolved.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
+          <p className="small">Refais une capture nette de ces lignes et relance la lecture : Copibus n'enregistre jamais un trou.</p>
+        </div>
+      )}
       {!service && <p className="muted small">Indique le numéro du service pour enregistrer.</p>}
       {service && days.length === 0 && <p className="muted small">Choisis au moins un jour (le masque n'a pas pu être lu).</p>}
       <div className="scan-actions">
         <button type="button" className="btn btn-ghost" onClick={onRestart}>
           Reprendre les captures
         </button>
-        <button type="button" className="btn" disabled={!draft} onClick={save}>
+        <button type="button" className="btn" disabled={!draft || unresolved.length > 0} onClick={save}>
           Enregistrer la version
         </button>
       </div>
@@ -244,6 +280,10 @@ export default function Scanner() {
   const [pages, setPages] = useState<Page[]>([]);
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [nextId, setNextId] = useState(1);
+  const [limitNote, setLimitNote] = useState<string | null>(null);
+  // Leaving the screen stops the reading (and frees the engine).
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // Pictures are shown from object URLs, freed when they are removed or the screen closes.
   const pagesRef = useRef(pages);
@@ -253,8 +293,10 @@ export default function Scanner() {
   useEffect(() => () => pagesRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
 
   function addFiles(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])].filter((f) => f.type.startsWith("image/"));
+    const picked = [...(event.target.files ?? [])].filter((f) => f.type.startsWith("image/"));
     event.target.value = "";
+    const files = picked.filter((f) => f.size <= MAX_PAGE_BYTES).slice(0, Math.max(0, MAX_PAGES - pages.length));
+    setLimitNote(files.length < picked.length ? `Au plus ${MAX_PAGES} captures de 15 Mo chacune : ${picked.length - files.length} ignorée(s).` : null);
     if (files.length === 0) return;
     // Screenshots chosen together are read in the order they were taken.
     files.sort((a, b) => a.lastModified - b.lastModified);
@@ -273,15 +315,20 @@ export default function Scanner() {
 
   async function read() {
     setStep({ name: "reading", progress: null });
+    const abort = new AbortController();
+    abortRef.current = abort;
     try {
       const texts = await readPictures(
         pages.map((p) => p.file),
         (progress) => setStep({ name: "reading", progress }),
+        abort.signal,
       );
+      if (abort.signal.aborted) return;
       // The text holds whatever the picture shows: only the parsed tasks are kept.
       const day = mergeScreens(texts.map(parseScreen));
       setStep(day.tasks.length > 0 ? { name: "review", day } : { name: "failed" });
     } catch (error) {
+      if (abort.signal.aborted) return;
       console.error(error);
       setStep({ name: "failed" });
     }
@@ -309,6 +356,7 @@ export default function Scanner() {
               {pages.length === 0 ? "Choisir mes captures" : "Ajouter des captures"}
               <input type="file" accept="image/*" multiple onChange={addFiles} />
             </label>
+            {limitNote && <p className="small scan-gap">{limitNote}</p>}
             {pages.length > 0 && (
               <ol className="scan-pages">
                 {pages.map((p, i) => (

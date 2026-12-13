@@ -114,11 +114,13 @@ export function readMask(raw: string): string | null {
 /**
  * Removes the icon noise Tesseract reads between the time and the place
  * ("©", "O0", "QD", "}"): leading tokens of at most two characters without a
- * dot (a place is "Town.Stop" or "Town, Stop").
+ * dot (a place is "Town.Stop" or "Town, Stop"), except a capitalised word
+ * such as "La" in "La Reid".
  */
 export function cleanPlace(raw: string): string | null {
   const tokens = raw.trim().split(/\s+/).filter(Boolean);
-  while (tokens.length > 0 && (tokens[0]?.length ?? 0) <= 2 && !tokens[0]?.includes(".")) tokens.shift();
+  // "La", "Le", "Au"… are words of the place; "QD", "O0", "©" are icon noise.
+  while (tokens.length > 0 && (tokens[0]?.length ?? 0) <= 2 && !tokens[0]?.includes(".") && !/^[A-ZÀ-Ý][a-zà-ÿ]$/u.test(tokens[0] ?? "")) tokens.shift();
   const place = tokens.join(" ").replace(/D\W?B?[ée]p[ôo]t/g, "Dépôt");
   return letters(place) >= 3 ? place : null;
 }
@@ -216,7 +218,7 @@ export function parseScreen(text: string): ScanScreen {
     }
 
     const t = TIME_RE.exec(line);
-    if (t && Number(t[1]) < 30 && startsEntry(t[3] ?? "", queue[0])) {
+    if (t && Number(t[1]) < 30 && Number(t[2]) < 60 && startsEntry(t[3] ?? "", queue[0])) {
       cur = emptyEntry(fmt(Number(t[1]) * 60 + Number(t[2])), cleanPlace(t[3] ?? ""));
       entries.push(cur);
       expect = null;
@@ -327,8 +329,11 @@ export function mergeScreens(screens: readonly ScanScreen[]): ScanDay {
     };
   });
 
+  // The end of service is a bare row (time and place, no label). A last row
+  // that carries task labels was cut off: it is never taken for the end.
   const last = tasks.at(-1);
-  if (last && last.kind === null) last.kind = "end";
+  const cutOff = last !== undefined && last.kind === null && (last.type !== null || last.course !== null || last.durationMin !== null || last.line !== null);
+  if (last && last.kind === null && !cutOff) last.kind = "end";
 
   // Each start + duration must give the next start: a mismatch points to an
   // OCR error or a missing screenshot.
@@ -344,7 +349,8 @@ export function mergeScreens(screens: readonly ScanScreen[]): ScanDay {
     const end = toMinutes(a.start) + a.durationMin;
     if (end !== toMinutes(b.start)) checks.push(`${a.start} + ${a.durationMin} min = ${fmt(end)}, mais l'entrée suivante est à ${b.start} (capture manquante ou chiffre mal lu ?)`);
   }
-  for (const t of tasks) if (t.kind === null) checks.push(`${t.start} : ni tâche ni coupure lue`);
+  if (cutOff) checks.push(`${last?.start ?? "?"} : la dernière tâche est coupée, la fin de service manque (capture manquante ?)`);
+  for (const t of tasks) if (t.kind === null && !(cutOff && t === last)) checks.push(`${t.start} : ni tâche ni coupure lue`);
   if (first && !/d[ée]p[ôo]t/i.test(tasks[0]?.place ?? "")) {
     checks.push(`La journée commence à ${tasks[0]?.start ?? "?"} hors du dépôt : le haut de la journée manque peut-être.`);
   }
@@ -372,6 +378,22 @@ export function suggestDayCode(days: readonly IsoWeekday[]): DayCode {
 export function splitServiceCode(code: string): { number: string; variant: string | null } {
   const [number = code, variant = null] = code.trim().split(/\s+/);
   return { number, variant };
+}
+
+/**
+ * What the reading could not settle: a missing place, an unknown kind, a
+ * course without its number, no end of service. Saving waits until it is
+ * empty (the driver scans again), so no placeholder ever reaches the phone.
+ */
+export function unresolvedTasks(day: ScanDay): string[] {
+  const out: string[] = [];
+  for (const t of day.tasks) {
+    if (!t.place) out.push(`${t.start} : lieu illisible`);
+    if (t.kind === null && t.type === null) out.push(`${t.start} : type de tâche illisible`);
+    if (t.type === "COM" && !t.course) out.push(`${t.start} : numéro de course illisible`);
+  }
+  if (day.tasks.at(-1)?.kind !== "end") out.push("fin de service non lue");
+  return out;
 }
 
 /** The scanned day as a duty version; null when the day has no task. */

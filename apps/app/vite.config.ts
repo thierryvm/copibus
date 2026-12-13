@@ -9,6 +9,8 @@ import pkg from "./package.json" with { type: "json" };
 
 const require = createRequire(import.meta.url);
 const pkgDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
+// tesseract.js-core is a dependency of tesseract.js, not of the app: resolve it from there (pnpm isolates packages).
+const corePkgDir = () => dirname(createRequire(join(pkgDir("tesseract.js"), "package.json")).resolve("tesseract.js-core/package.json"));
 
 /**
  * The on-device OCR files, served by the app itself at /ocr/ (ADR 0011: a
@@ -20,7 +22,7 @@ const pkgDir = (name: string) => dirname(require.resolve(`${name}/package.json`)
 const OCR_BASE = `ocr/${(JSON.parse(readFileSync(join(pkgDir("tesseract.js"), "package.json"), "utf8")) as { version: string }).version}`;
 
 function ocrFiles(): Record<string, string> {
-  const core = pkgDir("tesseract.js-core");
+  const core = corePkgDir();
   const files: Record<string, string> = {
     "worker.min.js": join(pkgDir("tesseract.js"), "dist", "worker.min.js"),
     "core/tesseract-core-lstm.wasm.js": join(core, "tesseract-core-lstm.wasm.js"),

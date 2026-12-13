@@ -148,6 +148,13 @@ describe("parseScreen", () => {
     expect(readMask("******7")).toBe("******7");
     expect(readMask("13*45")).toBeNull();
     expect(readMask("*****")).toBeNull();
+    const garbled = parseScreen("MON PLANNING\n05:00 © Villeneuve.Dépôt\nType\nCOM\nDurée\n00:10\nObs : 206|13*45\n05:10 © Villeneuve.Place\n—\n");
+    expect(garbled.entries[0]?.mask).toBeNull();
+  });
+  it("never reads minutes past 59 and keeps place words like « La »", () => {
+    const s = parseScreen("MON PLANNING\n05:75 © Villeneuve.Dépôt\n05:10 QD La Reid.Institut\n—\n");
+    expect(s.entries.map((e) => e.start)).toEqual(["05:10"]);
+    expect(cleanPlace("QD La Reid.Institut")).toBe("La Reid.Institut");
   });
 });
 

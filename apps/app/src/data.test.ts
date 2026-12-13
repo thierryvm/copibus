@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { DutyVersion } from "@copibus/core";
-import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, versionsOverlap, weekDays, withRetry, HttpError, isTransient } from "./data.ts";
+import { PREPARED_PREFIX, clock, combineDuties, currentStepIndex, parsePrepared, preparedKey, preparedSlot, stalePreparedKeys, versionsOverlap, weekDays, weeksBetween, withRetry, HttpError, isTransient } from "./data.ts";
+
+describe("weeksBetween", () => {
+  it("counts Monday-to-Monday weeks, so a Sunday's planning for the next days opens next week", () => {
+    expect(weeksBetween("20261213", "20261220")).toBe(1);
+    expect(weeksBetween("20261213", "20261213")).toBe(0);
+    expect(weeksBetween("20261214", "20261220")).toBe(0);
+    expect(weeksBetween("20261214", "20261207")).toBe(-1);
+  });
+});
 
 describe("weekDays", () => {
   it("lists Monday to Sunday of the week holding a Tuesday", () => {

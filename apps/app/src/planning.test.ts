@@ -47,12 +47,12 @@ describe("planning link", () => {
     expect(withinWindow("20270214", "20261213")).toBe(false);
   });
   it("takes a pasted link or its bare list, since an iPhone app does not see Safari's storage", () => {
-    expect(importPlanningText("https://example.org/#/week?planning=20261214.205.0643.2004%2C20261215.RH", "20261213")).toEqual({ found: 2, saved: 2 });
+    expect(importPlanningText("https://example.org/#/week?planning=20261214.205.0643.2004%2C20261215.RH", "20261213")).toMatchObject({ found: 2, saved: 2 });
     expect(readPlanDay("20261214")).toEqual({ service: "205", start: "06:43", end: "20:04" });
-    expect(importPlanningText("  20261216.205.0643.1344,20261217.RH \n", "20261213")).toEqual({ found: 2, saved: 2 });
+    expect(importPlanningText("  20261216.205.0643.1344,20261217.RH \n", "20261213")).toEqual({ found: 2, saved: 2, last: "20261217" });
     expect(readPlanDay("20261217")).toEqual({ off: "RH" });
-    expect(importPlanningText("bonjour", "20261213")).toEqual({ found: 0, saved: 0 });
-    expect(importPlanningText("20250101.201", "20261213")).toEqual({ found: 0, saved: 0 });
+    expect(importPlanningText("bonjour", "20261213")).toMatchObject({ found: 0, saved: 0, last: null });
+    expect(importPlanningText("20250101.201", "20261213")).toMatchObject({ found: 0, saved: 0, last: null });
   });
   it("tells a refused storage apart from an empty planning", () => {
     vi.stubGlobal("window", {
@@ -65,6 +65,6 @@ describe("planning link", () => {
       },
       dispatchEvent: () => true,
     });
-    expect(importPlanningText("20261214.205.0643.2004", "20261213")).toEqual({ found: 1, saved: 0 });
+    expect(importPlanningText("20261214.205.0643.2004", "20261213")).toMatchObject({ found: 1, saved: 0, last: null });
   });
 });

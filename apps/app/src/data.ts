@@ -312,6 +312,13 @@ export function weekDays(ymd: string): string[] {
   return Array.from({ length: 7 }, (_, i) => toYmd(new Date(d.getFullYear(), d.getMonth(), monday + i)));
 }
 
+/** How many weeks (Monday to Monday) separate the week of `from` from the week of `to`. */
+export function weeksBetween(from: string, to: string): number {
+  const a = ymdToDate(weekDays(from)[0] ?? from);
+  const b = ymdToDate(weekDays(to)[0] ?? to);
+  return Math.round((b.getTime() - a.getTime()) / (7 * 24 * 3600 * 1000));
+}
+
 /** A day the week screen asked the today screen to open. */
 let requestedDay: string | null = null;
 

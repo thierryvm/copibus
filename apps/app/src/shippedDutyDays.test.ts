@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseDutyFile, parseLinePackage, planDutyDay, tripsOn, versionDayMask, versionsForDepot } from "@copibus/core";
+import { findCourseTrip, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -69,11 +69,10 @@ describe("every course of the shipped versions is in the TEC timetable", () => {
         if (!version) throw new Error(`no version ${id}`);
         for (const e of version.entries) {
           if (e.kind !== "COM" || e.course === undefined) continue;
-          const [line, number] = e.course.split("-");
-          const pkg = packages.find((p) => p.route.short_name === line);
-          const trip = pkg ? tripsOn(pkg, ymd).find((t) => t.shortName === number) : undefined;
-          const first = trip?.times[0]?.departure;
           const sheet = Number(e.start.slice(0, 2)) * 3600 + Number(e.start.slice(3, 5)) * 60;
+          // Same lookup as the app: line number → route_id, never the bare number.
+          const match = findCourseTrip(packages, e.course, ymd, sheet);
+          const first = match.status === "found" ? match.trip.times[0]?.departure : undefined;
           if (first !== sheet) missing.push(`${id} ${e.course} ${e.start}`);
         }
       }

@@ -247,6 +247,22 @@ function parseLinesQuery(q) {
   return lines;
 }
 
+// ../core/src/pronunciation.ts
+var ABBREVIATIONS = [
+  [/\bS\.N\.C\.B\.?/gu, "SNCB"],
+  [new RegExp("\\bSt-(?=\\p{Lu})", "gu"), "Saint-"],
+  [new RegExp("\\bSte-(?=\\p{Lu})", "gu"), "Sainte-"],
+  [new RegExp("\\bSt\\.?\\s(?=\\p{Lu})", "gu"), "Saint "],
+  [new RegExp("\\bSte\\.?\\s(?=\\p{Lu})", "gu"), "Sainte "],
+  [/\bPl\.\s/gu, "Place "],
+  [/\bAv\.\s/gu, "Avenue "],
+  [/\bBd\.?\s/gu, "Boulevard "],
+  [/\bRte\.?\s/gu, "Route "],
+  [/\bCh\.\s/gu, "Chauss\xE9e "],
+  [/\b4 Bras\b/gu, "Quatre-Bras"]
+];
+var CAPS_RUN = new RegExp("(?<![\\p{L}\\d])(\\p{Lu}[\\p{Lu}'-]*(?:\\s\\p{Lu}[\\p{Lu}'-]*)*)(?![\\p{L}\\d])(\\s+(?=\\p{L}))?", "gu");
+
 // src/realtime.ts
 var BMC_VM_URL = "https://api-management-opendata-production.azure-api.net/api/siri/feed/tec/vehicle-monitoring?format=json";
 var CACHE_MS = 2e4;

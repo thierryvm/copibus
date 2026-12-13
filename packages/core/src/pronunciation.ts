@@ -1,0 +1,152 @@
+/**
+ * What Ève says, rewritten so a French speech engine reads it the way drivers
+ * say it: "LIEGE Gare des Guillemins - Quai C" becomes "Liège, Gare des
+ * Guillemins, quai C". Only the voice changes: the screen keeps the official name.
+ *
+ * Started on Thierry's PC (13/12), completed here. Drivers correct the lists:
+ * add a line, keep the left side as written in the TEC data.
+ */
+
+/**
+ * Town names in capitals lose their accents in the TEC data, and some are read
+ * as acronyms. Keys are the capitalised form found in the data.
+ */
+const TOWNS: Readonly<Record<string, string>> = {
+  LIEGE: "Liège",
+  CHENEE: "Chênée",
+  LOUVEIGNE: "Louveigné",
+  FERRIERES: "Ferrières",
+  LINCE: "Lincé",
+  FLORZE: "Florzé",
+  HARZE: "Harzé",
+  FEROT: "Férot",
+  DEIGNE: "Deigné",
+  "ROUGE-MINIERE": "Rouge-Minière",
+  "GOMZE-ANDOUMONT": "Gomzé-Andoumont",
+  MY: "Mi",
+  SPA: "Spa",
+  EVE: "Ève",
+};
+
+/** Capitals that are really acronyms: left alone, or spelled out. */
+const ACRONYMS: Readonly<Record<string, string>> = {
+  SNCB: "S N C B",
+  TEC: "Tec",
+  GPS: "G P S",
+  PFE: "P F E",
+  HLP: "haut-le-pied",
+  RH: "repos",
+  OK: "OK",
+};
+
+/**
+ * Local pronunciations a speech engine gets wrong. Each entry rewrites a whole
+ * word (case-insensitive) into a spelling the engine reads correctly.
+ */
+export const PRONUNCIATIONS: Readonly<Record<string, string>> = {
+  Guillemins: "Guiyemin",
+  Aywaille: "Aïwaille",
+  Banneux: "Baneu",
+  Theux: "Teu",
+  Deï: "Déi",
+  Esneux: "Éneu",
+  Trooz: "Trô",
+  Tilff: "Tilf",
+  Pepinster: "Pépinster",
+  Nessonvaux: "Nessonvau",
+  Dieupart: "Dieupar",
+  Eglise: "Église",
+  Ecole: "École",
+  Etoile: "Étoile",
+  Athenee: "Athénée",
+  Cimetiere: "Cimetière",
+  Pecherie: "Pêcherie",
+};
+
+const ABBREVIATIONS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bS\.N\.C\.B\.?/gu, "SNCB"],
+  [/\bSt-(?=\p{Lu})/gu, "Saint-"],
+  [/\bSte-(?=\p{Lu})/gu, "Sainte-"],
+  [/\bSt\.?\s(?=\p{Lu})/gu, "Saint "],
+  [/\bSte\.?\s(?=\p{Lu})/gu, "Sainte "],
+  [/\bPl\.\s/gu, "Place "],
+  [/\bAv\.\s/gu, "Avenue "],
+  [/\bBd\.?\s/gu, "Boulevard "],
+  [/\bRte\.?\s/gu, "Route "],
+  [/\bCh\.\s/gu, "Chaussée "],
+  [/\b4 Bras\b/gu, "Quatre-Bras"],
+];
+
+/** "SAINT ROCH" → "Saint Roch", "ROUGE-MINIERE" → "Rouge-Minière". */
+function townCase(word: string): string {
+  const known = TOWNS[word] ?? ACRONYMS[word];
+  if (known) return known;
+  return word.toLowerCase().replace(/(^|[-\s'])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+/** In Walloon place names "xh" is an aspirated h: Xhoris is said "Horis". */
+function walloonXh(text: string): string {
+  return text.replace(/\bXh/g, "H").replace(/(\p{Ll})xh/gu, "$1h");
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const DICT_CACHE = new WeakMap<object, RegExp[]>();
+
+function applyPronunciations(text: string, dict: Readonly<Record<string, string>>): string {
+  let res = DICT_CACHE.get(dict);
+  if (!res) {
+    res = Object.keys(dict).map((w) => new RegExp(`(?<![\\p{L}])${escapeRe(w)}(?![\\p{L}])`, "giu"));
+    DICT_CACHE.set(dict, res);
+  }
+  const said = Object.values(dict);
+  let out = text;
+  res.forEach((re, i) => {
+    out = out.replace(re, said[i] ?? "");
+  });
+  return out;
+}
+
+// A run of words in capitals: the town at the head of a TEC stop name ("LA REID", "TROU DE BRA").
+const CAPS_RUN = /(?<![\p{L}\d])(\p{Lu}[\p{Lu}'-]*(?:\s\p{Lu}[\p{Lu}'-]*)*)(?![\p{L}\d])(\s+(?=\p{L}))?/gu;
+
+/** Rewrites every town in capitals; a pause (comma) goes between the town and the rest of the name. */
+function spokenTowns(text: string): string {
+  return text.replace(CAPS_RUN, (whole, run: string, space: string | undefined) => {
+    const words = run.split(" ");
+    // A lone capital ("C" of a platform, "A" of a name) or a known acronym stays as it is.
+    if (words.length === 1 && (run.length < 2 || (ACRONYMS[run] !== undefined && TOWNS[run] === undefined))) {
+      return ACRONYMS[run] !== undefined ? `${ACRONYMS[run]}${space ?? ""}` : whole;
+    }
+    if (words.every((w) => w.length < 2)) return whole;
+    const spoken = TOWNS[run] ?? words.map(townCase).join(" ");
+    return space ? `${spoken}, ` : spoken;
+  });
+}
+
+/** "06:51" → "6 h 51", "17:00" → "17 heures". */
+function spokenClock(text: string): string {
+  return text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_m, h: string, m: string) => (m === "00" ? `${Number(h)} heures` : `${Number(h)} h ${m}`));
+}
+
+/**
+ * Spoken form of anything Ève says: towns in capitals, platforms, abbreviations,
+ * Walloon "xh", clock times and the local pronunciation list.
+ */
+export function spokenText(text: string, dict: Readonly<Record<string, string>> = PRONUNCIATIONS): string {
+  let out = text.replace(/\s+/g, " ");
+  // Platform suffix: "… - Quai C" → "…, quai C".
+  out = out.replace(/\s+-\s+Quai\s+(\w+)/giu, ", quai $1");
+  for (const [re, said] of ABBREVIATIONS) out = out.replace(re, said);
+  out = spokenTowns(out);
+  out = walloonXh(out);
+  out = spokenClock(out);
+  return applyPronunciations(out, dict);
+}
+
+/** Spoken form of a stop or destination name alone. */
+export function spokenPlace(name: string, dict: Readonly<Record<string, string>> = PRONUNCIATIONS): string {
+  return spokenText(name.trim(), dict);
+}

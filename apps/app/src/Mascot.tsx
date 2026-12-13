@@ -1,4 +1,5 @@
 import { type Ref, useEffect, useId, useRef, useState } from "react";
+import { spokenText } from "@copibus/core";
 
 export type MascotState = "repos" | "ecoute" | "parle" | "reflechit" | "encourage" | "alerte";
 
@@ -51,7 +52,8 @@ const live = new Set<SpeechSynthesisUtterance>();
 let lastActivity = 0;
 
 function utter(synth: SpeechSynthesis, text: string): void {
-  const u = new SpeechSynthesisUtterance(text);
+  // The screen keeps official names; the voice says them the way drivers do.
+  const u = new SpeechSynthesisUtterance(spokenText(text));
   u.lang = "fr-BE";
   const voice = pickFrenchVoice(synth);
   if (voice) {

@@ -143,6 +143,11 @@ describe("versionsOverlap", () => {
     expect(versionsOverlap({ ...base, date: "20261213" }, { ...base, date: "20261213" })).toBe(true);
     expect(versionsOverlap({ ...base, date: "20261213" }, base)).toBe(false);
   });
+
+  it("never treats the sheets of two depots as duplicates: the depot chosen in Moi keeps one", () => {
+    expect(versionsOverlap(base, { ...base, id: "b", depot: "Sprimont" })).toBe(false);
+    expect(versionsOverlap({ ...base, depot: "Sprimont" }, { ...base, id: "b", depot: "Sprimont" })).toBe(true);
+  });
 });
 
 describe("withRetry", () => {

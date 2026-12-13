@@ -642,7 +642,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">

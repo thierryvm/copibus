@@ -345,15 +345,28 @@ export function versionDepot(version: DutyVersion): Depot {
 }
 
 /**
- * The versions a driver starting from `depot` uses. When the same service
- * runs on the same days in versions from several depots (the sheet printed
- * for each depot), only the chosen depot's one is kept. A version that exists
- * for one depot only is always kept: the driver still sees that day, with the
- * depot the sheet names.
+ * True when `selectDutyVersion` could pick both versions for one date: same
+ * service and either the same exact date, or (both undated) the same day code,
+ * a shared weekday and overlapping validity. The depot is not looked at.
+ */
+export function versionsCollide(a: DutyVersion, b: DutyVersion): boolean {
+  if (a.service !== b.service) return false;
+  if (a.date !== undefined || b.date !== undefined) return a.date === b.date;
+  return (
+    a.dayCode === b.dayCode &&
+    a.days.some((d) => b.days.includes(d)) &&
+    (a.validFrom ?? "") <= (b.validTo ?? "99999999") &&
+    (b.validFrom ?? "") <= (a.validTo ?? "99999999")
+  );
+}
+
+/**
+ * The versions a driver starting from `depot` uses. A version of another depot
+ * is dropped when one of the chosen depot could apply on the same date (the
+ * sheet printed for each depot); otherwise it is kept, so the driver still sees
+ * that day, with the depot the sheet names.
  */
 export function versionsForDepot(versions: readonly DutyVersion[], depot: Depot): DutyVersion[] {
-  const slot = (v: DutyVersion) =>
-    [v.service, v.dayCode, [...v.days].sort((a, b) => a - b).join(""), v.date ?? "", v.validFrom ?? "", v.validTo ?? ""].join("|");
-  const chosen = new Set(versions.filter((v) => versionDepot(v) === depot).map(slot));
-  return versions.filter((v) => versionDepot(v) === depot || !chosen.has(slot(v)));
+  const mine = versions.filter((v) => versionDepot(v) === depot);
+  return versions.filter((v) => versionDepot(v) === depot || !mine.some((m) => versionsCollide(m, v)));
 }

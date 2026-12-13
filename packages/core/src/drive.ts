@@ -45,9 +45,11 @@ export const SPRIMONT_DEPOT: Stop = {
   parent_name: null,
 };
 
-/** The depot a sheet line names: Sprimont (or Florzé) when it says so, Banneux otherwise. */
-export function depotOfPlace(place: string): Stop {
-  return /sprimont|florz/i.test(place) ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
+/** The depot a sheet line names: Sprimont (or Florzé) or Banneux; `fallback` when it names none. */
+export function depotOfPlace(place: string, fallback: Stop = BANNEUX_DEPOT): Stop {
+  if (/sprimont|florz/i.test(place)) return SPRIMONT_DEPOT;
+  if (/banneux/i.test(place)) return BANNEUX_DEPOT;
+  return fallback;
 }
 
 /** "Dépôt de Banneux", "Dépôt de Sprimont": how the driver names a depot. */
@@ -80,9 +82,10 @@ const timeOf = (hhmm: string | undefined): number | null => {
 /**
  * Where the duty sheet sends the driver to the depot: taking up service (a
  * line at the depot before any run), breaks spent at the depot, and the end of
- * the day there. The bus leaves at the next line's time.
+ * the day there. The bus leaves at the next line's time. Each visit takes the
+ * depot its line names; a bare "Dépôt" takes `fallback`, the version's depot.
  */
-export function depotVisits(entries: readonly DutyEntry[]): DepotVisit[] {
+export function depotVisits(entries: readonly DutyEntry[], fallback: Stop = BANNEUX_DEPOT): DepotVisit[] {
   const visits: DepotVisit[] = [];
   let started = false;
   entries.forEach((e, i) => {
@@ -90,7 +93,7 @@ export function depotVisits(entries: readonly DutyEntry[]): DepotVisit[] {
     const start = timeOf(e.start);
     const leave = timeOf(entries[i + 1]?.start) ?? start;
     if (start !== null && leave !== null && atDepot) {
-      const stop = depotOfPlace(e.place);
+      const stop = depotOfPlace(e.place, fallback);
       if (!started && e.kind === "other") visits.push({ phase: "prise", start, leave, stop });
       else if (e.kind === "break") visits.push({ phase: "coupure", start, leave, stop });
       else if (e.kind === "end") visits.push({ phase: "fin", start, leave: start, stop });

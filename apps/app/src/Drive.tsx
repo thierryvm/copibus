@@ -28,6 +28,7 @@ import {
   streetViewUrl,
   type DayLeg,
   type DriveStep,
+  type Depot,
   type DutyEntry,
   type LatLon,
   type StopTime,
@@ -239,6 +240,7 @@ export default function Drive({
   entries,
   ymd,
   service,
+  depot,
   startAt,
   onClose,
 }: {
@@ -247,12 +249,17 @@ export default function Drive({
   entries: readonly DutyEntry[];
   ymd: string;
   service: string;
+  /** The depot the version starts from, for a sheet line that just says "Dépôt". */
+  depot?: Depot | undefined;
   /** Step to open on ("Guider à partir d'ici"); otherwise the clock decides. */
   startAt?: number;
   onClose: () => void;
 }) {
-  // Each depot line of the sheet names its own depot (Banneux or Sprimont); Banneux is only the fallback.
-  const steps = useMemo(() => driveSteps(legs, { stop: BANNEUX_DEPOT, visits: depotVisits(entries) }), [legs, entries]);
+  // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
+  const steps = useMemo(() => {
+    const home = depot === "Sprimont" ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
+    return driveSteps(legs, { stop: home, visits: depotVisits(entries, home) });
+  }, [legs, entries, depot]);
   const deadheads = useDeadheads();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 

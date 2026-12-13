@@ -366,6 +366,12 @@ describe("depots", () => {
     expect(depotOfPlace("Banneux Dépôt").id).toBe(BANNEUX_DEPOT.id);
   });
 
+  it("gives a bare depot line the version's depot", () => {
+    expect(depotOfPlace("Dépôt", SPRIMONT_DEPOT).id).toBe(SPRIMONT_DEPOT.id);
+    expect(depotOfPlace("Banneux Dépôt", SPRIMONT_DEPOT).id).toBe(BANNEUX_DEPOT.id);
+    expect(depotVisits([{ start: "08:00", kind: "other", place: "Dépôt", vehicle: null }], SPRIMONT_DEPOT)[0]?.stop?.id).toBe(SPRIMONT_DEPOT.id);
+  });
+
   it("names the depot as a driver says it", () => {
     expect(depotLabel(SPRIMONT_DEPOT)).toBe("Dépôt de Sprimont");
     expect(depotLabel(BANNEUX_DEPOT)).toBe("Dépôt de Banneux");

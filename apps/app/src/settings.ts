@@ -22,6 +22,9 @@ export function readFlag(key: string): boolean {
 export function writeFlag(key: string, on: boolean): void {
   try {
     localStorage.setItem(key, on ? "1" : "0");
+    // Other readers of this setting in the same tab (the duties, the Moi page) follow at once:
+    // the browser only tells the other tabs.
+    window.dispatchEvent(new StorageEvent("storage", { key }));
   } catch {
     // Not remembered on this phone; the choice still applies until the screen closes.
   }

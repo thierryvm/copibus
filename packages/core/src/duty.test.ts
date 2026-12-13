@@ -419,6 +419,11 @@ describe("versionsForDepot", () => {
     expect(versionsForDepot([banneux, sprimont, weekday], "Banneux").map((x) => x.id)).toEqual(["201-NT7", "201-NSA"]);
   });
 
+  it("drops the other depot's sheet when it could apply on the same date, even with other days or dates", () => {
+    const wider = v("201-NT7-FE-SPR", { days: [6, 7], depot: "Sprimont", validFrom: "20261201" });
+    expect(versionsForDepot([banneux, wider], "Banneux").map((x) => x.id)).toEqual(["201-NT7"]);
+  });
+
   it("keeps a sheet that exists for one depot only", () => {
     expect(versionsForDepot([sprimont], "Banneux").map((x) => x.id)).toEqual(["201-NT7-SPR"]);
   });

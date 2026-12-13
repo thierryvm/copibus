@@ -11,6 +11,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "05:30",
+   "dutyTime": "05:31",
    "entries": [
     {
      "start": "05:44",
@@ -98,6 +100,8 @@
     6
    ],
    "dayCode": "SA",
+   "workTime": "07:58",
+   "dutyTime": "09:19",
    "entries": [
     {
      "start": "08:26",
@@ -252,6 +256,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "08:58",
+   "dutyTime": "09:58",
    "entries": [
     {
      "start": "06:23",
@@ -396,6 +402,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "06:20",
+   "dutyTime": "06:30",
    "entries": [
     {
      "start": "06:43",
@@ -550,6 +558,8 @@
     3
    ],
    "dayCode": "ME",
+   "workTime": "04:50",
+   "dutyTime": "04:50",
    "entries": [
     {
      "start": "06:43",
@@ -888,6 +898,7 @@
     3
    ],
    "dayCode": "ME",
+   "workTime": "04:26",
    "entries": [
     {
      "start": "06:40",
@@ -989,6 +1000,8 @@
     6
    ],
    "dayCode": "SA",
+   "workTime": "09:19",
+   "dutyTime": "11:22",
    "entries": [
     {
      "start": "06:31",
@@ -1092,6 +1105,8 @@
     7
    ],
    "dayCode": "DI",
+   "workTime": "09:03",
+   "dutyTime": "09:42",
    "entries": [
     {
      "start": "08:24",
@@ -1232,6 +1247,8 @@
     7
    ],
    "dayCode": "FE",
+   "workTime": "09:03",
+   "dutyTime": "09:42",
    "entries": [
     {
      "start": "08:24",
@@ -1367,6 +1384,7 @@
    ],
    "dayCode": "DI",
    "depot": "Sprimont",
+   "workTime": "09:45",
    "entries": [
     {
      "start": "08:07",
@@ -1509,6 +1527,7 @@
    ],
    "dayCode": "FE",
    "depot": "Sprimont",
+   "workTime": "09:45",
    "entries": [
     {
      "start": "08:07",
@@ -1647,6 +1666,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "07:13",
+   "dutyTime": "07:53",
    "entries": [
     {
      "start": "05:48",

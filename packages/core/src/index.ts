@@ -140,3 +140,5 @@ export {
 export type { OmSheet, OmHeader, OmRow, OmVoyagePage, OmItem, OmDraft, OmPeriod } from "./omSheet.ts";
 export { isCountedExit, ringMatcher, roundaboutPasses } from "./roundabout.ts";
 export type { RoundaboutPass, TraceEdge, TraceIntersectingEdge } from "./roundabout.ts";
+export { durationMinutes, formatDuration, spanMinutes, belgianHolidays, isSundayOrHoliday, weekStart, totalHours, weeksOfMonth } from "./hours.ts";
+export type { DayHours, HoursSource, HoursTotal } from "./hours.ts";

@@ -17,7 +17,7 @@ const MAX_VERSIONS = 500;
 const MAX_ENTRIES = 300;
 const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
 const CODES: ReadonlySet<string> = new Set(DAY_CODES);
-const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "home", "entries"]);
+const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "home", "workTime", "dutyTime", "entries"]);
 const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note", "film", "via", "connections"]);
 
 const SERVICE = /^[0-9A-Za-z]{1,8}$/;
@@ -66,6 +66,12 @@ function clockMinutes(value: unknown, path: string): number {
   const hours = Number(h);
   if (hours > 47) fail(path, "is more than a day after the start of the service day");
   return hours * 60 + Number(m);
+}
+
+/** A length of time "HH:MM", at most a day. */
+function duration(value: unknown, path: string): string {
+  if (typeof value !== "string" || !/^\d{2}:[0-5]\d$/.test(value) || clockMinutes(value, path) > 24 * 60) fail(path, 'must be a duration "HH:MM"');
+  return value;
 }
 
 function parseDays(value: unknown, path: string): IsoWeekday[] {
@@ -170,6 +176,11 @@ function parseVersion(value: unknown, path: string): DutyVersion {
   if (home !== undefined && (typeof home !== "string" || !(DEPOTS as readonly string[]).includes(home))) {
     fail(`${path}.home`, `must be one of ${DEPOTS.join(", ")}`);
   }
+  const workTime = value.workTime === undefined ? undefined : duration(value.workTime, `${path}.workTime`);
+  const dutyTime = value.dutyTime === undefined ? undefined : duration(value.dutyTime, `${path}.dutyTime`);
+  if (workTime !== undefined && dutyTime !== undefined && clockMinutes(dutyTime, `${path}.dutyTime`) < clockMinutes(workTime, `${path}.workTime`)) {
+    fail(`${path}.dutyTime`, "is shorter than workTime");
+  }
   if (date !== undefined && !days.includes(isoWeekdayOfYmd(date))) {
     fail(`${path}.date`, "falls on a weekday missing from days");
   }
@@ -198,6 +209,8 @@ function parseVersion(value: unknown, path: string): DutyVersion {
     ...(validTo === undefined ? {} : { validTo }),
     ...(depot === undefined ? {} : { depot: depot as Depot }),
     ...(home === undefined ? {} : { home: home as Depot }),
+    ...(workTime === undefined ? {} : { workTime }),
+    ...(dutyTime === undefined ? {} : { dutyTime }),
     entries,
   };
 }

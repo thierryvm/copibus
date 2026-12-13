@@ -34,13 +34,41 @@ export function connectionLabel(c: Connection): string {
   return `${c.at} ${c.stop} : ${other(c, false)}`;
 }
 
+function words(name: string): Set<string> {
+  return new Set(
+    name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 1),
+  );
+}
+
 /**
- * The stop of the course where the connection is given: the first one the
- * course reaches or leaves at the sheet's minute. Null when no stop of the
- * timetable matches: the connection is then shown but never placed on the road.
+ * The stop of the course where the connection is given: among the stops the
+ * course reaches or leaves at the sheet's minute, the one whose name shares the
+ * most words with the sheet's stop (the first one when names are not given or
+ * none match). Null when no stop of the timetable matches that minute: the
+ * connection is then shown but never placed on the road.
  */
-export function connectionStopIndex(times: readonly { readonly arrival: number; readonly departure: number }[], c: Connection): number | null {
+export function connectionStopIndex(
+  times: readonly { readonly arrival: number; readonly departure: number }[],
+  c: Connection,
+  names?: readonly string[],
+): number | null {
   const at = minutes(c.at);
-  const i = times.findIndex((t) => Math.floor(t.arrival / 60) === at || Math.floor(t.departure / 60) === at);
-  return i < 0 ? null : i;
+  const wanted = words(c.stop);
+  let best: number | null = null;
+  let bestScore = -1;
+  times.forEach((t, i) => {
+    if (Math.floor(t.arrival / 60) !== at && Math.floor(t.departure / 60) !== at) return;
+    const name = names?.[i];
+    const score = name === undefined ? 0 : [...words(name)].filter((w) => wanted.has(w)).length;
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  });
+  return best;
 }

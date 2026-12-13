@@ -21,4 +21,14 @@ describe("connections", () => {
     expect(connectionStopIndex(times, hamoir)).toBe(1);
     expect(connectionStopIndex(times, { ...hamoir, at: "17:30" })).toBeNull();
   });
+
+  it("prefers the sheet's stop when two stops share the minute", () => {
+    const same = 17 * 3600 + 7 * 60;
+    const times = [
+      { arrival: same, departure: same },
+      { arrival: same + 40, departure: same + 50 },
+    ];
+    expect(connectionStopIndex(times, hamoir, ["AYWAILLE Place", "AYWAILLE Gare"])).toBe(1);
+    expect(connectionStopIndex(times, hamoir)).toBe(0);
+  });
 });

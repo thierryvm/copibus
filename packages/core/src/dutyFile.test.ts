@@ -93,6 +93,11 @@ describe("parseDutyFile", () => {
     expect(() => parseDutyFile(withLinks([{ ...link, line: "" }]))).toThrow(/line/);
     expect(() => parseDutyFile(withLinks([{ ...link, extra: 1 }]))).toThrow(/extra/);
     expect(() => parseDutyFile(withLinks([link], 0))).toThrow(/COM/);
+    const noCourse: Record<string, unknown>[] = entries();
+    const bare: Record<string, unknown> = { ...noCourse[1], connections: [link] };
+    delete bare.course;
+    noCourse[1] = bare;
+    expect(() => parseDutyFile(file(version({ entries: noCourse })))).toThrow(/course number/);
   });
 
   it("keeps the film and the route mention of a course, and rejects a malformed or misplaced film", () => {

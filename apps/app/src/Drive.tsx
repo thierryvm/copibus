@@ -335,7 +335,7 @@ export default function Drive({
   const nearConnections =
     leg?.connections && nextIdx !== null
       ? leg.connections.flatMap((c) => {
-          const at = connectionStopIndex(leg.stops, c);
+          const at = connectionStopIndex(leg.stops, c, leg.stops.map((s) => s.stop.name));
           return at !== null && at >= nextIdx && at - nextIdx <= 1 ? [{ c, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
         })
       : [];
@@ -551,17 +551,21 @@ export default function Drive({
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
 
-  // Each connection is said once, a stop ahead, queued behind what Ève is saying.
+  // Each connection is said once, a stop ahead, queued behind what Ève is saying,
+  // only when the bus is really placed on the course (GPS or simulation): the
+  // banner alone follows the clock. A muted voice or a full queue retries on the
+  // next tick; a simulation keeps its own list, so it never silences the real drive.
   const connectionsSaidRef = useRef(new Set<string>());
   useEffect(() => {
-    if (offRoute || otherDay || muteRef.current) return;
+    if (offRoute || otherDay || muted || along === null) return;
     for (const { c, key } of nearConnections) {
-      if (connectionsSaidRef.current.has(key)) continue;
-      if (say(connectionSentence(c))) connectionsSaidRef.current.add(key);
+      const said = `${sim ? "sim" : "road"}:${key}`;
+      if (connectionsSaidRef.current.has(said)) continue;
+      if (say(connectionSentence(c))) connectionsSaidRef.current.add(said);
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nearConnections.map((n) => n.key).join("|"), offRoute, otherDay]);
+  }, [nearConnections.map((n) => n.key).join("|"), offRoute, otherDay, muted, along === null, sim !== null, nowMs]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.
   const mapBox = useRef<HTMLDivElement>(null);

@@ -121,7 +121,9 @@ function parseEntry(value: unknown, path: string): DutyEntry {
     fail(`${path}.film`, "must be a film number of 1 to 3 digits");
   }
   const links = connections === undefined ? undefined : parseConnections(connections, `${path}.connections`);
-  if (links !== undefined && kind !== "COM") fail(`${path}.connections`, "connections belong to a course (COM)");
+  if (links !== undefined && (kind !== "COM" || course === undefined)) {
+    fail(`${path}.connections`, "connections belong to a course (COM with a course number)");
+  }
   if ((film !== undefined || via !== undefined) && kind !== "COM") fail(`${path}.film`, "film and via belong to a course (COM)");
   if (typeof film === "string" && typeof course === "string") {
     const known = findFilm(film);

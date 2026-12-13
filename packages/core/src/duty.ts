@@ -84,6 +84,10 @@ export interface DutyEntry {
   readonly note?: string;
 }
 
+/** The depots a duty can start from. Banneux is the default when a version names none. */
+export const DEPOTS = ["Banneux", "Sprimont"] as const;
+export type Depot = (typeof DEPOTS)[number];
+
 export interface DutyVersion {
   readonly id: string;
   /** Service number, e.g. "203". */
@@ -95,6 +99,11 @@ export interface DutyVersion {
   readonly date?: string;
   readonly validFrom?: string;
   readonly validTo?: string;
+  /**
+   * Depot the sheet starts and ends the day at, when it is not Banneux. Some
+   * sheets send the bus out of the Sprimont (Florzé) depot instead.
+   */
+  readonly depot?: Depot;
   readonly entries: readonly DutyEntry[];
 }
 
@@ -328,4 +337,36 @@ export function planDutyDay(
   return timetableYmd === null
     ? { status: "no-timetable", version: selection.version }
     : { status: "ready", version: selection.version, timetableYmd };
+}
+
+/** The depot a version starts from: the one it names, Banneux otherwise. */
+export function versionDepot(version: DutyVersion): Depot {
+  return version.depot ?? "Banneux";
+}
+
+/**
+ * True when `selectDutyVersion` could pick both versions for one date: same
+ * service and either the same exact date, or (both undated) the same day code,
+ * a shared weekday and overlapping validity. The depot is not looked at.
+ */
+export function versionsCollide(a: DutyVersion, b: DutyVersion): boolean {
+  if (a.service !== b.service) return false;
+  if (a.date !== undefined || b.date !== undefined) return a.date === b.date;
+  return (
+    a.dayCode === b.dayCode &&
+    a.days.some((d) => b.days.includes(d)) &&
+    (a.validFrom ?? "") <= (b.validTo ?? "99999999") &&
+    (b.validFrom ?? "") <= (a.validTo ?? "99999999")
+  );
+}
+
+/**
+ * The versions a driver starting from `depot` uses. A version of another depot
+ * is dropped when one of the chosen depot could apply on the same date (the
+ * sheet printed for each depot); otherwise it is kept, so the driver still sees
+ * that day, with the depot the sheet names.
+ */
+export function versionsForDepot(versions: readonly DutyVersion[], depot: Depot): DutyVersion[] {
+  const mine = versions.filter((v) => versionDepot(v) === depot);
+  return versions.filter((v) => versionDepot(v) === depot || !mine.some((m) => versionsCollide(m, v)));
 }

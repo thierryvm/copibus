@@ -4,6 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
   BANNEUX_DEPOT,
+  SPRIMONT_DEPOT,
+  depotLabel,
   OFF_ROUTE_M,
   decodePolyline,
   depotVisits,
@@ -26,6 +28,7 @@ import {
   streetViewUrl,
   type DayLeg,
   type DriveStep,
+  type Depot,
   type DutyEntry,
   type LatLon,
   type StopTime,
@@ -207,7 +210,7 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>): st
     const leave = spokenClock(step.end);
     if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
     const to = next?.kind === "transfer" ? ` puis descends à vide jusqu'à ${next.to.stop.name}` : "";
-    return `Prise de service. Va chercher ton bus au dépôt de Banneux${to}. Départ du dépôt à ${leave}.`;
+    return `Prise de service. Va chercher ton bus au ${depotLabel(step.at.stop).replace("Dépôt", "dépôt")}${to}. Départ du dépôt à ${leave}.`;
   }
   if (step.kind === "course") {
     const first = step.leg.stops[0];
@@ -223,7 +226,10 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>): st
       ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
       : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`;
   }
-  return step.at?.stop.id === BANNEUX_DEPOT.id ? "Fin de service. Ramène le bus au dépôt de Banneux. Bon retour." : "Fin de service. Bon retour.";
+  const stop = step.at?.stop;
+  return stop && (stop.id === BANNEUX_DEPOT.id || stop.id === SPRIMONT_DEPOT.id)
+    ? `Fin de service. Ramène le bus au ${depotLabel(stop).replace("Dépôt", "dépôt")}. Bon retour.`
+    : "Fin de service. Bon retour.";
 }
 
 const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" as const, features });
@@ -234,6 +240,7 @@ export default function Drive({
   entries,
   ymd,
   service,
+  depot,
   startAt,
   onClose,
 }: {
@@ -242,11 +249,17 @@ export default function Drive({
   entries: readonly DutyEntry[];
   ymd: string;
   service: string;
+  /** The depot the version starts from, for a sheet line that just says "Dépôt". */
+  depot?: Depot | undefined;
   /** Step to open on ("Guider à partir d'ici"); otherwise the clock decides. */
   startAt?: number;
   onClose: () => void;
 }) {
-  const steps = useMemo(() => driveSteps(legs, { stop: BANNEUX_DEPOT, visits: depotVisits(entries) }), [legs, entries]);
+  // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
+  const steps = useMemo(() => {
+    const home = depot === "Sprimont" ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
+    return driveSteps(legs, { stop: home, visits: depotVisits(entries, home) });
+  }, [legs, entries, depot]);
   const deadheads = useDeadheads();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 
@@ -668,7 +681,7 @@ export default function Drive({
       : step.kind === "transfer"
         ? `vers ${stopLabel(step.to.stop)}`
         : step.kind === "depot"
-          ? "Dépôt de Banneux"
+          ? depotLabel(step.at.stop)
           : `Service ${service} terminé`;
 
   const startSim = (at: number) => {
@@ -790,7 +803,7 @@ export default function Drive({
         ) : step.kind === "depot" ? (
           <>
             <p className="drive-label">{step.phase === "prise" ? "Prise de service" : "Coupure"} · départ du dépôt {untilLabel(step.end - nowSec, ymd, localYmd(nowMs))}</p>
-            <p className="drive-stop">Dépôt de Banneux</p>
+            <p className="drive-stop">{depotLabel(step.at.stop)}</p>
             <p className="drive-time clock">{formatClock(step.end)}</p>
           </>
         ) : (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDutyFile } from "@copibus/core";
+import { parseDutyFile, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 
 /**
@@ -24,7 +24,7 @@ describe("shipped duties.json", () => {
   });
 
   it("keeps the Sunday 201 as on the paper sheet", () => {
-    const sunday = versions.filter((v) => v.service === "201" && v.days.includes(7) && v.dayCode !== "FE");
+    const sunday = versions.filter((v) => v.service === "201" && v.days.includes(7) && v.dayCode !== "FE" && v.depot === undefined);
     // Identity, day mask and day code together: a change to any of them must fail.
     expect(sunday.map((v) => [v.id, v.dayCode, v.days])).toEqual([["201-NT7", "DI", [7]]]);
     const steps = sunday
@@ -56,5 +56,32 @@ describe("shipped duties.json", () => {
     expect([holiday?.service, holiday?.dayCode, holiday?.days]).toEqual(["201", "FE", [1, 2, 3, 4, 5, 6, 7]]);
     // Every field of every step, notes and lines included: holiday and Sunday never drift apart.
     expect(holiday?.entries).toEqual(sunday?.entries);
+  });
+
+  it("keeps the Sprimont sheet of the 201 as printed, same courses as Banneux", () => {
+    const steps = (id: string) =>
+      versions.find((v) => v.id === id)?.entries.map((e) => [e.start, e.kind, e.place, e.vehicle, e.course ?? null]);
+    const sprimont = versions.find((v) => v.id === "201-NT7-SPR");
+    expect([sprimont?.service, sprimont?.dayCode, sprimont?.days, sprimont?.depot]).toEqual(["201", "DI", [7], "Sprimont"]);
+    const own = steps("201-NT7-SPR") ?? [];
+    expect([own[0], own[1], own.at(-1)]).toEqual([
+      ["08:07", "other", "Sprimont Dépôt", null, null],
+      ["08:17", "HLP", "Sprimont Dépôt", "505041", null],
+      ["20:45", "end", "Sprimont Dépôt", null, null],
+    ]);
+    // Between leaving and coming home, the day is the Banneux one.
+    expect(own.slice(2, -1)).toEqual((steps("201-NT7") ?? []).slice(2, -1));
+    const holiday = versions.find((v) => v.id === "201-NT7-FE-SPR");
+    expect([holiday?.service, holiday?.dayCode, holiday?.depot]).toEqual(["201", "FE", "Sprimont"]);
+    expect(holiday?.entries).toEqual(sprimont?.entries);
+  });
+
+  it("gives each driver one Sunday 201: Banneux by default, Sprimont when chosen", () => {
+    const sundayIds = (depot: "Banneux" | "Sprimont") =>
+      versionsForDepot(versions, depot)
+        .filter((v) => v.service === "201" && v.days.includes(7))
+        .map((v) => v.id);
+    expect(sundayIds("Banneux")).toEqual(["201-NT7", "201-NT7-FE"]);
+    expect(sundayIds("Sprimont")).toEqual(["201-NT7-SPR", "201-NT7-FE-SPR"]);
   });
 });

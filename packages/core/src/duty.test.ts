@@ -10,6 +10,7 @@ import {
   versionFitsDay,
   timetableDateFor,
   planDutyDay,
+  versionsForDepot,
   type DutyEntry,
   type DutyVersion,
 } from "./duty.ts";
@@ -403,5 +404,27 @@ describe("serviceVersionsOn", () => {
   it("returns every candidate when versions overlap, without merging them", () => {
     const twin = { ...NSA, id: "201-NSA-bis" };
     expect(serviceVersionsOn([...ALL, twin], "201", "20261210", dayCodeOn(FEED, "20261210", "L"))).toEqual([NSA, twin]);
+  });
+});
+
+describe("versionsForDepot", () => {
+  const end: DutyEntry = { start: "20:20", kind: "end", place: "Banneux Dépôt", vehicle: null };
+  const v = (id: string, over: Partial<DutyVersion> = {}): DutyVersion => ({ id, service: "201", days: [7], dayCode: "DI", entries: [end], ...over });
+  const banneux = v("201-NT7");
+  const sprimont = v("201-NT7-SPR", { depot: "Sprimont" });
+  const weekday = v("201-NSA", { days: [1, 2, 4, 5], dayCode: "N3" });
+
+  it("keeps the chosen depot's sheet when both depots have one for the same days", () => {
+    expect(versionsForDepot([banneux, sprimont, weekday], "Sprimont").map((x) => x.id)).toEqual(["201-NT7-SPR", "201-NSA"]);
+    expect(versionsForDepot([banneux, sprimont, weekday], "Banneux").map((x) => x.id)).toEqual(["201-NT7", "201-NSA"]);
+  });
+
+  it("drops the other depot's sheet when it could apply on the same date, even with other days or dates", () => {
+    const wider = v("201-NT7-FE-SPR", { days: [6, 7], depot: "Sprimont", validFrom: "20261201" });
+    expect(versionsForDepot([banneux, wider], "Banneux").map((x) => x.id)).toEqual(["201-NT7"]);
+  });
+
+  it("keeps a sheet that exists for one depot only", () => {
+    expect(versionsForDepot([sprimont], "Banneux").map((x) => x.id)).toEqual(["201-NT7-SPR"]);
   });
 });

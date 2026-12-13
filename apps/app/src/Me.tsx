@@ -5,7 +5,7 @@ import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { versionLabel } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
-import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, useFlag } from "./settings.ts";
+import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import {
   DUTIES_KEY,
   MAX_FILE_BYTES,
@@ -178,6 +178,7 @@ export function Me() {
   const [everyStop, setEveryStop] = useFlag(EVERY_STOP_KEY);
   const [night, setNight] = useFlag(NIGHT_KEY);
   const [autoPrepare, setAutoPrepare] = useFlag(AUTO_PREPARE_KEY);
+  const [fromSprimont, setFromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
   const [storageError, setStorageError] = useState(false);
   const voice = useVoiceName();
   const used = useStorageUse();
@@ -195,7 +196,13 @@ export function Me() {
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
-      <p className="muted me-depot">Dépôt de Banneux · lignes 64, 65, 362, 465</p>
+      <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 362, 465</p>
+      <Toggle
+        label="Je pars du dépôt de Sprimont"
+        help="Prise et fin de service à Sprimont quand la feuille le prévoit. Sinon : Banneux."
+        on={fromSprimont}
+        onChange={setFromSprimont}
+      />
 
       <h2 className="me-title">Mes services connus</h2>
       {duties.state === "ok" ? (

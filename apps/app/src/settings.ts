@@ -7,6 +7,9 @@ export const NIGHT_KEY = "copibus.drive.night";
 /** Remembered on the phone: prepare the day for offline driving as soon as it is opened with network. */
 export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 
+/** Remembered on the phone: the driver starts and ends the day at the Sprimont depot, not Banneux. */
+export const SPRIMONT_DEPOT_KEY = "copibus.depot.sprimont";
+
 /** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
 export function readFlag(key: string): boolean {
   try {
@@ -19,6 +22,9 @@ export function readFlag(key: string): boolean {
 export function writeFlag(key: string, on: boolean): void {
   try {
     localStorage.setItem(key, on ? "1" : "0");
+    // Other readers of this setting in the same tab (the duties, the Moi page) follow at once:
+    // the browser only tells the other tabs.
+    window.dispatchEvent(new StorageEvent("storage", { key }));
   } catch {
     // Not remembered on this phone; the choice still applies until the screen closes.
   }

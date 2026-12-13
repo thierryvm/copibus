@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import { SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import {
   parseDutyFile,
   parseLinePackage,
   parseNetworkIndex,
   plannedService,
+  versionDepot,
+  versionsCollide,
+  versionsForDepot,
   type DayCode,
   type DutyVersion,
   type LinePackage,
@@ -83,20 +87,13 @@ export function parseStored(raw: string | null): Duties {
   }
 }
 
-/** Validity ranges [from, to] intersect; an open end is unbounded. */
-function rangesOverlap(a: DutyVersion, b: DutyVersion): boolean {
-  return (a.validFrom ?? "") <= (b.validTo ?? "99999999") && (b.validFrom ?? "") <= (a.validTo ?? "99999999");
-}
-
 /**
- * True when `selectDutyVersion` could pick both versions for one date: same
- * service and either the same exact date, or (both undated) the same day code,
- * a shared weekday and overlapping validity.
+ * True when `selectDutyVersion` could pick both versions for one date (see
+ * `versionsCollide`). Sheets of two different depots never clash: the depot
+ * chosen in Moi keeps one of them.
  */
 export function versionsOverlap(a: DutyVersion, b: DutyVersion): boolean {
-  if (a.service !== b.service) return false;
-  if (a.date !== undefined || b.date !== undefined) return a.date === b.date;
-  return a.dayCode === b.dayCode && a.days.some((d) => b.days.includes(d)) && rangesOverlap(a, b);
+  return versionDepot(a) === versionDepot(b) && versionsCollide(a, b);
 }
 
 export interface CombinedDuties {
@@ -147,10 +144,14 @@ export function useDuties() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const { duties, added, importInvalid, standalone } = useMemo(
-    () => combineDuties(parseStored(raw), parseStored(bundled ?? null)),
-    [raw, bundled],
-  );
+  const [fromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
+  const { duties, added, importInvalid, standalone } = useMemo(() => {
+    const combined = combineDuties(parseStored(raw), parseStored(bundled ?? null));
+    if (combined.duties.state !== "ok") return combined;
+    // A sheet printed for both depots: the driver sees only the one of the depot they start from.
+    const versions = versionsForDepot(combined.duties.versions, fromSprimont ? "Sprimont" : "Banneux");
+    return { ...combined, duties: { state: "ok" as const, versions } };
+  }, [raw, bundled, fromSprimont]);
   // While the shipped file is still loading, the import is not "alone" yet.
   return {
     raw,

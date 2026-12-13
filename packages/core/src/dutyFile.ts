@@ -7,7 +7,7 @@
  * service or a date that contradicts the day mask reject the whole file
  * instead of being silently fixed.
  */
-import { DAY_CODES, type DayCode, type DutyEntry, type DutyVersion } from "./duty.ts";
+import { DAY_CODES, DEPOTS, type DayCode, type Depot, type DutyEntry, type DutyVersion } from "./duty.ts";
 import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
 export const DUTY_FILE_FORMAT = "copibus-duties/1";
@@ -16,7 +16,7 @@ const MAX_VERSIONS = 500;
 const MAX_ENTRIES = 300;
 const KINDS: ReadonlySet<string> = new Set<DutyEntry["kind"]>(["COM", "HLP", "break", "end", "other"]);
 const CODES: ReadonlySet<string> = new Set(DAY_CODES);
-const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "entries"]);
+const VERSION_KEYS: ReadonlySet<string> = new Set(["id", "service", "days", "dayCode", "date", "validFrom", "validTo", "depot", "entries"]);
 const ENTRY_KEYS: ReadonlySet<string> = new Set(["start", "kind", "place", "vehicle", "line", "course", "note"]);
 
 const SERVICE = /^[0-9A-Za-z]{1,8}$/;
@@ -119,6 +119,10 @@ function parseVersion(value: unknown, path: string): DutyVersion {
   if (validFrom !== undefined && validTo !== undefined && validFrom > validTo) {
     fail(`${path}.validTo`, "is before validFrom");
   }
+  const depot = value.depot;
+  if (depot !== undefined && (typeof depot !== "string" || !(DEPOTS as readonly string[]).includes(depot))) {
+    fail(`${path}.depot`, `must be one of ${DEPOTS.join(", ")}`);
+  }
   if (date !== undefined && !days.includes(isoWeekdayOfYmd(date))) {
     fail(`${path}.date`, "falls on a weekday missing from days");
   }
@@ -145,6 +149,7 @@ function parseVersion(value: unknown, path: string): DutyVersion {
     ...(date === undefined ? {} : { date }),
     ...(validFrom === undefined ? {} : { validFrom }),
     ...(validTo === undefined ? {} : { validTo }),
+    ...(depot === undefined ? {} : { depot: depot as Depot }),
     entries,
   };
 }

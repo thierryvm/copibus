@@ -13,7 +13,7 @@
   "dependencies": {
     "@copibus/core": "workspace:*",
     "@tesseract.js-data/fra": "1.0.0",
-    "maplibre-gl": "^6.21.0",
+    "maplibre-gl": "^6.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "7.0.0",
@@ -24,7 +24,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "~6.0.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-window": "^7.4.1"

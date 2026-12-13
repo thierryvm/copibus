@@ -1,0 +1,37 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { preparedDays } from "./Me.tsx";
+import { readFlag, writeFlag } from "./settings.ts";
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  vi.stubGlobal("window", { localStorage: storage });
+  vi.stubGlobal("localStorage", storage);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("preparedDays", () => {
+  it("lists prepared days by date, ignoring other keys and broken records", () => {
+    store.set("copibus.prepared.v2.20261214:201:201-NSA", JSON.stringify({ complete: true, probes: [] }));
+    store.set("copibus.prepared.v2.20261213:201:201-NT7", JSON.stringify({ complete: false, probes: [] }));
+    store.set("copibus.prepared.v2.20261215:203:203-NSA", "oops");
+    store.set("copibus.tab", "today");
+    expect(preparedDays([...store.keys()])).toEqual([
+      { ymd: "20261213", service: "201", complete: false },
+      { ymd: "20261214", service: "201", complete: true },
+    ]);
+  });
+});
+
+describe("settings flags", () => {
+  it("are off by default and remembered", () => {
+    expect(readFlag("copibus.prepare.auto")).toBe(false);
+    writeFlag("copibus.prepare.auto", true);
+    expect(readFlag("copibus.prepare.auto")).toBe(true);
+  });
+});

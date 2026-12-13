@@ -7,6 +7,14 @@ import {
   SPRIMONT_DEPOT,
   depotLabel,
   OFF_ROUTE_M,
+  type Punctuality,
+  DEPARTURE_NUDGES_S,
+  departureNudge,
+  layover,
+  punctuality,
+  punctualityLabel,
+  scheduleDelay,
+  spokenPunctuality,
   decodePolyline,
   depotVisits,
   distanceToStop,
@@ -68,6 +76,8 @@ function arrowImage(): ImageData | null {
   return g.getImageData(0, 0, size, size);
 }
 /** Simulated time runs this many times faster than the real clock. */
+/** Leaving the first stop: at least this far past it, and more than the GPS error. */
+const DEPARTED_M = 50;
 const SIM_SPEED = 8;
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
@@ -205,7 +215,12 @@ interface Feature {
   geometry: Geometry;
 }
 /** What Ève says when a step begins; also shown under the next stop and repeated on demand. */
-function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>): string {
+/**
+ * `liveNowSec`: the clock, only once the bus is confirmed at the terminus (GPS
+ * or simulation); then the pause is the time really left. Without it, Ève
+ * gives the pause the timetable plans.
+ */
+function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liveNowSec?: number): string {
   if (step.kind === "depot") {
     const leave = spokenClock(step.end);
     if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
@@ -221,10 +236,13 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>): st
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`;
     if (step.role === "in") return "Retour au dépôt à vide.";
     const quai = quaiChange(step);
-    if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.`;
+    // At the terminus, how long until the next departure: from the clock once the
+    // arrival is confirmed (a late arrival leaves less), otherwise as planned.
+    const rest = ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
+    if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.${rest}`;
     return step.empty
       ? `Haut le pied, sans voyageurs, vers ${step.to.stop.name}. Départ à ${spokenClock(step.to.departure)}.`
-      : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.`;
+      : `Coupure. Prochain départ à ${spokenClock(step.to.departure)}, de ${step.to.stop.name}.${rest}`;
   }
   const stop = step.at?.stop;
   return stop && (stop.id === BANNEUX_DEPOT.id || stop.id === SPRIMONT_DEPOT.id)
@@ -311,7 +329,44 @@ export default function Drive({
   // plainly instead of showing the first course as if it were running.
   const firstStart = steps[0]?.start;
   const before = !sim && manual === null && firstStart !== undefined && nowSec < firstStart;
+  // Ahead or behind the timetable, from where the bus really is (GPS, or the simulation):
+  // only once it has left its first stop or should have, never from a guess.
+  // Another day's service has no live timetable to compare with. Leaving the first
+  // stop must be more than the GPS error, so a jittery fix at the stop is not a departure.
+  const firstOfLeg = leg?.stops[0];
+  const departedM = Math.max(DEPARTED_M, sim ? 0 : (fix?.accuracy ?? 0));
+  const delay =
+    !otherDay && leg && firstOfLeg && along !== null && (along > (alongs[0] ?? 0) + departedM || nowSec > firstOfLeg.departure)
+      ? scheduleDelay(leg.stops, alongs, along, nowSec)
+      : null;
+  const livePunct = delay !== null ? punctuality(delay) : null;
   const atTerminus = leg !== null && (nextIdx === null || nextIdx === leg.stops.length - 1) && along !== null && alongs.length > 0 && along >= (alongs[alongs.length - 1] ?? 0) - 30;
+  // The finished course's delay stays on screen through the pause that follows it,
+  // and a course counts as arrived only when the bus was seen at its terminus.
+  const [lastCourse, setLastCourse] = useState<{ idx: number; punct: Punctuality | null; arrived: boolean } | null>(null);
+  const punctKind = livePunct?.kind ?? null;
+  const punctMin = livePunct && livePunct.kind !== "on-time" ? livePunct.minutes : 0;
+  // Kept up to date while rendering (React's "adjust state on change" pattern):
+  // only a real change sets it, so this renders at most once more.
+  if (leg && manual === null) {
+    const same = lastCourse?.idx === idx;
+    const arrived = (same && lastCourse.arrived) || atTerminus;
+    const punct: Punctuality | null =
+      punctKind === null ? (same ? lastCourse.punct : null) : punctKind === "on-time" ? { kind: "on-time" } : { kind: punctKind, minutes: punctMin };
+    const prevMin = lastCourse?.punct && lastCourse.punct.kind !== "on-time" ? lastCourse.punct.minutes : 0;
+    const punctMinNow = punct && punct.kind !== "on-time" ? punct.minutes : 0;
+    if (!same || lastCourse.arrived !== arrived || lastCourse.punct?.kind !== punct?.kind || prevMin !== punctMinNow) setLastCourse({ idx, punct, arrived });
+  }
+  // Once the clock (or the GPS) reaches a step the driver moved to by hand, the
+  // guidance is live again: no more stuck preview, the camera follows the bus.
+  if (manual !== null && !sim && manual === timeIdx) {
+    setManual(null);
+    setFollow(true);
+  }
+  const afterCourse = manual === null && step?.kind === "transfer" && lastCourse?.idx === idx - 1 ? lastCourse : null;
+  const punct = livePunct ?? afterCourse?.punct ?? null;
+  // The time really left at the terminus is known only once the bus was seen there.
+  const liveLayover = afterCourse?.arrived === true;
 
   const busPos: LatLon | null = !sim
     ? (fix?.pos ?? null)
@@ -425,8 +480,38 @@ export default function Drive({
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
     lastStepSaidRef.current = stepKey;
-    say(stepSentence(step, steps[idx + 1]));
-  }, [step, idx, steps]);
+    say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined));
+  }, [step, idx, steps, nowSec, liveLayover]);
+  // Ève calls the driver back five, then two minutes before a course leaves,
+  // even when they looked away: once per departure and per warning.
+  const dueDeparture =
+    step?.kind === "transfer" && step.role === "between"
+      ? step.to
+      : step?.kind === "course" && step.leg.stops[0] && nowSec < step.leg.stops[0].departure
+        ? step.leg.stops[0]
+        : null;
+  const departureSaidRef = useRef("");
+  useEffect(() => {
+    if (!dueDeparture || otherDay || before || muteRef.current) return;
+    const left = dueDeparture.departure - nowSec;
+    const due = [...DEPARTURE_NUDGES_S].reverse().find((t) => left > 0 && left <= t);
+    if (due === undefined) return;
+    const key = `${dueDeparture.stop.id}@${dueDeparture.departure}:${due}`;
+    if (departureSaidRef.current === key || isSpeaking()) return;
+    departureSaidRef.current = key;
+    say(departureNudge(dueDeparture.stop.name, left));
+  }, [dueDeparture, otherDay, before, nowSec]);
+  // Arriving early at a terminus, before the timetable moves on to the pause:
+  // Ève says at once how long the pause really is.
+  const arrivalSaidRef = useRef(-1);
+  const nextStep = steps[idx + 1];
+  useEffect(() => {
+    if (!atTerminus || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
+    if (nextStep?.kind !== "transfer" || nextStep.role !== "between") return;
+    if (isSpeaking()) return;
+    arrivalSaidRef.current = idx;
+    say(layover(nextStep.to.departure - nowSec).sentence);
+  }, [atTerminus, manual, idx, nextStep, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
@@ -451,8 +536,9 @@ export default function Drive({
     if (isSpeaking()) return;
     lastStopSaidRef.current = key;
     const metres = distanceToStop(alongs, nextIdx, along);
-    say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.`);
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along]);
+    const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
+    say(`${last ? "Terminus" : "Prochain arrêt"} : ${nextStop.stop.name}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.
   const mapBox = useRef<HTMLDivElement>(null);
@@ -642,7 +728,10 @@ export default function Drive({
       w = Math.min(w, lon);
       e = Math.max(e, lon);
     }
-    map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0 });
+    // Following leaves a tilted, rotated camera with a large top padding: clear
+    // them, or the whole route is framed from far away (zoomed out to the Netherlands).
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
   }, [mapReady, idx, line, lineStops, following]);
 
   // The bus and, while following, the camera: bus low on the screen, facing the road.
@@ -695,9 +784,11 @@ export default function Drive({
     if (!t) return;
     if (sim) startSim(t.start - 20);
     else {
-      // Looking ahead or back: show that step's route and stops, not the bus.
+      // Looking ahead or back: the camera follows the bus when it is near that
+      // step (at the terminus, "Suivant" shows the next course from where the bus
+      // stands), otherwise it frames that step's route and stops.
       setManual(steps.indexOf(t));
-      setFollow(false);
+      setFollow(true);
       framedRef.current = -1;
     }
   };
@@ -719,7 +810,10 @@ export default function Drive({
           </span>
         )}
         <div className="drive-head">
-          <p className="drive-mode">{mode.label}</p>
+          <p className="drive-mode">
+            {mode.label}
+            {punct && <span className={`drive-punct punct-${punct.kind}`}> · {punctualityLabel(punct)}</span>}
+          </p>
           <p className="drive-dest">{destination}</p>
         </div>
         <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
@@ -817,7 +911,7 @@ export default function Drive({
           <span className="drive-eve-face" aria-hidden="true">
             <img src="/mascotte/parle.jpg" alt="" draggable={false} />
           </span>
-          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1])} »</p>
+          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
         </div>
       </section>
 

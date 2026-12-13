@@ -1,21 +1,9 @@
 import { useRegisterSW } from "virtual:pwa-register/react";
 
-const HOURLY_MS = 60 * 60 * 1000;
+import { browserUpdateWatchEnv, createUpdateWatcher } from "./updateWatch.ts";
 
-/**
- * A home-screen app on iOS is resumed, not reloaded, so the browser never
- * looks for a new service worker on its own. Look when the app comes back to
- * the foreground, and every hour while it stays open.
- */
-function watchForUpdates(registration: ServiceWorkerRegistration): void {
-  const check = () => {
-    if (document.visibilityState !== "visible" || !navigator.onLine) return;
-    // A failed check (network drop) is retried at the next resume or hour.
-    registration.update().catch(() => undefined);
-  };
-  document.addEventListener("visibilitychange", check);
-  window.setInterval(check, HOURLY_MS);
-}
+// One watch for the whole app: the registration callback can fire again.
+const updates = createUpdateWatcher(browserUpdateWatchEnv);
 
 /** Shows a banner when a new version is cached, so the driver chooses when to reload. */
 export function UpdatePrompt() {
@@ -25,7 +13,7 @@ export function UpdatePrompt() {
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
-      if (registration) watchForUpdates(registration);
+      if (registration) updates.watch(registration);
     },
   });
 

@@ -109,6 +109,37 @@ function Toggle({ label, help, on, onChange }: { label: string; help: string; on
   );
 }
 
+/**
+ * The operator's depots. Only those with services and a known position can be
+ * chosen; the others are listed so the choice is ready when their sheets come.
+ */
+export const DEPOT_LIST: readonly { id: string; name: string; address: string; ready: boolean }[] = [
+  { id: "Banneux", name: "Banneux", address: "Place du Village, Louveigné", ready: true },
+  { id: "Sprimont", name: "Sprimont (Florzé)", address: "Autobus Liégeois, Grand'Route 77, Sprimont", ready: true },
+  { id: "Comblain", name: "Comblain-au-Pont", address: "Adresse à confirmer", ready: false },
+  { id: "Flemalle", name: "Flémalle", address: "Zoning industriel, adresse à confirmer", ready: false },
+];
+
+function DepotChoice({ current, onChoose }: { current: string; onChoose: (id: string) => void }) {
+  return (
+    <fieldset className="card me-card depot-list">
+      <legend className="toggle-label">Je pars du dépôt de…</legend>
+      {DEPOT_LIST.map((d) => (
+        <label key={d.id} className={`depot-row${d.ready ? "" : " is-later"}`}>
+          <input type="radio" name="depot" value={d.id} checked={current === d.id} disabled={!d.ready} onChange={() => onChoose(d.id)} />
+          <span className="toggle-text">
+            <span className="toggle-label">{d.name}</span>
+            <span className="toggle-help">{d.ready ? d.address : `${d.address} · pas encore de services`}</span>
+          </span>
+        </label>
+      ))}
+      <p className="toggle-help">
+        Prise et fin de service au dépôt choisi quand la feuille le prévoit. Tes heures de Mon planning restent celles de Banneux.
+      </p>
+    </fieldset>
+  );
+}
+
 /** How a known version compares with the TEC timetable, on the nearest date it runs. */
 function versionStatus(version: DutyVersion, network: Network, todayYmd: string): DayStatus {
   if (network.state !== "ok") return dayStatus(version.service, network.state, null, null);
@@ -196,13 +227,8 @@ export function Me() {
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
-      <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 362, 465</p>
-      <Toggle
-        label="Je pars du dépôt de Sprimont"
-        help="Prise et fin de service à Sprimont quand la feuille le prévoit. Sinon : Banneux."
-        on={fromSprimont}
-        onChange={setFromSprimont}
-      />
+      <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
+      <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
 
       <h2 className="me-title">Mes services connus</h2>
       {duties.state === "ok" ? (

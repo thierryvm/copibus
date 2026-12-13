@@ -675,3 +675,10 @@ h2, h3 { font-family: var(--font-display); }
 .scan-actions { display: flex; gap: 10px; margin-bottom: 12px; }
 .scan-actions .btn { flex: 1; min-height: 52px; }
 .btn:disabled { opacity: 0.5; }
+.depot-list { border: 1px solid var(--line); }
+.depot-list legend { padding: 0 4px; }
+.depot-row { display: flex; gap: 12px; align-items: center; min-height: 52px; cursor: pointer; }
+.depot-row input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.depot-row.is-later { opacity: 0.55; cursor: default; }
+.scan-howto ol { margin: 8px 0 0; padding-left: 20px; }
+.scan-howto li { margin: 4px 0; }

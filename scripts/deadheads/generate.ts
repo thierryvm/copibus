@@ -192,7 +192,7 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
   };
   const straight = haversine([from.stop.lat, from.stop.lon], [to.stop.lat, to.stop.lon]);
   const ratio = straight > 500 ? out[key].length_m / straight : 1;
-  if (ratio > DETOUR_RATIO) suspects.push(`${key} (${from.stop.name} → ${to.stop.name}): ${out[key].length_m} m for ${Math.round(straight)} m straight, ×${ratio.toFixed(1)}`);
+  if (!confirmed && ratio > DETOUR_RATIO) suspects.push(`${key} (${from.stop.name} → ${to.stop.name}): ${out[key].length_m} m for ${Math.round(straight)} m straight, ×${ratio.toFixed(1)}`);
   console.log(`${key} ${from.stop.name} → ${to.stop.name}: ${out[key].length_m} m, ${out[key].maneuvers.length} maneuvers${confirmed ? " (confirmed)" : ""}`);
 }
 

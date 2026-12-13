@@ -97,7 +97,9 @@ function applyEdit(item: OmItem, edit: ItemEdit | undefined, packages: readonly 
   if (edit.vehicle !== undefined) next = { ...next, vehicle: /^\d{6}$/.test(edit.vehicle) ? edit.vehicle : null };
   if (edit.film !== undefined) {
     const film = edit.film.trim();
-    const { film: _old, filmGuessed: _guess, ...rest } = next;
+    const rest: OmItem = { ...next };
+    delete (rest as { film?: string }).film;
+    delete (rest as { filmGuessed?: boolean }).filmGuessed;
     next = /^\d{1,3}$/.test(film) ? { ...rest, film } : rest;
   }
   return next;

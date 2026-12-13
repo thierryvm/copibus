@@ -71,17 +71,10 @@ function timesIn(text: string): string[] {
   return [...text.matchAll(TIME)].map((m) => hhmm(m[1] ?? "", m[2] ?? ""));
 }
 
+/** A leading "1" the printed font makes Tesseract read as "4" ("46:10" for 16:10): an impossible hour, read back as 1x. */
 const MISREAD_TIME = /(?<![\d:])4([0-9])\s?:\s?([0-5]\d)(?![\d:])/g;
 
-/**
- * Times whose leading "1" the printed font makes Tesseract read as "4"
- * ("46:10" for 16:10, "48:50" for 18:50): an impossible hour, read back as 1x.
- * Returned apart so the driver sees they were repaired.
- */
-function repairedTimesIn(text: string): string[] {
-  return [...text.matchAll(MISREAD_TIME)].map((m) => hhmm(`1${m[1] ?? ""}`, m[2] ?? ""));
-}
-
+/** The times of a row in reading order, and which of them were read back from a misread hour. */
 function rowTimes(text: string): { times: string[]; repaired: string[] } {
   const found: { at: number; time: string; repaired: boolean }[] = [];
   for (const m of text.matchAll(TIME)) found.push({ at: m.index, time: hhmm(m[1] ?? "", m[2] ?? ""), repaired: false });

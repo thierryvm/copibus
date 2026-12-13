@@ -297,6 +297,106 @@
    ]
   },
   {
+   "id": "201-NT6",
+   "service": "201",
+   "days": [
+    6
+   ],
+   "dayCode": "SA",
+   "entries": [
+    {
+     "start": "06:31",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Prise de service"
+    },
+    {
+     "start": "06:41",
+     "kind": "HLP",
+     "place": "Banneux Dépôt",
+     "vehicle": "505047"
+    },
+    {
+     "start": "06:46",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505047",
+     "line": "64",
+     "course": "64-2"
+    },
+    {
+     "start": "07:50",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505047",
+     "line": "64",
+     "course": "64-1"
+    },
+    {
+     "start": "10:16",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-6"
+    },
+    {
+     "start": "11:50",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-5"
+    },
+    {
+     "start": "13:22",
+     "kind": "COM",
+     "place": "Aywaille Gare SNCB",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-10"
+    },
+    {
+     "start": "15:00",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-9"
+    },
+    {
+     "start": "16:27",
+     "kind": "COM",
+     "place": "Banneux Eglise",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-14"
+    },
+    {
+     "start": "17:40",
+     "kind": "COM",
+     "place": "Guillemins Quai D",
+     "vehicle": "505046",
+     "line": "64",
+     "course": "64-13"
+    },
+    {
+     "start": "18:21",
+     "kind": "HLP",
+     "place": "Banneux Eglise",
+     "vehicle": "505046"
+    },
+    {
+     "start": "18:27",
+     "kind": "end",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Fin de service. Fermer les portes à la clé carrée"
+    }
+   ]
+  },
+  {
    "id": "201-NT7",
    "service": "201",
    "days": [

@@ -50,6 +50,28 @@ describe("shipped duties.json", () => {
     ]);
   });
 
+  it("keeps the Saturday 201 as on the paper sheet (mask *****6**, TEC SA timetable)", () => {
+    const saturday = versions.filter((v) => v.service === "201" && v.dayCode === "SA");
+    expect(saturday.map((v) => [v.id, v.days, v.depot])).toEqual([["201-NT6", [6], undefined]]);
+    const steps = saturday
+      .flatMap((v) => v.entries)
+      .map((e) => [e.start, e.kind, e.place, e.vehicle, e.course ?? null]);
+    expect(steps).toEqual([
+      ["06:31", "other", "Banneux Dépôt", null, null],
+      ["06:41", "HLP", "Banneux Dépôt", "505047", null],
+      ["06:46", "COM", "Banneux Eglise", "505047", "64-2"],
+      ["07:50", "COM", "Guillemins Quai D", "505047", "64-1"],
+      ["10:16", "COM", "Aywaille Gare SNCB", "505046", "64-6"],
+      ["11:50", "COM", "Guillemins Quai D", "505046", "64-5"],
+      ["13:22", "COM", "Aywaille Gare SNCB", "505046", "64-10"],
+      ["15:00", "COM", "Guillemins Quai D", "505046", "64-9"],
+      ["16:27", "COM", "Banneux Eglise", "505046", "64-14"],
+      ["17:40", "COM", "Guillemins Quai D", "505046", "64-13"],
+      ["18:21", "HLP", "Banneux Eglise", "505046", null],
+      ["18:27", "end", "Banneux Dépôt", null, null],
+    ]);
+  });
+
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
     const sunday = versions.find((v) => v.id === "201-NT7");
     const holiday = versions.find((v) => v.id === "201-NT7-FE");

@@ -339,6 +339,10 @@ h2, h3 { font-family: var(--font-display); }
 .drive-mode { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .tone-line .drive-mode { color: var(--accent); }
 .tone-empty .drive-mode { color: var(--warn); }
+.drive-punct { text-transform: none; letter-spacing: 0; }
+.punct-on-time { color: var(--ok); }
+.punct-late { color: var(--warn); }
+.punct-early { color: var(--warn); }
 /* Wraps in full: a stop name is never cut ("Liège Gui…" would be useless at the wheel). */
 .drive-dest {
   font-size: 1.35rem; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;

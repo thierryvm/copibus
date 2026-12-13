@@ -82,3 +82,15 @@ export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
 export type { Tile, TilePlan } from "./tiles.ts";
 export { parseScreen, mergeScreens, cleanPlace, readMask, scanDays, suggestDayCode, splitServiceCode, scanToVersion, unresolvedTasks } from "./planningScan.ts";
 export type { ScanEntry, ScanScreen, ScanDay } from "./planningScan.ts";
+export {
+  ON_TIME_S,
+  COFFEE_MIN_S,
+  BREATHER_MIN_S,
+  scheduledTimeAt,
+  scheduleDelay,
+  punctuality,
+  punctualityLabel,
+  spokenPunctuality,
+  layover,
+} from "./punctuality.ts";
+export type { Punctuality, LayoverKind } from "./punctuality.ts";

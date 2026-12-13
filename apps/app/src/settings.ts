@@ -11,11 +11,16 @@ export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 export const SPRIMONT_DEPOT_KEY = "copibus.depot.sprimont";
 
 /** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
+/** Settings that are on until the driver turns them off. */
+const ON_BY_DEFAULT: ReadonlySet<string> = new Set([AUTO_PREPARE_KEY]);
+
 export function readFlag(key: string): boolean {
+  const fallback = ON_BY_DEFAULT.has(key);
   try {
-    return localStorage.getItem(key) === "1";
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === "1";
   } catch {
-    return false;
+    return fallback;
   }
 }
 

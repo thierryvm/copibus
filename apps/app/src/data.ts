@@ -358,6 +358,8 @@ export const PREPARED_PREFIX = "copibus.prepared.v2.";
 export interface Prepared {
   complete: boolean;
   probes: string[];
+  /** Fingerprint of the routes prepared: a change means the day must be prepared again. */
+  fp?: string;
 }
 
 export function preparedKey(ymd: string, slot: string): string {
@@ -378,9 +380,9 @@ export function parsePrepared(raw: string | null): Prepared | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { complete, probes } = value as Record<string, unknown>;
+    const { complete, probes, fp } = value as Record<string, unknown>;
     if (typeof complete !== "boolean" || !Array.isArray(probes) || !probes.every((p) => typeof p === "string")) return null;
-    return { complete, probes: probes as string[] };
+    return typeof fp === "string" ? { complete, probes: probes as string[], fp } : { complete, probes: probes as string[] };
   } catch {
     return null;
   }

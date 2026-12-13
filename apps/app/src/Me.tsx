@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { dutyServices, parseDutyFile, previousServiceDate, sheetDayMask, timetableDateFor, toServiceDate, type DutyVersion } from "@copibus/core";
+import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, versionDayMask, toServiceDate, type DutyVersion } from "@copibus/core";
 import { NIGHT_END_HOUR } from "./useToday.ts";
 import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
@@ -207,7 +207,7 @@ export function Me() {
                 <span className="wk-svc">{v.service}</span>
                 <span className="me-row-text">
                   <span>{v.date ? `Le ${formatYmd(v.date)}` : versionLabel(v)}</span>
-                  <span className="mask-text">{sheetDayMask(v.days)}</span>
+                  <span className="mask-text">{versionDayMask(v)}</span>
                 </span>
                 <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
               </li>

@@ -1,5 +1,5 @@
 export { parseServiceTime, formatClock } from "./time.ts";
-export { parseDayMask, formatDayMask, sheetDayMask, dayNames, readableDays, parseObs, isoWeekday, isoWeekdayOfYmd, runsOn } from "./serviceMask.ts";
+export { parseDayMask, formatDayMask, sheetDayMask, versionDayMask, dayNames, readableDays, parseObs, isoWeekday, isoWeekdayOfYmd, runsOn } from "./serviceMask.ts";
 export type { IsoWeekday, ServiceObs } from "./serviceMask.ts";
 export {
   LINE_PACKAGE_FORMAT,

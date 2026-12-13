@@ -41,6 +41,15 @@ export function sheetDayMask(days: readonly IsoWeekday[]): string {
   return trimmed.length >= 5 ? trimmed : full.slice(0, 5);
 }
 
+/**
+ * The mask of a service version as its sheet prints it. A public-holiday
+ * version (day code FE) runs on holidays, whatever weekday they fall on: the
+ * sheet marks that with an 8 in eighth place, never as every weekday.
+ */
+export function versionDayMask(version: { readonly days: readonly IsoWeekday[]; readonly dayCode: string }): string {
+  return version.dayCode === "FE" ? "*******8" : sheetDayMask(version.days);
+}
+
 const SHORT_DAY_NAMES = ["lu", "ma", "me", "je", "ve", "sa", "di"] as const;
 
 /** French short names of the days, in weekday order: [1, 2, 4, 5] gives "lu ma je ve". */

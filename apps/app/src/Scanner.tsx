@@ -11,6 +11,7 @@ import {
   scanDays,
   scanToVersion,
   sheetDayMask,
+  versionDayMask,
   splitServiceCode,
   stopLabel,
   suggestDayCode,
@@ -205,7 +206,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
             <strong>Copibus connaît déjà cette version</strong>
           </p>
           <p>
-            Les services préchargés ({shipped.map((v) => `${v.service} ${sheetDayMask(v.days)}`).join(", ")}) restent prioritaires : cette lecture
+            Les services préchargés ({shipped.map((v) => `${v.service} ${versionDayMask(v)}`).join(", ")}) restent prioritaires : cette lecture
             servira seulement à comparer. Si elle montre un écart, signale-le.
           </p>
         </div>
@@ -431,7 +432,7 @@ export default function Scanner() {
             <strong>Version enregistrée</strong>
           </p>
           <p>
-            Service {step.version.service}, {DAY_CODE_LABELS[step.version.dayCode]}, masque {sheetDayMask(step.version.days)}. Copibus la
+            Service {step.version.service}, {DAY_CODE_LABELS[step.version.dayCode]}, masque {versionDayMask(step.version)}. Copibus la
             choisira tout seul pour ce type de jour, sauf si une version préchargée existe déjà.
           </p>
           <a className="btn btn-big" href="#/week">

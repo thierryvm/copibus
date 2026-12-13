@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNames, formatDayMask, sheetDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, readableDays, runsOn } from "./serviceMask.ts";
+import { dayNames, formatDayMask, sheetDayMask, versionDayMask, isoWeekday, isoWeekdayOfYmd, parseDayMask, parseObs, readableDays, runsOn } from "./serviceMask.ts";
 
 describe("parseDayMask", () => {
   it("reads Monday, Tuesday, Thursday, Friday", () => {
@@ -111,5 +111,15 @@ describe("sheetDayMask", () => {
     expect(sheetDayMask([6])).toBe("*****6");
     expect(sheetDayMask([1, 2, 3, 4, 5, 6, 7])).toBe("1234567");
     expect(sheetDayMask([])).toBe("*****");
+  });
+});
+
+describe("versionDayMask", () => {
+  it("prints a holiday version as the sheet's eighth place, never as every weekday", () => {
+    expect(versionDayMask({ days: [1, 2, 3, 4, 5, 6, 7], dayCode: "FE" })).toBe("*******8");
+  });
+
+  it("prints other versions as the sheet mask of their weekdays", () => {
+    expect(versionDayMask({ days: [1, 2, 4, 5], dayCode: "N3" })).toBe("12*45");
   });
 });

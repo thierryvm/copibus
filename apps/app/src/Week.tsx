@@ -4,7 +4,7 @@ import {
   feedCovers,
   planDutyDay,
   previousServiceDate,
-  sheetDayMask,
+  versionDayMask,
   toServiceDate,
   type DutyVersion,
 } from "@copibus/core";
@@ -190,7 +190,7 @@ export function Week() {
                       <span className={d.service === null ? "wk-svc-empty" : "wk-svc"}>{d.service ?? "Non attribué"}</span>
                     )}
                     {d.hours && <span className="wk-hours">{d.hours}</span>}
-                    {d.version && <span className="mask-text wk-mask">{sheetDayMask(d.version.days)}</span>}
+                    {d.version && <span className="mask-text wk-mask">{versionDayMask(d.version)}</span>}
                   </span>
                   {d.breaks.length > 0 && <span className="wk-note">{d.breaks.join(" · ")}</span>}
                   {d.status === "missing" && d.hours && <span className="wk-note">Heures lues dans Mon planning</span>}

@@ -4,7 +4,7 @@ import {
   isoWeekdayOfYmd,
   readableDays,
   serviceVersionsOn,
-  sheetDayMask,
+  versionDayMask,
   type DayCodeResult,
   type DutyVersion,
   type IsoWeekday,
@@ -187,7 +187,7 @@ export function ServiceCard({
       )}
       <span className="svc-foot">
         <MaskCells days={version?.days ?? []} weekday={weekday} />
-        {version && <span className="mask-text">{sheetDayMask(version.days)}</span>}
+        {version && <span className="mask-text">{versionDayMask(version)}</span>}
         <span className="svc-change">{service === null ? "Choisir" : "Changer"}</span>
       </span>
     </button>
@@ -200,7 +200,7 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
     return {
       ok: true,
       title: `Version forcée : ${versionLabel(forced).toLowerCase()}`,
-      text: `Masque ${sheetDayMask(forced.days)}. Choisie à la main d'après ta feuille ; « Auto » rend le choix à Copibus.`,
+      text: `Masque ${versionDayMask(forced)}. Choisie à la main d'après ta feuille ; « Auto » rend le choix à Copibus.`,
     };
   }
   const weekdayName = dayMonth.format(ymdToDate(ymd)).split(" ")[0] ?? "";
@@ -209,7 +209,7 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
   const onDay = dayKnown ? serviceVersionsOn(versions, service, ymd, day) : versions.filter((v) => v.service === service && v.date === ymd);
   const only = onDay[0];
   if (onDay.length === 1 && only) {
-    return { ok: true, title: `Version trouvée : ${versionLabel(only).toLowerCase()}`, text: `Masque ${sheetDayMask(only.days)}. Copibus la reprendra tout seul pour ce type de jour.` };
+    return { ok: true, title: `Version trouvée : ${versionLabel(only).toLowerCase()}`, text: `Masque ${versionDayMask(only)}. Copibus la reprendra tout seul pour ce type de jour.` };
   }
   if (onDay.length > 1) {
     return { ok: false, title: "Plusieurs versions possibles", text: "Copibus ne choisit pas à ta place : force la bonne version ci-dessous, d'après ta feuille." };
@@ -218,7 +218,7 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
     return { ok: false, title: "Type de jour inconnu", text: "Les horaires TEC ne disent pas (encore) quel type de jour c'est. Fie-toi à ta feuille de service." };
   }
   const dayKind = DAY_CODE_LABELS[day.code] ?? weekdayName;
-  const known = versions.filter((v) => v.service === service).map((v) => sheetDayMask(v.days));
+  const known = versions.filter((v) => v.service === service).map((v) => versionDayMask(v));
   return {
     ok: false,
     title: "Version pas encore connue",
@@ -324,7 +324,7 @@ export function ServiceSheet({
                   aria-pressed={forcedId === v.id}
                   onClick={() => onStorageError(!saveDayVersion(ymd, v.id))}
                 >
-                  <span>{sheetDayMask(v.days)}</span>
+                  <span>{versionDayMask(v)}</span>
                   <span className="chip-days">{versionLabel(v)}</span>
                 </button>
               ))}

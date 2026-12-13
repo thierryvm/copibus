@@ -51,10 +51,10 @@ describe("shipped duties.json", () => {
   });
 
   it("runs the same 201 on public holidays (sheet mask ******78, TEC FE timetable)", () => {
-    const steps = (id: string) =>
-      versions.find((v) => v.id === id)?.entries.map((e) => [e.start, e.kind, e.place, e.vehicle, e.course ?? null]);
+    const sunday = versions.find((v) => v.id === "201-NT7");
     const holiday = versions.find((v) => v.id === "201-NT7-FE");
-    expect([holiday?.dayCode, holiday?.days]).toEqual(["FE", [1, 2, 3, 4, 5, 6, 7]]);
-    expect(steps("201-NT7-FE")).toEqual(steps("201-NT7"));
+    expect([holiday?.service, holiday?.dayCode, holiday?.days]).toEqual(["201", "FE", [1, 2, 3, 4, 5, 6, 7]]);
+    // Every field of every step, notes and lines included: holiday and Sunday never drift apart.
+    expect(holiday?.entries).toEqual(sunday?.entries);
   });
 });

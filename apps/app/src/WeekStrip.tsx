@@ -57,7 +57,7 @@ export function WeekStrip({
             >
               <span className="ws-letter">{LETTERS[i]}</span>
               <span className="ws-num">{Number(d.ymd.slice(6))}</span>
-              <span className="ws-what">{d.service ?? d.off ?? "?"}</span>
+              <span className={`ws-what${(d.service ?? d.off ?? "").length > 3 ? " ws-long" : ""}`}>{d.service ?? d.off ?? "?"}</span>
             </button>
           </li>
         );

@@ -108,7 +108,8 @@ export function MaskCells({ days, weekday }: { days: readonly IsoWeekday[]; week
 /** "Dimanche · dimanche" reads badly: the day code alone when it already names the days. */
 export function versionLabel(version: DutyVersion): string {
   const code = DAY_CODE_LABELS[version.dayCode];
-  const days = readableDays(version.days);
+  // Non-breaking spaces: "lu ma je ve" never splits over two lines.
+  const days = readableDays(version.days).replaceAll(" ", "\u00a0");
   return capitalize(code.includes(days) ? code : `${code} · ${days}`);
 }
 
@@ -243,6 +244,14 @@ export function optionHint(versions: readonly DutyVersion[], service: string, ym
   return versions.some((v) => v.service === service) ? `${mine}pas pour ce jour` : `${mine}inconnu`;
 }
 
+/** The mask of the one version that runs this day ("12*45"), as on the paper sheet. */
+export function optionMask(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null): string | null {
+  if (day === null || day.status !== "known") return null;
+  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  const only = onDay[0];
+  return onDay.length === 1 && only ? `${only.id.split("-").slice(1).join("-")} · ${versionDayMask(only)}` : null;
+}
+
 /** Bottom sheet "Quel service ce jour-là ?": service, then Copibus's version or a missing-version alert. */
 export function ServiceSheet({
   ymd,
@@ -292,7 +301,8 @@ export function ServiceSheet({
         <div className="sheet-head">
           <div>
             <p className="eyebrow eyebrow-plain">{capitalize(dayMonth.format(ymdToDate(ymd)))}</p>
-            <h2 id="sheet-title">Quel service ce jour&#8209;là&nbsp;?</h2>
+            {/* Focus lands on the title, not on « Fermer » (iOS drew it as selected). */}
+            <h2 id="sheet-title" tabIndex={-1} autoFocus>Quel service ce jour&#8209;là&nbsp;?</h2>
           </div>
           <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
             Fermer
@@ -309,6 +319,7 @@ export function ServiceSheet({
             >
               <span>{s}</span>
               <span className="sheet-opt-sub">{optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null)}</span>
+              {optionMask(versions, s, ymd, day) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day)}</span>}
             </button>
           ))}
           <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={chosen === null} onClick={() => onStorageError(!saveDayService(ymd, null))}>

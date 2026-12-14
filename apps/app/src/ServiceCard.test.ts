@@ -38,6 +38,6 @@ describe("version summary", () => {
     expect(versionBreaks(sunday)).toEqual(["coupure 15:33 → 17:47"]);
   });
   it("adds the days when the day code does not name them", () => {
-    expect(versionLabel({ ...sunday, days: [1, 2, 4, 5], dayCode: "N3" })).toBe("Jour scolaire · lu ma je ve");
+    expect(versionLabel({ ...sunday, days: [1, 2, 4, 5], dayCode: "N3" })).toBe("Jour scolaire · lu\u00a0ma\u00a0je\u00a0ve");
   });
 });

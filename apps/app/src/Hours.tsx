@@ -174,13 +174,18 @@ export function HoursCard({ versions, todayYmd }: { versions: readonly DutyVersi
           <Totals t={total} />
           {total.missing > 0 && (
             <p className="small hours-missing">
-              {total.missing} jour{total.missing > 1 ? "s" : ""} sans heures : le total est trop court. Touche « Ajouter » sur ce jour.
+              {total.missing === 1 ? "Un jour sans heures" : `${total.missing} jours sans heures`} (
+              {inMonth
+                .filter((d) => d.work === null)
+                .map((d) => `${dayName(d.ymd)}, ${d.service}`)
+                .join(" ; ")}
+              ) : le total est trop court. Ouvre sa semaine ci-dessous et touche « Ajouter ».
             </p>
           )}
           {weeks.map((w) => {
             const t = totalHours(w.days);
             return (
-              <details key={w.monday} className="hours-week">
+              <details key={w.monday} className="hours-week" open={w.days.some((d) => d.work === null)}>
                 <summary>
                   <span>
                     Semaine du {formatYmd(w.monday).slice(0, 5)} · {t.days} j

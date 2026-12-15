@@ -14,6 +14,7 @@ import {
   headingAlong,
   parseServiceTime,
   planDutyDay,
+  versionDayMask,
   previousServiceDate,
   stopLabel,
   streetViewUrl,
@@ -53,6 +54,7 @@ import {
   currentStepIndex,
   peekRequestedDay,
   savedVersionId,
+  specialDaySheet,
   useDayChoices,
   useDuties,
   useNetwork,
@@ -647,7 +649,7 @@ export function Today() {
 
   const plan: DutyPlan | null =
     duties.state === "ok" && chosen !== null && network.state === "ok"
-      ? planDutyDay(duties.versions, chosen, ymd, network.services, REGION, feedCovers(network.source, ymd), pickedVersion?.id ?? null)
+      ? planDutyDay(duties.versions, chosen, ymd, network.services, REGION, feedCovers(network.source, ymd), pickedVersion?.id ?? null, network.packages)
       : null;
   const ready = plan?.status === "ready" ? plan : null;
   const matches = ready && network.state === "ok" ? cachedCourseMatches(ready.version, network.packages, ready.timetableYmd) : null;
@@ -698,6 +700,17 @@ export function Today() {
       const { version, timetableYmd } = ready;
       body = (
         <>
+          {ready.specialDay && (
+            <div className="card note" role="status">
+              <p>
+                <strong>Jour spécial au TEC</strong>
+              </p>
+              <p>
+                Le TEC publie un horaire spécial ce jour-là, mais chaque course de ta feuille ({versionDayMask(version)}) y roule à la même
+                minute : Copibus la garde. En cas de doute, fie-toi à la feuille du dépôt.
+              </p>
+            </div>
+          )}
           {timetableYmd !== ymd && (
             <div className="card note" role="status">
               <p>
@@ -769,7 +782,14 @@ export function Today() {
             Découvrir un autre service (simulation)
           </a>
           {sheetOpen && (
-            <ServiceSheet ymd={ymd} versions={duties.versions} day={day} onClose={() => setSheetOpen(false)} onStorageError={setStorageError} />
+            <ServiceSheet
+              ymd={ymd}
+              versions={duties.versions}
+              day={day}
+              special={network.state === "ok" ? specialDaySheet(duties.versions, ymd, network) : undefined}
+              onClose={() => setSheetOpen(false)}
+              onStorageError={setStorageError}
+            />
           )}
           {status !== "missing" && body}
         </>

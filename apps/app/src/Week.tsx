@@ -19,6 +19,7 @@ import {
   DAY_CODE_LABELS,
   REGION,
   requestDay,
+  specialDaySheet,
   savedOrPlannedService,
   savedVersionId,
   useDayChoices,
@@ -71,7 +72,7 @@ function describeDay(ymd: string, duties: Duties, network: Network): DayInfo {
   if (service === null || network.state !== "ok") return { ...empty, service, status: dayStatus(service, network.state, null, null) };
   const forced = savedVersionId(ymd);
   const picked = duties.versions.find((v) => v.service === service && v.id === forced) ?? null;
-  const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), picked?.id ?? null);
+  const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), picked?.id ?? null, network.packages);
   const matches = plan.status === "ready" ? cachedCourseMatches(plan.version, network.packages, plan.timetableYmd) : null;
   const version = plan.status === "ready" || plan.status === "no-timetable" ? plan.version : null;
   return {
@@ -374,6 +375,7 @@ export function Week() {
           ymd={sheetYmd}
           versions={duties.versions}
           day={network.state === "ok" ? dayCodeOn(network.services, sheetYmd, REGION) : null}
+          special={network.state === "ok" ? specialDaySheet(duties.versions, sheetYmd, network) : undefined}
           onClose={() => setSheetYmd(null)}
           onStorageError={setStorageError}
           onOpenDay={() => {

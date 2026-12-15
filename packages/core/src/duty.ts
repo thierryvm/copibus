@@ -8,7 +8,9 @@
  * day code is unknown, or when zero or several versions match, it says so and
  * lets the app raise an alert.
  */
-import { serviceRunsOn, type Service } from "./network.ts";
+import { findCourseTrip } from "./course.ts";
+import { serviceRunsOn, type LinePackage, type Service } from "./network.ts";
+import { parseServiceTime } from "./time.ts";
 import { isoWeekdayOfYmd, type IsoWeekday } from "./serviceMask.ts";
 
 /** Day codes used in TEC service ids and on the depot's service sheets. */
@@ -345,9 +347,36 @@ export function timetableDateFor(
   return null;
 }
 
+/**
+ * True when every course of the version runs on `ymd` in the TEC timetables,
+ * leaving at the very minute its sheet says. A version without courses never
+ * qualifies: there is nothing to check it against.
+ */
+export function coursesRunAsSheet(version: DutyVersion, packages: readonly LinePackage[], ymd: string): boolean {
+  const courses = version.entries.filter((e) => e.kind === "COM" && e.course !== undefined);
+  if (courses.length === 0) return false;
+  return courses.every((e) => {
+    let start: number;
+    try {
+      start = parseServiceTime(e.start);
+    } catch {
+      return false;
+    }
+    const match = findCourseTrip(packages, e.course ?? "", ymd, start);
+    const departure = match.status === "found" ? match.trip.times[0]?.departure : undefined;
+    return departure !== undefined && Math.floor(departure / 60) === Math.floor(start / 60);
+  });
+}
+
 /** What the day screen can show for one service on one date. */
 export type DutyPlan =
-  | { readonly status: "ready"; readonly version: DutyVersion; readonly timetableYmd: string }
+  | {
+      readonly status: "ready";
+      readonly version: DutyVersion;
+      readonly timetableYmd: string;
+      /** A TEC special day (24, 26, 31 December) where the regular sheet is used because every course is identical. */
+      readonly specialDay?: true;
+    }
   | { readonly status: "out-of-range" }
   | { readonly status: "unselected"; readonly selection: Exclude<DutySelection, { status: "found" }> }
   | { readonly status: "no-timetable"; readonly version: DutyVersion };
@@ -367,6 +396,8 @@ export function planDutyDay(
   region: string,
   feedCovers: boolean,
   pickedId: string | null,
+  /** With the line packages, a TEC special day may use the regular sheet when all its courses are identical. */
+  packages?: readonly LinePackage[],
 ): DutyPlan {
   const picked = pickedId === null ? undefined : versions.find((v) => v.service === service && v.id === pickedId);
   if (picked) {
@@ -375,8 +406,19 @@ export function planDutyDay(
     return feedCovers ? { status: "no-timetable", version: picked } : { status: "out-of-range" };
   }
   if (!feedCovers) return { status: "out-of-range" };
-  const selection = selectDutyVersion(versions, service, ymd, dayCodeOn(services, ymd, region));
-  if (selection.status !== "found") return { status: "unselected", selection };
+  const day = dayCodeOn(services, ymd, region);
+  const selection = selectDutyVersion(versions, service, ymd, day);
+  if (selection.status !== "found") {
+    // Thierry's rule (15/12): on a special day, the sheet of the same day type
+    // holds only when the TEC runs each of its courses at the same minute.
+    if (packages && day.status === "known" && day.special && selection.status === "no-version" && selection.reason === "special-day") {
+      const regular = selectDutyVersion(versions, service, ymd, { ...day, special: false });
+      if (regular.status === "found" && coursesRunAsSheet(regular.version, packages, ymd)) {
+        return { status: "ready", version: regular.version, timetableYmd: ymd, specialDay: true };
+      }
+    }
+    return { status: "unselected", selection };
+  }
   const timetableYmd = timetableDateFor(selection.version, services, ymd, region);
   return timetableYmd === null
     ? { status: "no-timetable", version: selection.version }

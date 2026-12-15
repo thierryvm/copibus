@@ -5,7 +5,7 @@ import { LEXICON_TOWNS, LEXICON_VALIDATED, LEXICON_WORDS } from "./voiceLexicon.
 describe("pronunciation", () => {
   it("says TEC stop names the way drivers do", () => {
     expect(spokenPlace("LIEGE Gare des Guillemins - Quai C")).toBe("Liège, Gare des Guillemins, quai C");
-    expect(spokenPlace("LOUVEIGNE Tilleul")).toBe("Louvègne, Tilleul");
+    expect(spokenPlace("LOUVEIGNE Tilleul")).toBe("Louveigné, Tilleul");
     expect(spokenPlace("REMOUCHAMPS Institut St-Raphaël")).toBe("Remouchamp, Institut Saint-Raphaël");
     expect(spokenPlace("XHORIS Rue St-Roch 24")).toBe("Horis, Rue Saint-Rok 24");
     expect(spokenPlace("TROOZ Gare S.N.C.B.")).toBe("Trôze, Gare S N C B");

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import {
   dutyServices,
   isoWeekdayOfYmd,
@@ -182,7 +182,7 @@ export function ServiceCard({
         <span className="svc-hours">
           {hours && <strong>{hours}</strong>}
           {breaks.map((b) => (
-            <span key={b} className="svc-break"> · {b}</span>
+            <Fragment key={b}>{" "}<span className="svc-break">· {b}</span></Fragment>
           ))}
         </span>
       )}

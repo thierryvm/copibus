@@ -32,6 +32,11 @@ describe("shipped versions land on the right day", () => {
     ["20261218", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": null, "207": "207-NSA" }],
     ["20261219", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "206": null, "207": null }],
     ["20261220", { "201": "201-NT7", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // Christmas holidays (TEC VA timetable): only the 201, 202 and 203 holiday sheets are known, the school sheets must not apply.
+    ["20261221", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
+    ["20261223", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
+    // 24 December runs a special timetable: no sheet covers it.
+    ["20261224", { "201": null, "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
   ];
   for (const [ymd, expected] of week) {
     it(`picks the sheet of each service on ${ymd}`, () => {
@@ -50,6 +55,9 @@ describe("shipped versions land on the right day", () => {
       "205-NS3": "**3**",
       "206-NSD": "12*4*",
       "201-NT7": "******7",
+      "201-NV0": "12345",
+      "202-NV0": "12345",
+      "203-NV0": "12345",
     });
   });
 });
@@ -61,6 +69,7 @@ describe("every course of the shipped versions is in the TEC timetable", () => {
     ["20261216", ["201-NS3", "203-NS3", "205-NS3"]],
     ["20261219", ["201-NT6", "202-NT6"]],
     ["20261220", ["201-NT7"]],
+    ["20261222", ["201-NV0", "202-NV0", "203-NV0"]],
   ];
   for (const [ymd, ids] of dates) {
     it(`finds each course at its sheet time on ${ymd}`, () => {
@@ -103,7 +112,7 @@ describe("films of the shipped versions", () => {
 
 describe("connections of the shipped versions", () => {
   // One date each version runs on, in the school week of 14-20/12.
-  const dateOf: Record<string, string> = { NSA: "20261217", NSD: "20261217", NS3: "20261216", NT6: "20261219", NT7: "20261220" };
+  const dateOf: Record<string, string> = { NSA: "20261217", NSD: "20261217", NS3: "20261216", NT6: "20261219", NT7: "20261220", NV0: "20261222" };
   it("puts each connection on a stop the course really serves at that minute", () => {
     const lost: string[] = [];
     let seen = 0;

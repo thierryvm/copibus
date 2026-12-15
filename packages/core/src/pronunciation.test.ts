@@ -61,7 +61,7 @@ describe("voice lexicon (docs/voix-eve)", () => {
   });
 
   it("reads tricky words inside stop names", () => {
-    expect(spokenPlace("SPRIMONT Mater Deï")).toBe("Sprimon, Mater Déi");
+    expect(spokenPlace("SPRIMONT Mater Deï")).toBe("Sprimon, Matèr Déi");
     expect(spokenPlace("THEUX Rue de Werbomont")).toBe("Teu, Rue de Vèrbomon");
     expect(spokenPlace("SPRIMONT Ogné")).toBe("Sprimon, Ogné");
     expect(spokenPlace("SPRIMONT Ognée")).toBe("Sprimon, Ogné");
@@ -89,11 +89,15 @@ describe("what the speech engine is given", () => {
   });
 
   it("says Pepinster with its s, and the other names Thierry heard wrong", () => {
-    expect(spokenPlace("BANNEUX Route de Pepinster")).toBe("Baneu, Route de Pépinnster");
+    expect(spokenPlace("BANNEUX Route de Pepinster")).toBe("Baneu, Route de Pépinnstère");
     expect(spokenPlace("AWAN Ecole")).toBe("Aouan, École");
     expect(spokenPlace("AYWAILLE Gare")).toBe("Èwaille, Gare");
     expect(spokenPlace("HARZE Rue du Wayai")).toBe("Harzé, Rue du Ouaïaï");
     expect(spokenPlace("THEUX St-Roch")).toBe("Teu, Saint-Rok");
+  });
+
+  it("never ends a lexicon word in a bare -er, which engines read as -é", () => {
+    for (const said of [...Object.values(LEXICON_TOWNS), ...Object.values(LEXICON_WORDS)]) expect(said, said).not.toMatch(/er\b/);
   });
 
   it("reads a course number and a pope the way people do", () => {

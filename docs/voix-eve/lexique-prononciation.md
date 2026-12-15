@@ -68,9 +68,9 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | Dieupart | Dieu-par | à valider |
 | Niaster | Ni-as-tèr | à valider |
 | Chera | Chèra | à valider |
-| Mater Deï | Mater Dé-i | à valider |
+| Mater Deï | Matèr Dé-i | à valider |
 | Hautregard | Haut-regard | à valider |
-| Pepinster | Pè-pins-tèr | à valider |
+| Pepinster | Pé-pine-stère | à valider |
 | Petithan | Petit-han | à valider |
 | Oblustaine | O-blus-taine | à valider |
 | Chanteclerc | Chante-clèr | à valider |
@@ -141,7 +141,7 @@ son s (« pépastet », entendu par Thierry le 15/12). Le JSON a donc un champ
 
 | Mot | À lire | Voix (moteur) |
 |---|---|---|
-| Pepinster | Pè-pins-tèr | Pépinnster |
+| Pepinster | Pé-pine-stère | Pépinnstère (« -ster » seul se lit « sté ») |
 | Guillemins | Gui-ye-mins | Guillemins (le moteur le lit juste) |
 | Wayai | Wa-yaï | Ouaïaï |
 | Wachiboux | Wa-chi-bou | Ouachibou |
@@ -159,6 +159,9 @@ Vérification du 15/12 : les 281 arrêts des six lignes, tels qu'Ève les
 dit, ont été passés dans un moteur français (espeak-ng, transcription
 phonétique) pour repérer les lectures fausses. C'est un garde-fou, pas
 l'oreille de Thierry : la voix de l'iPhone peut différer.
+
+Piège à retenir : un mot qui finit par « -er » se lit « é » (comme « parler ») :
+Pepinster donnait « Pépinsté » et Mater « Maté ». On écrit donc « -ère » ou « -èr ».
 
 Autres règles ajoutées : « Saint-Roch » → « Saint-Rok », « Jean-Paul II »
 → « Jean-Paul Deux », une course « 64-3 » se dit « 64 3 » (jamais

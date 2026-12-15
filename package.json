@@ -1,6 +1,7 @@
 {
   "name": "copibus",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@11.24.0",
   "engines": { "node": ">=24" },

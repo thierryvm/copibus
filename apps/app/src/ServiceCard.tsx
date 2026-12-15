@@ -406,3 +406,18 @@ export function ServiceSheet({
     </dialog>
   );
 }
+
+/** The way into "Découvrir un service", big enough to be found: any service, any day, in simulation. */
+export function DiscoverLink() {
+  return (
+    <a className="discover-link" href="#/discover">
+      <span className="discover-link-play" aria-hidden="true">
+        ▶
+      </span>
+      <span className="discover-link-text">
+        <strong>Visionner un parcours</strong>
+        <span className="muted small">N'importe quel service, n'importe quel jour, en simulation</span>
+      </span>
+    </a>
+  );
+}

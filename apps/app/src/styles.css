@@ -911,4 +911,10 @@ details.me-card:not([open]) { gap: 0; }
 .discover-back { justify-self: start; display: inline-flex; align-items: center; text-decoration: none; }
 .discover-head { border-color: var(--accent); }
 .discover-title { font-family: var(--font-display); font-size: 1.6rem; margin: 0 0 6px; }
-.discover-link { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--accent); text-decoration: none; font-weight: 600; }
+.discover-link { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; }
+.discover-link:active { background: var(--surface-2); }
+.discover-link-play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 1.1rem; padding-left: 3px; }
+.discover-link-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.discover-link-text strong { color: var(--accent); font-size: 1.05rem; }
+.day-gpx > .btn + .btn { margin-top: 10px; }
+.week-head + .discover-link, .week-back + .discover-link { margin-top: 12px; }

@@ -49,7 +49,7 @@ describe("displayStopName", () => {
 
 describe("voice lexicon (docs/voix-eve)", () => {
   it("says the towns Thierry checked by ear the way he validated them", () => {
-    expect(LEXICON_VALIDATED).toEqual(["AYWAILLE", "BEAUFAYS", "FLORZE"]);
+    expect(LEXICON_VALIDATED).toEqual(["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE"]);
     expect(spokenPlace("AYWAILLE Gare")).toBe("Èwaille, Gare");
     expect(spokenPlace("BEAUFAYS Route de Ninane")).toBe("Beaufailli, Route de Ninane");
     expect(spokenPlace("FLORZE Garage AB Liégeois")).toBe("Florzé, Garage A B Liégeois");
@@ -90,7 +90,7 @@ describe("what the speech engine is given", () => {
 
   it("says Pepinster with its s, and the other names Thierry heard wrong", () => {
     expect(spokenPlace("BANNEUX Route de Pepinster")).toBe("Baneu, Route de Pépinnster");
-    expect(spokenPlace("AWAN Ecole")).toBe("Aouane, École");
+    expect(spokenPlace("AWAN Ecole")).toBe("Aouan, École");
     expect(spokenPlace("AYWAILLE Gare")).toBe("Èwaille, Gare");
     expect(spokenPlace("HARZE Rue du Wayai")).toBe("Harzé, Rue du Ouaïaï");
     expect(spokenPlace("THEUX St-Roch")).toBe("Teu, Saint-Rok");

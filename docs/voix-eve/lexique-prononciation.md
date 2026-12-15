@@ -130,6 +130,40 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 - Appliquer le lexique par mot entier, avant la génération audio,
   sans jamais modifier le texte affiché
 
+## Orthographe donnée au moteur (« voix »)
+
+La colonne « À lire » est faite pour les humains : les tirets y coupent les
+syllabes. Un moteur vocal, lui, lit chaque morceau comme un mot à part :
+« È-waille » devenait « E accent grave waille » et « Pè-pins-tèr » perdait
+son s (« pépastet », entendu par Thierry le 15/12). Le JSON a donc un champ
+`voix` quand l'orthographe pour le moteur diffère : syllabes recollées
+(« Èwaille », « Sprimon », « Baneu ») et quelques corrections :
+
+| Mot | À lire | Voix (moteur) |
+|---|---|---|
+| Pepinster | Pè-pins-tèr | Pépinnster |
+| Guillemins | Gui-ye-mins | Guillemins (le moteur le lit juste) |
+| Wayai | Wa-yaï | Ouaïaï |
+| Wachiboux | Wa-chi-bou | Ouachibou |
+| Werbomont | Vèr-bo-mon | Vèrbomon |
+| Doyard | Do-yard | Dauyard |
+| Dieusaume | Dieu-sôme | Dieussôme (sinon « dieu-zôme ») |
+| Petithan | Petit-han | Petitan |
+| Dolembreux | Dolem-breu | Dolèmbreu |
+| Gomzé-Andoumont | Gomze-Andou-mon | Gomzé-Andoumon |
+
+Les tirets ne restent que dans les vrais noms composés (Bra-sur-Lienne,
+Rouge-Minière, Vaux-sous-Olne, Saint-Rok, Vieux-ville).
+
+Vérification du 15/12 : les 281 arrêts des six lignes, tels qu'Ève les
+dit, ont été passés dans un moteur français (espeak-ng, transcription
+phonétique) pour repérer les lectures fausses. C'est un garde-fou, pas
+l'oreille de Thierry : la voix de l'iPhone peut différer.
+
+Autres règles ajoutées : « Saint-Roch » → « Saint-Rok », « Jean-Paul II »
+→ « Jean-Paul Deux », une course « 64-3 » se dit « 64 3 » (jamais
+« 64 moins 3 »).
+
 ## Dans Copibus
 
 Le JSON est la source : `tools/voix/build_lexicon.py` le transforme en

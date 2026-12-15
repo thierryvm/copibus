@@ -13,6 +13,7 @@
  "entrees": {
   "ANGLEUR": {
    "lire": "An-gleur",
+   "voix": "Angleur",
    "statut": "a_valider"
   },
   "AWAN": {
@@ -21,10 +22,12 @@
   },
   "AYWAILLE": {
    "lire": "È-waille",
+   "voix": "Èwaille",
    "statut": "valide"
   },
   "BANNEUX": {
    "lire": "Ba-neu",
+   "voix": "Baneu",
    "statut": "a_valider"
   },
   "BARVAUX": {
@@ -33,10 +36,12 @@
   },
   "BEAUFAYS": {
    "lire": "Beau-failli",
+   "voix": "Beaufailli",
    "statut": "valide"
   },
   "BLINDEF": {
    "lire": "Blin-dèf",
+   "voix": "Blindèf",
    "statut": "a_valider"
   },
   "BOMAL": {
@@ -61,14 +66,17 @@
   },
   "DOLEMBREUX": {
    "lire": "Dolem-breu",
+   "voix": "Dolèmbreu",
    "statut": "a_valider"
   },
   "EMBOURG": {
    "lire": "An-bour",
+   "voix": "Anbour",
    "statut": "a_valider"
   },
   "ERNONHEID": {
    "lire": "Er-no-nède",
+   "voix": "Ernonède",
    "statut": "a_valider"
   },
   "FEROT": {
@@ -93,10 +101,12 @@
   },
   "FRAIPONT": {
    "lire": "Frè-pon",
+   "voix": "Frèpon",
    "statut": "a_valider"
   },
   "GOMZE-ANDOUMONT": {
    "lire": "Gomze-Andou-mon",
+   "voix": "Gomzé-Andoumon",
    "statut": "a_valider"
   },
   "HARZE": {
@@ -109,6 +119,7 @@
   },
   "HOUSSONLOGE": {
    "lire": "Housson-loge",
+   "voix": "Houssonloge",
    "statut": "a_valider"
   },
   "LA REID": {
@@ -121,6 +132,7 @@
   },
   "LIERNEUX": {
    "lire": "Lièr-neu",
+   "voix": "Lièrneu",
    "statut": "a_valider"
   },
   "LINCE": {
@@ -129,6 +141,7 @@
   },
   "LOUVEIGNE": {
    "lire": "Lou-vè-gne",
+   "voix": "Louvègne",
    "statut": "a_valider"
   },
   "MY": {
@@ -137,6 +150,7 @@
   },
   "NESSONVAUX": {
    "lire": "Nesson-vô",
+   "voix": "Nessonvô",
    "statut": "a_valider"
   },
   "NINANE": {
@@ -145,10 +159,12 @@
   },
   "PRAYON": {
    "lire": "Prè-yon",
+   "voix": "Prèyon",
    "statut": "a_valider"
   },
   "REMOUCHAMPS": {
    "lire": "Remou-champ",
+   "voix": "Remouchamp",
    "statut": "a_valider"
   },
   "ROUGE-MINIERE": {
@@ -161,6 +177,7 @@
   },
   "SENDROGNE": {
    "lire": "San-dro-gne",
+   "voix": "Sandrogne",
    "statut": "a_valider"
   },
   "SPA": {
@@ -173,6 +190,7 @@
   },
   "SPRIMONT": {
    "lire": "Spri-mon",
+   "voix": "Sprimon",
    "statut": "a_valider"
   },
   "THEUX": {
@@ -193,6 +211,7 @@
   },
   "VERLEUMONT": {
    "lire": "Verleu-mon",
+   "voix": "Verleumon",
    "statut": "a_valider"
   },
   "VIEUXVILLE": {
@@ -201,6 +220,7 @@
   },
   "WERBOMONT": {
    "lire": "Vèr-bo-mon",
+   "voix": "Vèrbomon",
    "statut": "a_valider"
   },
   "XHORIS": {
@@ -209,10 +229,12 @@
   },
   "Dieupart": {
    "lire": "Dieu-par",
+   "voix": "Dieupar",
    "statut": "a_valider"
   },
   "Niaster": {
    "lire": "Ni-as-tèr",
+   "voix": "Niastèr",
    "statut": "a_valider"
   },
   "Chera": {
@@ -221,26 +243,32 @@
   },
   "Mater Deï": {
    "lire": "Mater Dé-i",
+   "voix": "Mater Déi",
    "statut": "a_valider"
   },
   "Hautregard": {
    "lire": "Haut-regard",
+   "voix": "Hautregard",
    "statut": "a_valider"
   },
   "Pepinster": {
    "lire": "Pè-pins-tèr",
+   "voix": "Pépinnster",
    "statut": "a_valider"
   },
   "Petithan": {
    "lire": "Petit-han",
+   "voix": "Petitan",
    "statut": "a_valider"
   },
   "Oblustaine": {
    "lire": "O-blus-taine",
+   "voix": "Oblustaine",
    "statut": "a_valider"
   },
   "Chanteclerc": {
    "lire": "Chante-clèr",
+   "voix": "Chanteclèr",
    "statut": "a_valider"
   },
   "Trixhes": {
@@ -249,6 +277,7 @@
   },
   "Havegnée": {
    "lire": "Ha-vè-gnée",
+   "voix": "Havègnée",
    "statut": "a_valider"
   },
   "Vesdre": {
@@ -257,6 +286,7 @@
   },
   "Stinval": {
    "lire": "Stin-val",
+   "voix": "Stinval",
    "statut": "a_valider"
   },
   "Voué": {
@@ -265,10 +295,12 @@
   },
   "Priestet": {
    "lire": "Pri-ès-tè",
+   "voix": "Prièstè",
    "statut": "a_valider"
   },
   "Wayai": {
    "lire": "Wa-yaï",
+   "voix": "Ouaïaï",
    "statut": "a_valider"
   },
   "Lorcé": {
@@ -277,42 +309,52 @@
   },
   "Wachiboux": {
    "lire": "Wa-chi-bou",
+   "voix": "Ouachibou",
    "statut": "a_valider"
   },
   "Guillemins": {
    "lire": "Gui-ye-mins",
+   "voix": "Guillemins",
    "statut": "a_valider"
   },
   "Lansival": {
    "lire": "Lan-si-val",
+   "voix": "Lansival",
    "statut": "a_valider"
   },
   "Adzeux": {
    "lire": "Ad-zeu",
+   "voix": "Adzeu",
    "statut": "a_valider"
   },
   "Deigné": {
    "lire": "Dè-gné",
+   "voix": "Dègné",
    "statut": "a_valider"
   },
   "Doyard": {
    "lire": "Do-yard",
+   "voix": "Dauyard",
    "statut": "a_valider"
   },
   "Ogné / Ognée": {
    "lire": "O-gné",
+   "voix": "Ogné",
    "statut": "a_valider"
   },
   "Xhigné": {
    "lire": "Hi-gné",
+   "voix": "Higné",
    "statut": "a_valider"
   },
   "Jevoumont": {
    "lire": "Jè-voumont",
+   "voix": "Jèvoumont",
    "statut": "a_valider"
   },
   "Chivroux": {
    "lire": "Chi-vrou",
+   "voix": "Chivrou",
    "statut": "a_valider"
   },
   "Péry": {
@@ -321,26 +363,32 @@
   },
   "Sainry": {
    "lire": "Sain-ri",
+   "voix": "Sainri",
    "statut": "a_valider"
   },
   "Mosbeux": {
    "lire": "Mos-beu",
+   "voix": "Mosbeu",
    "statut": "a_valider"
   },
   "Targnon": {
    "lire": "Tar-gnon",
+   "voix": "Targnon",
    "statut": "a_valider"
   },
   "Burnontige": {
    "lire": "Bur-non-tige",
+   "voix": "Burnontige",
    "statut": "a_valider"
   },
   "Lespagnard": {
    "lire": "Lès-pa-gnard",
+   "voix": "Lèspagnard",
    "statut": "a_valider"
   },
   "Fanson": {
    "lire": "Fan-son",
+   "voix": "Fanson",
    "statut": "a_valider"
   },
   "Bati": {
@@ -349,22 +397,27 @@
   },
   "Sécheval": {
    "lire": "Sèche-val",
+   "voix": "Sècheval",
    "statut": "a_valider"
   },
   "Sougné": {
    "lire": "Sou-gné",
+   "voix": "Sougné",
    "statut": "a_valider"
   },
   "Henumont": {
    "lire": "È-nu-mon",
+   "voix": "Ènumon",
    "statut": "a_valider"
   },
   "Chifgotte": {
    "lire": "Chif-gotte",
+   "voix": "Chifgotte",
    "statut": "a_valider"
   },
   "Riveux": {
    "lire": "Ri-veu",
+   "voix": "Riveu",
    "statut": "a_valider"
   },
   "Pompea": {
@@ -373,6 +426,7 @@
   },
   "Thiriart": {
    "lire": "Ti-ri-ar",
+   "voix": "Tiriar",
    "statut": "a_valider"
   },
   "Amblève": {
@@ -381,18 +435,22 @@
   },
   "Werbomont (rue de)": {
    "lire": "Vèr-bo-mon",
+   "voix": "Vèrbomon",
    "statut": "a_valider"
   },
   "Dieusaume": {
    "lire": "Dieu-sôme",
+   "voix": "Dieussôme",
    "statut": "a_valider"
   },
   "Aguesses": {
    "lire": "A-guèsses",
+   "voix": "Aguèsses",
    "statut": "a_valider"
   },
   "Insegotte": {
    "lire": "In-se-gotte",
+   "voix": "Insegotte",
    "statut": "a_valider"
   },
   "Brouck": {
@@ -401,6 +459,7 @@
   },
   "Schinler": {
    "lire": "Chin-lèr",
+   "voix": "Chinlèr",
    "statut": "a_valider"
   }
  }

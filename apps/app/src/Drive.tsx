@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { SIM_SPEED, nextSimSpeed, simSeconds, withSpeed, type SimClock } from "./simClock.ts";
 import {
   BANNEUX_DEPOT,
   SPRIMONT_DEPOT,
@@ -88,10 +89,9 @@ function arrowImage(): ImageData | null {
   g.stroke();
   return g.getImageData(0, 0, size, size);
 }
-/** Simulated time runs this many times faster than the real clock. */
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
-const SIM_SPEED = 8;
+
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
 
@@ -330,6 +330,7 @@ export default function Drive({
   depot,
   startAt,
   prepareSlot,
+  simulate = false,
   onClose,
 }: {
   legs: readonly DriveLeg[];
@@ -343,6 +344,8 @@ export default function Drive({
   startAt?: number;
   /** Where the day's offline preparation is saved (same as on the day screen). */
   prepareSlot: string;
+  /** Discovery: open already simulating the whole day from its first step, GPS off. */
+  simulate?: boolean;
   onClose: () => void;
 }) {
   // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
@@ -355,7 +358,11 @@ export default function Drive({
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [sim, setSim] = useState<{ base: number; t0: number } | null>(null);
+  const [sim, setSim] = useState<SimClock | null>(() =>
+    simulate ? { base: (steps[0]?.start ?? 0) - 20, t0: Date.now(), speed: SIM_SPEED } : null,
+  );
+  // Paused: the speed to go back to.
+  const [pausedSpeed, setPausedSpeed] = useState<number | null>(null);
   const [manual, setManual] = useState<number | null>(startAt ?? null);
   const [muted, setMuted] = useState(false);
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
@@ -381,7 +388,7 @@ export default function Drive({
   /** "Guider à partir d'ici": the stop the driver starts this course from (step index, stop index). */
   const [fromStop, setFromStop] = useState<{ step: number; stop: number } | null>(null);
 
-  const nowSec = sim ? sim.base + ((nowMs - sim.t0) / 1000) * SIM_SPEED : secondsSinceMidnight(ymd, nowMs);
+  const nowSec = sim ? simSeconds(sim, nowMs) : secondsSinceMidnight(ymd, nowMs);
   // Another day than today (preparing tomorrow, replaying Tuesday): the clock
   // means nothing for it, so the day starts at its first step.
   const otherDay = !sim && ymd !== localYmd(nowMs);
@@ -491,7 +498,7 @@ export default function Drive({
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), sim ? 250 : 1000);
     return () => window.clearInterval(id);
-  }, [sim]);
+  }, [sim !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- only whether it simulates sets the pace
 
   // Keep the screen on while driving mode is open.
   const { controller: wakeLock } = useWakeLock();
@@ -932,12 +939,30 @@ export default function Drive({
     setManual(null);
     setFix(null);
     setFollow(true);
-    setSim({ base: at, t0: Date.now() });
+    setPausedSpeed(null);
+    setSim((prev) => ({ base: at, t0: Date.now(), speed: prev?.speed || pausedSpeed || SIM_SPEED }));
+  };
+  const changeSpeed = () => {
+    const now = Date.now();
+    setPausedSpeed(null);
+    setSim((prev) => (prev ? withSpeed(prev, nextSimSpeed(prev.speed || pausedSpeed || SIM_SPEED), now) : prev));
+  };
+  const togglePause = () => {
+    const now = Date.now();
+    if (!sim) return;
+    if (sim.speed === 0) {
+      setSim(withSpeed(sim, pausedSpeed ?? SIM_SPEED, now));
+      setPausedSpeed(null);
+    } else {
+      setPausedSpeed(sim.speed);
+      setSim(withSpeed(sim, 0, now));
+    }
   };
   const goTo = (target: number) => {
     const t = steps[Math.max(0, Math.min(steps.length - 1, target))];
     if (!t) return;
-    if (sim) startSim(t.start - 20);
+    // A second past its start, so the step shown really is the next one.
+    if (sim) startSim(t.start + 1);
     else {
       // Looking ahead or back: the camera follows the bus when it is near that
       // step (at the terminus, "Suivant" shows the next course from where the bus
@@ -972,7 +997,11 @@ export default function Drive({
           <p className="drive-dest">{destination}</p>
         </div>
         <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
-          {sim ? `Simulation ×${SIM_SPEED}` : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
+          {sim ? (
+            <button type="button" className="drive-speed" onClick={changeSpeed} aria-label={sim.speed === 0 ? "Simulation en pause. Toucher pour reprendre plus vite" : `Simulation ${sim.speed} fois plus vite. Toucher pour changer la vitesse`}>
+              {sim.speed === 0 ? "Pause" : `Simulation ×${sim.speed}`}
+            </button>
+          ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
           <span className="clock">{formatClock(wallClock(nowSec))}</span>
         </span>
       </header>
@@ -1103,6 +1132,16 @@ export default function Drive({
           <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) setSim(null); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
             {sim ? "Arrêter la simulation" : "Simuler cette étape (à l'arrêt)"}
           </button>
+          {sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); togglePause(); }}>
+              {sim.speed === 0 ? "Reprendre la simulation" : "Mettre la simulation en pause"}
+            </button>
+          )}
+          {sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>
+              Recommencer la journée depuis le début
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

@@ -37,7 +37,7 @@ import { sayNow } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, DiscoverLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -574,6 +574,18 @@ export function DutySheet({
             {discover ? "Guider pour de vrai (GPS)" : "C'est parti"}
           </button>
           {!discover && (
+            <button
+              type="button"
+              className="btn btn-big btn-ghost"
+              onClick={() => {
+                sayNow(`Simulation du service ${version.service}.`);
+                setDriving("sim");
+              }}
+            >
+              ▶ Visionner le parcours (simulation)
+            </button>
+          )}
+          {!discover && (
             <p className="muted small">
               Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
             </p>
@@ -778,9 +790,7 @@ export function Today() {
               </p>
             </div>
           )}
-          <a className="discover-link" href="#/discover">
-            Découvrir un autre service (simulation)
-          </a>
+          <DiscoverLink />
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}

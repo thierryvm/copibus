@@ -81,6 +81,16 @@ export const GUIDE: readonly GuideStep[] = [
     go: { href: "#/today", label: "Aller à Aujourd'hui" },
   },
   {
+    id: "discover",
+    title: "Découvrir un service avant de le faire",
+    lines: [
+      "Dans Aujourd'hui ou Semaine, touche « ▶ Visionner un parcours » : choisis n'importe quel service et sa version (semaine, mercredi, samedi, vacances…), quel que soit le jour.",
+      "« ▶ Visionner le parcours » fait rouler le bus tout seul sur la carte, à vide compris, et Ève annonce tout comme en vrai. Touche « Simulation ×8 » en haut à droite pour aller plus vite ou plus lentement.",
+      "Ton planning ne change pas : tu peux le montrer à un collègue. Sur ta propre journée, le même bouton est sous « C'est parti ».",
+    ],
+    go: { href: "#/discover", label: "Visionner un parcours" },
+  },
+  {
     id: "history",
     title: "Garder ton historique",
     lines: [

@@ -11,7 +11,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
 import { readPictures, type OcrProgress } from "./ocr.ts";
-import { ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
+import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
 import { importPlanningDays, importPlanningText, planHours, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
@@ -296,6 +296,7 @@ export function Week() {
           Revenir à cette semaine
         </button>
       )}
+      <DiscoverLink />
       <p className="muted small week-help">
         Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
       </p>

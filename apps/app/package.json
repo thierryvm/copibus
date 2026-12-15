@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@copibus/core": "workspace:*",
+    "@supabase/supabase-js": "^2.120.0",
     "@tesseract.js-data/fra": "1.0.0",
     "maplibre-gl": "^6.21.0",
     "react": "^19.3.1",

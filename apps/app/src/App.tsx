@@ -7,10 +7,15 @@ import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
+import { isAuthReturn } from "./authClient.ts";
 
-type Tab = "today" | "week" | "scan" | "me" | "lines";
+type Tab = "today" | "week" | "scan" | "me" | "lines" | "account" | "vault" | "privacy";
 
 const Scanner = lazy(() => import("./Scanner.tsx"));
+// Reached from Moi; loaded on demand so the day screens never wait on the account library.
+const Account = lazy(() => import("./Account.tsx"));
+const Vault = lazy(() => import("./Vault.tsx"));
+const Privacy = lazy(() => import("./Privacy.tsx"));
 
 const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: "today", label: "Aujourd'hui", icon: "M4 6h16M4 12h16M4 18h10" },
@@ -22,7 +27,10 @@ const TABS: readonly { id: Tab; label: string; icon: string }[] = [
 const TAB_KEY = "copibus.tab";
 
 /** Reached from the service sheet ("lancer une ligne seule"), not from the tab bar. */
-const HIDDEN_TABS: readonly Tab[] = ["lines"];
+const HIDDEN_TABS: readonly Tab[] = ["lines", "account", "vault", "privacy"];
+
+/** Screens under Moi: the Moi tab stays lit while they are open. */
+const UNDER_ME: readonly Tab[] = ["account", "vault", "privacy"];
 
 function isTab(id: string | null): id is Tab {
   return TABS.some((t) => t.id === id) || HIDDEN_TABS.some((t) => t === id);
@@ -48,6 +56,8 @@ function storeTab(tab: Tab): void {
 
 /** Tab from the URL hash, else the last tab used, else "today". */
 function initialTab(): Tab {
+  // Back from Google or an e-mail link: the account screen finishes the sign-in.
+  if (isAuthReturn()) return "account";
   const id = window.location.hash.replace("#/", "").split("?")[0] ?? null;
   return isTab(id) ? id : (readStoredTab() ?? "today");
 }
@@ -94,18 +104,25 @@ export function App() {
             </Suspense>
           )}
           {tab === "me" && <Me />}
+          {UNDER_ME.includes(tab) && (
+            <Suspense fallback={<p className="muted">Chargement…</p>}>
+              {tab === "account" && <Account />}
+              {tab === "vault" && <Vault />}
+              {tab === "privacy" && <Privacy />}
+            </Suspense>
+          )}
         </ErrorBoundary>
       </main>
       <nav className="tabbar" aria-label="Navigation principale">
         {TABS.slice(0, 2).map((t) => (
-          <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id ? "page" : undefined}>
+          <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id || (t.id === "me" && UNDER_ME.includes(tab)) ? "page" : undefined}>
             <Icon d={t.icon} />
             <span>{t.label}</span>
           </a>
         ))}
         <Mascot />
         {TABS.slice(2).map((t) => (
-          <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id ? "page" : undefined}>
+          <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id || (t.id === "me" && UNDER_ME.includes(tab)) ? "page" : undefined}>
             <Icon d={t.icon} />
             <span>{t.label}</span>
           </a>

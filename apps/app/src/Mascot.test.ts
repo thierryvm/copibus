@@ -66,7 +66,7 @@ describe("speech", () => {
       const cutsBefore = synth.cancelled;
       sayAfter("Pause prévue de 12 minutes.");
       expect(synth.cancelled).toBe(cutsBefore);
-      expect(spoken.map((u) => u.text)).toEqual(["Terminus : Aïwaille Gare S N C B.", "Pause prévue de 12 minutes."]);
+      expect(spoken.map((u) => u.text)).toEqual(["Terminus : È-waille Gare S N C B.", "Pause prévue de 12 minutes."]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -87,7 +87,7 @@ describe("speech", () => {
       // Still "speaking" a minute later without any event: stuck, so it restarts.
       expect(sayAfter("Prochain arrêt : Banneux Eglise.", t0 + 60_000)).toBe(true);
       expect(synth.cancelled).toBe(cuts + 1);
-      expect(spoken.at(-1)?.text).toBe("Prochain arrêt : Baneu Église.");
+      expect(spoken.at(-1)?.text).toBe("Prochain arrêt : Ba-neu Église.");
     } finally {
       vi.unstubAllGlobals();
     }

@@ -540,6 +540,9 @@ export function Me() {
           Horaires TEC officiels (GTFS) : ils font toujours foi.
           {network.state === "ok" && <> Version {network.source.feed_version}, du {formatYmd(network.source.feed_start)} au {formatYmd(network.source.feed_end)}.</>}
         </p>
+        <p className="muted small">
+          © 2026 Thierry Vm. Tous droits réservés : copie et réutilisation interdites sans accord écrit (<a href="#/privacy">détails</a>).
+        </p>
         <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
         <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
         <p className="muted small">

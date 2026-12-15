@@ -168,6 +168,17 @@ export function Privacy() {
         </p>
       </Part>
 
+      <Part title="Droits d'auteur">
+        <p className="small">
+          © 2026 Thierry Vm. Tous droits réservés. Copibus (code, textes, écrans, Ève et ses images) est une œuvre protégée par le droit d'auteur. Tu peux
+          l'utiliser pour ton travail, mais pas la copier, la modifier, la republier, la revendre ni s'en servir pour entraîner une IA sans accord écrit.
+        </p>
+        <p className="small muted">
+          Les horaires et arrêts restent des données ouvertes du TEC, et les fonds de carte appartiennent aux contributeurs OpenStreetMap, chacun sous sa
+          propre licence. Copibus est indépendant du TEC, de la SNCB et de Keolis.
+        </p>
+      </Part>
+
       <p className="muted small">Texte rédigé à partir des clauses sourcées de Publiable. Ce n'est pas un avis juridique.</p>
     </section>
   );

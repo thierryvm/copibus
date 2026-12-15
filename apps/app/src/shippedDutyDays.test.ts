@@ -37,6 +37,13 @@ describe("shipped versions land on the right day", () => {
     ["20261223", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     // 24 December runs a special timetable: no sheet covers it.
     ["20261224", { "201": null, "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // Christmas day: the TEC "jour férié" timetable, so the 201 holiday sheet (mask 8).
+    ["20261225", { "201": "201-NT7-FE", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // New Year's day: the TEC feed of 14 December files it as a holiday (the feed of 11 December called it a Sunday).
+    ["20270101", { "201": "201-NT7-FE", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    ["20270102", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // Back to school.
+    ["20270104", { "201": "201-NSA", "202": "202-NSA", "203": "203-NSA", "204": "204-NSA", "205": "205-NSA", "206": "206-NSD", "207": "207-NSA" }],
   ];
   for (const [ymd, expected] of week) {
     it(`picks the sheet of each service on ${ymd}`, () => {

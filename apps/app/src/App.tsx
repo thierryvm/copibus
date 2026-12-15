@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
+import { Discover } from "./Discover.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
@@ -8,7 +9,7 @@ import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 
-type Tab = "today" | "week" | "scan" | "me" | "lines";
+type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover";
 
 const Scanner = lazy(() => import("./Scanner.tsx"));
 
@@ -21,8 +22,8 @@ const TABS: readonly { id: Tab; label: string; icon: string }[] = [
 
 const TAB_KEY = "copibus.tab";
 
-/** Reached from the service sheet ("lancer une ligne seule"), not from the tab bar. */
-const HIDDEN_TABS: readonly Tab[] = ["lines"];
+/** Reached from the service sheet, the day screen and Moi, not from the tab bar. */
+const HIDDEN_TABS: readonly Tab[] = ["lines", "discover"];
 
 function isTab(id: string | null): id is Tab {
   return TABS.some((t) => t.id === id) || HIDDEN_TABS.some((t) => t === id);
@@ -88,6 +89,7 @@ export function App() {
           {tab === "today" && <Today />}
           {tab === "week" && <Week />}
           {tab === "lines" && <Lines />}
+          {tab === "discover" && <Discover />}
           {tab === "scan" && (
             <Suspense fallback={<p className="muted">Chargement du scanner…</p>}>
               <Scanner />

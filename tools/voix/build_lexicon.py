@@ -32,7 +32,8 @@ def main() -> None:
     words: dict[str, str] = {}
     validated: list[str] = []
     for key, entry in data["entrees"].items():
-        said = entry["lire"]
+        # "voix" is the spelling the speech engine reads right; "lire" is for people.
+        said = entry.get("voix", entry["lire"])
         if entry.get("statut") == "valide":
             validated.append(key)
         if key.upper() == key:

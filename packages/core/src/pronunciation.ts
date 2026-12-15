@@ -40,6 +40,7 @@ const ACRONYMS: Readonly<Record<string, string>> = {
   RH: "repos",
   OK: "OK",
   AB: "A B",
+  II: "Deux",
 };
 
 /** "SAINT ROCH" → "Saint Roch", "ROUGE-MINIERE" → "Rouge-Minière". */
@@ -65,6 +66,7 @@ export const PRONUNCIATIONS: Readonly<Record<string, string>> = {
   Deï: "Déi",
   Esneux: "Éneu",
   Tilff: "Tilf",
+  Roch: "Rok",
   Eglise: "Église",
   Ecole: "École",
   Etoile: "Étoile",
@@ -148,6 +150,8 @@ export function spokenText(text: string, dict: Readonly<Record<string, string>> 
   out = spokenTowns(out);
   out = walloonXh(out);
   out = spokenClock(out);
+  // A course "64-3" is said "64 3", never "64 moins 3".
+  out = out.replace(/\b(\d{1,3})-(\d{1,4})\b/g, "$1 $2");
   return applyPronunciations(out, dict);
 }
 

@@ -1,0 +1,407 @@
+{
+ "format": "copibus-lexique-prononciation/1",
+ "date": "2026-12-15",
+ "lignes": [
+  "64",
+  "65",
+  "265",
+  "362",
+  "389",
+  "465"
+ ],
+ "arrets_uniques": 281,
+ "entrees": {
+  "ANGLEUR": {
+   "lire": "An-gleur",
+   "statut": "a_valider"
+  },
+  "AWAN": {
+   "lire": "Aouane",
+   "statut": "a_valider"
+  },
+  "AYWAILLE": {
+   "lire": "È-waille",
+   "statut": "valide"
+  },
+  "BANNEUX": {
+   "lire": "Ba-neu",
+   "statut": "a_valider"
+  },
+  "BARVAUX": {
+   "lire": "Barvô",
+   "statut": "a_valider"
+  },
+  "BEAUFAYS": {
+   "lire": "Beau-failli",
+   "statut": "valide"
+  },
+  "BLINDEF": {
+   "lire": "Blin-dèf",
+   "statut": "a_valider"
+  },
+  "BOMAL": {
+   "lire": "Bomal",
+   "statut": "a_valider"
+  },
+  "BRA-SUR-LIENNE": {
+   "lire": "Bra-sur-Lienne",
+   "statut": "a_valider"
+  },
+  "CHENEE": {
+   "lire": "Chênée",
+   "statut": "a_valider"
+  },
+  "CHEVRON": {
+   "lire": "Chevron",
+   "statut": "a_valider"
+  },
+  "CORNEMONT": {
+   "lire": "Cornemont",
+   "statut": "a_valider"
+  },
+  "DOLEMBREUX": {
+   "lire": "Dolem-breu",
+   "statut": "a_valider"
+  },
+  "EMBOURG": {
+   "lire": "An-bour",
+   "statut": "a_valider"
+  },
+  "ERNONHEID": {
+   "lire": "Er-no-nède",
+   "statut": "a_valider"
+  },
+  "FEROT": {
+   "lire": "Fèro",
+   "statut": "a_valider"
+  },
+  "FERRIERES": {
+   "lire": "Ferrières",
+   "statut": "a_valider"
+  },
+  "FILOT": {
+   "lire": "Filo",
+   "statut": "a_valider"
+  },
+  "FLORZE": {
+   "lire": "Florzé",
+   "statut": "valide"
+  },
+  "FORET": {
+   "lire": "Forêt",
+   "statut": "a_valider"
+  },
+  "FRAIPONT": {
+   "lire": "Frè-pon",
+   "statut": "a_valider"
+  },
+  "GOMZE-ANDOUMONT": {
+   "lire": "Gomze-Andou-mon",
+   "statut": "a_valider"
+  },
+  "HARZE": {
+   "lire": "Harzé",
+   "statut": "a_valider"
+  },
+  "HORNAY": {
+   "lire": "Hornè",
+   "statut": "a_valider"
+  },
+  "HOUSSONLOGE": {
+   "lire": "Housson-loge",
+   "statut": "a_valider"
+  },
+  "LA REID": {
+   "lire": "La Rèd",
+   "statut": "a_valider"
+  },
+  "LIEGE": {
+   "lire": "Liège",
+   "statut": "a_valider"
+  },
+  "LIERNEUX": {
+   "lire": "Lièr-neu",
+   "statut": "a_valider"
+  },
+  "LINCE": {
+   "lire": "Lincé",
+   "statut": "a_valider"
+  },
+  "LOUVEIGNE": {
+   "lire": "Lou-vè-gne",
+   "statut": "a_valider"
+  },
+  "MY": {
+   "lire": "Mi",
+   "statut": "a_valider"
+  },
+  "NESSONVAUX": {
+   "lire": "Nesson-vô",
+   "statut": "a_valider"
+  },
+  "NINANE": {
+   "lire": "Ninane",
+   "statut": "a_valider"
+  },
+  "PRAYON": {
+   "lire": "Prè-yon",
+   "statut": "a_valider"
+  },
+  "REMOUCHAMPS": {
+   "lire": "Remou-champ",
+   "statut": "a_valider"
+  },
+  "ROUGE-MINIERE": {
+   "lire": "Rouge-Minière",
+   "statut": "a_valider"
+  },
+  "SAINT ROCH": {
+   "lire": "Saint-Rok",
+   "statut": "a_valider"
+  },
+  "SENDROGNE": {
+   "lire": "San-dro-gne",
+   "statut": "a_valider"
+  },
+  "SPA": {
+   "lire": "Spa",
+   "statut": "a_valider"
+  },
+  "SPIXHE": {
+   "lire": "Spix",
+   "statut": "a_valider"
+  },
+  "SPRIMONT": {
+   "lire": "Spri-mon",
+   "statut": "a_valider"
+  },
+  "THEUX": {
+   "lire": "Teu",
+   "statut": "a_valider"
+  },
+  "TROOZ": {
+   "lire": "Trôze",
+   "statut": "a_valider"
+  },
+  "TROU DE BRA": {
+   "lire": "Trou de Bra",
+   "statut": "a_valider"
+  },
+  "VAUX-SOUS-OLNE": {
+   "lire": "Vô-sous-Olne",
+   "statut": "a_valider"
+  },
+  "VERLEUMONT": {
+   "lire": "Verleu-mon",
+   "statut": "a_valider"
+  },
+  "VIEUXVILLE": {
+   "lire": "Vieux-ville",
+   "statut": "a_valider"
+  },
+  "WERBOMONT": {
+   "lire": "Vèr-bo-mon",
+   "statut": "a_valider"
+  },
+  "XHORIS": {
+   "lire": "Koris",
+   "statut": "a_valider"
+  },
+  "Dieupart": {
+   "lire": "Dieu-par",
+   "statut": "a_valider"
+  },
+  "Niaster": {
+   "lire": "Ni-as-tèr",
+   "statut": "a_valider"
+  },
+  "Chera": {
+   "lire": "Chèra",
+   "statut": "a_valider"
+  },
+  "Mater Deï": {
+   "lire": "Mater Dé-i",
+   "statut": "a_valider"
+  },
+  "Hautregard": {
+   "lire": "Haut-regard",
+   "statut": "a_valider"
+  },
+  "Pepinster": {
+   "lire": "Pè-pins-tèr",
+   "statut": "a_valider"
+  },
+  "Petithan": {
+   "lire": "Petit-han",
+   "statut": "a_valider"
+  },
+  "Oblustaine": {
+   "lire": "O-blus-taine",
+   "statut": "a_valider"
+  },
+  "Chanteclerc": {
+   "lire": "Chante-clèr",
+   "statut": "a_valider"
+  },
+  "Trixhes": {
+   "lire": "Trix",
+   "statut": "a_valider"
+  },
+  "Havegnée": {
+   "lire": "Ha-vè-gnée",
+   "statut": "a_valider"
+  },
+  "Vesdre": {
+   "lire": "Vèsdre",
+   "statut": "a_valider"
+  },
+  "Stinval": {
+   "lire": "Stin-val",
+   "statut": "a_valider"
+  },
+  "Voué": {
+   "lire": "Voué",
+   "statut": "a_valider"
+  },
+  "Priestet": {
+   "lire": "Pri-ès-tè",
+   "statut": "a_valider"
+  },
+  "Wayai": {
+   "lire": "Wa-yaï",
+   "statut": "a_valider"
+  },
+  "Lorcé": {
+   "lire": "Lorcé",
+   "statut": "a_valider"
+  },
+  "Wachiboux": {
+   "lire": "Wa-chi-bou",
+   "statut": "a_valider"
+  },
+  "Guillemins": {
+   "lire": "Gui-ye-mins",
+   "statut": "a_valider"
+  },
+  "Lansival": {
+   "lire": "Lan-si-val",
+   "statut": "a_valider"
+  },
+  "Adzeux": {
+   "lire": "Ad-zeu",
+   "statut": "a_valider"
+  },
+  "Deigné": {
+   "lire": "Dè-gné",
+   "statut": "a_valider"
+  },
+  "Doyard": {
+   "lire": "Do-yard",
+   "statut": "a_valider"
+  },
+  "Ogné / Ognée": {
+   "lire": "O-gné",
+   "statut": "a_valider"
+  },
+  "Xhigné": {
+   "lire": "Ki-gné",
+   "statut": "a_valider"
+  },
+  "Jevoumont": {
+   "lire": "Jè-voumont",
+   "statut": "a_valider"
+  },
+  "Chivroux": {
+   "lire": "Chi-vrou",
+   "statut": "a_valider"
+  },
+  "Péry": {
+   "lire": "Pèri",
+   "statut": "a_valider"
+  },
+  "Sainry": {
+   "lire": "Sain-ri",
+   "statut": "a_valider"
+  },
+  "Mosbeux": {
+   "lire": "Mos-beu",
+   "statut": "a_valider"
+  },
+  "Targnon": {
+   "lire": "Tar-gnon",
+   "statut": "a_valider"
+  },
+  "Burnontige": {
+   "lire": "Bur-non-tige",
+   "statut": "a_valider"
+  },
+  "Lespagnard": {
+   "lire": "Lès-pa-gnard",
+   "statut": "a_valider"
+  },
+  "Fanson": {
+   "lire": "Fan-son",
+   "statut": "a_valider"
+  },
+  "Bati": {
+   "lire": "Bati",
+   "statut": "a_valider"
+  },
+  "Sécheval": {
+   "lire": "Sèche-val",
+   "statut": "a_valider"
+  },
+  "Sougné": {
+   "lire": "Sou-gné",
+   "statut": "a_valider"
+  },
+  "Henumont": {
+   "lire": "È-nu-mon",
+   "statut": "a_valider"
+  },
+  "Chifgotte": {
+   "lire": "Chif-gotte",
+   "statut": "a_valider"
+  },
+  "Riveux": {
+   "lire": "Ri-veu",
+   "statut": "a_valider"
+  },
+  "Pompea": {
+   "lire": "Pompéa",
+   "statut": "a_valider"
+  },
+  "Thiriart": {
+   "lire": "Ti-ri-ar",
+   "statut": "a_valider"
+  },
+  "Amblève": {
+   "lire": "Amblève",
+   "statut": "a_valider"
+  },
+  "Werbomont (rue de)": {
+   "lire": "Vèr-bo-mon",
+   "statut": "a_valider"
+  },
+  "Dieusaume": {
+   "lire": "Dieu-sôme",
+   "statut": "a_valider"
+  },
+  "Aguesses": {
+   "lire": "A-guèsses",
+   "statut": "a_valider"
+  },
+  "Insegotte": {
+   "lire": "In-se-gotte",
+   "statut": "a_valider"
+  },
+  "Brouck": {
+   "lire": "Brouk",
+   "statut": "a_valider"
+  },
+  "Schinler": {
+   "lire": "Chin-lèr",
+   "statut": "a_valider"
+  }
+ }
+}

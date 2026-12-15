@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { connectionStopIndex, findCourseTrip, findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
+import { connectionStopIndex, coursesRunAsSheet, findCourseTrip, findFilm, parseDutyFile, parseLinePackage, planDutyDay, versionDayMask, versionsForDepot } from "@copibus/core";
 import shipped from "../public/data/duties.json";
 import { REGION } from "./data";
 
@@ -18,7 +18,7 @@ const packages = readdirSync(linesDir)
 const services = packages.flatMap((p) => p.services);
 
 function planned(service: string, ymd: string): string | null {
-  const plan = planDutyDay(versions, service, ymd, services, REGION, true, null);
+  const plan = planDutyDay(versions, service, ymd, services, REGION, true, null, packages);
   return "version" in plan ? plan.version.id : null;
 }
 
@@ -35,8 +35,11 @@ describe("shipped versions land on the right day", () => {
     // Christmas holidays (TEC VA timetable): only the 201, 202 and 203 holiday sheets are known, the school sheets must not apply.
     ["20261221", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     ["20261223", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
-    // 24 December runs a special timetable: no sheet covers it.
-    ["20261224", { "201": null, "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // 24, 26 and 31 December run a TEC special timetable; the holiday and Saturday sheets hold because
+    // every one of their courses runs there at the same minute (Thierry's choice, 15/12).
+    ["20261224", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
+    ["20261226", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "206": null, "207": null }],
+    ["20261231", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     // Christmas day: the TEC "jour férié" timetable, so the 201 holiday sheet (mask 8).
     ["20261225", { "201": "201-NT7-FE", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
     // New Year's day: the TEC feed of 14 December files it as a holiday (the feed of 11 December called it a Sunday).
@@ -135,5 +138,22 @@ describe("connections of the shipped versions", () => {
     }
     expect(lost).toEqual([]);
     expect(seen).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("special days", () => {
+  it("say so on the plan, and only with the timetables at hand", () => {
+    const plan = planDutyDay(versions, "201", "20261224", services, REGION, true, null, packages);
+    expect(plan.status === "ready" && plan.specialDay).toBe(true);
+    expect(planDutyDay(versions, "201", "20261224", services, REGION, true, null).status).toBe("unselected");
+  });
+
+  it("refuse the sheet when one course leaves at another minute", () => {
+    const v = versions.find((x) => x.id === "201-NV0");
+    if (!v) throw new Error("201-NV0 missing");
+    expect(coursesRunAsSheet(v, packages, "20261224")).toBe(true);
+    const i = v.entries.findIndex((e) => e.kind === "COM" && e.course);
+    const shifted = { ...v, entries: v.entries.map((e, j) => (j === i ? { ...e, start: e.start.replace(/\d$/, (d) => String((Number(d) + 1) % 10)) } : e)) };
+    expect(coursesRunAsSheet(shifted, packages, "20261224")).toBe(false);
   });
 });

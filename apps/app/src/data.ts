@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import {
+  feedCovers,
   parseDutyFile,
+  planDutyDay,
   parseLinePackage,
   parseNetworkIndex,
   plannedService,
@@ -479,4 +481,16 @@ export function useDayChoices(): number {
     };
   }, []);
   return version;
+}
+
+/**
+ * For the service sheet on a TEC special day (24, 26, 31 December): the
+ * regular sheet of a service when the TEC runs all its courses at the same
+ * minute, as the day screen does (`planDutyDay` with the packages).
+ */
+export function specialDaySheet(versions: readonly DutyVersion[], ymd: string, network: Extract<Network, { state: "ok" }>) {
+  return (service: string): DutyVersion | null => {
+    const plan = planDutyDay(versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), null, network.packages);
+    return plan.status === "ready" && plan.specialDay ? plan.version : null;
+  };
 }

@@ -5,7 +5,7 @@
 /** Towns as written in capitals in the TEC stop names, and how Ève says them. */
 export const LEXICON_TOWNS: Readonly<Record<string, string>> = {
   "ANGLEUR": "Angleur",
-  "AWAN": "Aouane",
+  "AWAN": "Aouan",
   "AYWAILLE": "Èwaille",
   "BANNEUX": "Baneu",
   "BARVAUX": "Barvô",
@@ -110,4 +110,4 @@ export const LEXICON_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** Entries Thierry has checked by ear. */
-export const LEXICON_VALIDATED: ReadonlyArray<string> = ["AYWAILLE", "BEAUFAYS", "FLORZE"];
+export const LEXICON_VALIDATED: ReadonlyArray<string> = ["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE"];

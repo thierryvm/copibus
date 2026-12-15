@@ -17,8 +17,9 @@
    "statut": "a_valider"
   },
   "AWAN": {
-   "lire": "Aouane",
-   "statut": "a_valider"
+   "lire": "A-wan (an nasal, comme « Awans »)",
+   "voix": "Aouan",
+   "statut": "valide"
   },
   "AYWAILLE": {
    "lire": "È-waille",

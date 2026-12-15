@@ -12,7 +12,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | Nom officiel | À lire pour la voix | Statut |
 |---|---|---|
 | ANGLEUR | An-gleur | à valider |
-| AWAN | Aouane | à valider |
+| AWAN | A-wan, « an » nasal [awɑ̃] (voix : « Aouan ») | **validé** (Thierry, 15/12) |
 | AYWAILLE | È-waille | **validé** |
 | BANNEUX | Ba-neu | à valider |
 | BARVAUX | Barvô | à valider |

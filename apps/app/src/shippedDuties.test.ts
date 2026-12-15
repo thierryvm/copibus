@@ -111,6 +111,70 @@ describe("shipped duties.json", () => {
     ]);
   });
 
+  it("keeps the holiday 201 as on the paper sheet (mask 12345***, school holidays)", () => {
+    const v = versions.filter((x) => x.service === "201" && x.dayCode === "VA");
+    expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["201-NV0", [1, 2, 3, 4, 5], "07:03", "07:42"]]);
+    const entries = v.flatMap((x) => x.entries);
+    expect(entries.filter((e) => e.kind === "COM").map((e) => [e.start, e.course, e.film])).toEqual([
+      ["06:00", "65-6", "521"],
+      ["07:12", "64-1", "403"],
+      ["12:08", "64-8", "401"],
+      ["13:20", "64-9", "402"],
+      ["16:02", "65-48", "501"],
+      ["17:18", "65-41", "506"],
+      ["18:32", "64-18", "402"],
+    ]);
+    expect(entries.filter((e) => e.kind !== "COM" && e.kind !== "HLP").map((e) => [e.start, e.kind])).toEqual([
+      ["05:40", "other"],
+      ["07:50", "break"],
+      ["11:57", "other"],
+      ["14:08", "break"],
+      ["15:36", "other"],
+      ["18:57", "end"],
+    ]);
+    expect(entries.find((e) => e.course === "65-6")?.connections).toEqual([
+      { at: "06:27", stop: "Beaufays Route de Ninane", line: "65", trip: "8", time: "06:29", from: "Remouchamps" },
+    ]);
+  });
+
+  it("keeps the holiday 202 as on the paper sheet (mask 12345***, school holidays)", () => {
+    const v = versions.filter((x) => x.service === "202" && x.dayCode === "VA");
+    expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["202-NV0", [1, 2, 3, 4, 5], "08:38", "09:41"]]);
+    const entries = v.flatMap((x) => x.entries);
+    expect(entries.filter((e) => e.kind === "COM").map((e) => [e.start, e.course, e.film, e.via ?? null])).toEqual([
+      ["06:34", "64-2", "401", null],
+      ["07:45", "64-3", "407", "Banneux"],
+      ["12:56", "64-10", "408", "Banneux"],
+      ["15:00", "64-11", "407", "Banneux"],
+      ["16:31", "64-14", "408", "Banneux"],
+      ["18:09", "64-15", "407", "Banneux"],
+    ]);
+    expect(entries.filter((e) => e.kind !== "COM" && e.kind !== "HLP").map((e) => [e.start, e.kind])).toEqual([
+      ["06:23", "other"],
+      ["09:11", "break"],
+      ["12:30", "other"],
+      ["19:35", "end"],
+    ]);
+  });
+
+  it("keeps the holiday 203 as on the paper sheet (mask 12345***, one piece, last service of the depot)", () => {
+    const v = versions.filter((x) => x.service === "203" && x.dayCode === "VA");
+    expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["203-NV0", [1, 2, 3, 4, 5], "06:40", "07:34"]]);
+    const entries = v.flatMap((x) => x.entries);
+    expect(entries.filter((e) => e.kind === "COM").map((e) => [e.start, e.course, e.film])).toEqual([
+      ["12:50", "65-23", "510"],
+      ["13:43", "65-40", "501"],
+      ["14:20", "65-27", "510"],
+      ["15:02", "65-46", "501"],
+      ["15:39", "65-33", "505"],
+      ["17:13", "64-16", "408"],
+      ["19:09", "64-17", "402"],
+    ]);
+    expect(entries.at(0)?.start).toBe("12:10");
+    expect(entries.at(-1)?.start).toBe("20:00");
+    expect(entries.some((e) => e.kind === "break")).toBe(false);
+  });
+
   it("keeps the 206 of Monday, Tuesday and Thursday as on the paper sheet (mask 12*4****)", () => {
     const v = versions.filter((x) => x.service === "206");
     expect(v.map((x) => [x.id, x.dayCode, x.days])).toEqual([["206-NSD", "N3", [1, 2, 4]]]);

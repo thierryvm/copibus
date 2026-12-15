@@ -40,7 +40,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | LIEGE | Liège | à valider |
 | LIERNEUX | Lièr-neu | à valider |
 | LINCE | Lincé | à valider |
-| LOUVEIGNE | Lou-vè-gne | à valider |
+| LOUVEIGNE | Lou-vè-gné (le « é » final se dit ; Thierry, 15/12) | à valider |
 | MY | Mi | à valider |
 | NESSONVAUX | Nesson-vô | à valider |
 | NINANE | Ninane | à valider |

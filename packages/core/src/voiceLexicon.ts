@@ -33,7 +33,7 @@ export const LEXICON_TOWNS: Readonly<Record<string, string>> = {
   "LIEGE": "Liège",
   "LIERNEUX": "Lièrneu",
   "LINCE": "Lincé",
-  "LOUVEIGNE": "Louvègne",
+  "LOUVEIGNE": "Louveigné",
   "MY": "Mi",
   "NESSONVAUX": "Nessonvô",
   "NINANE": "Ninane",

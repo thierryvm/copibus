@@ -50,7 +50,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | SAINT ROCH | Saint-Rok | à valider |
 | SENDROGNE | San-dro-gne | à valider |
 | SPA | Spa | à valider |
-| SPIXHE | Spix | à valider |
+| SPIXHE | Spihe | à valider |
 | SPRIMONT | Spri-mon | à valider |
 | THEUX | Teu | à valider |
 | TROOZ | Trôze | à valider |
@@ -59,7 +59,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | VERLEUMONT | Verleu-mon | à valider |
 | VIEUXVILLE | Vieux-ville | à valider |
 | WERBOMONT | Vèr-bo-mon | à valider |
-| XHORIS | Koris | à valider |
+| XHORIS | Horis | à valider |
 
 ## Mots délicats dans les noms d'arrêts
 
@@ -74,7 +74,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | Petithan | Petit-han | à valider |
 | Oblustaine | O-blus-taine | à valider |
 | Chanteclerc | Chante-clèr | à valider |
-| Trixhes | Trix | à valider |
+| Trixhes | Trihe | à valider |
 | Havegnée | Ha-vè-gnée | à valider |
 | Vesdre | Vèsdre | à valider |
 | Stinval | Stin-val | à valider |
@@ -89,7 +89,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | Deigné | Dè-gné | à valider |
 | Doyard | Do-yard | à valider |
 | Ogné / Ognée | O-gné | à valider |
-| Xhigné | Ki-gné | à valider |
+| Xhigné | Hi-gné | à valider |
 | Jevoumont | Jè-voumont | à valider |
 | Chivroux | Chi-vrou | à valider |
 | Péry | Pèri | à valider |
@@ -117,6 +117,9 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 
 ## Règles générales
 
+- En wallon, « xh » se dit comme un h aspiré : Xhoris → « Horis »,
+  Spixhe → « Spihe » (règle déjà appliquée par Copibus, PR 76)
+
 - SNCB / S.N.C.B. → « S N C B »
 - St- / Saint → « Saint », St-Roch → « Saint-Rok »
 - Les numéros d'adresse se lisent en toutes lettres ou sont omis
@@ -126,6 +129,12 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
   ou en toutes lettres selon l'usage du dépôt, à confirmer
 - Appliquer le lexique par mot entier, avant la génération audio,
   sans jamais modifier le texte affiché
+
+## Dans Copibus
+
+Le JSON est la source : `tools/voix/build_lexicon.py` le transforme en
+`packages/core/src/voiceLexicon.ts`, appliqué à tout ce qu'Ève dit.
+Après une correction ici, relancer le script puis les tests.
 
 ## Validation
 

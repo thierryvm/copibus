@@ -7,6 +7,8 @@
  * add a line, keep the left side as written in the TEC data.
  */
 
+import { LEXICON_TOWNS, LEXICON_WORDS } from "./voiceLexicon.ts";
+
 /**
  * Town names in capitals lose their accents in the TEC data, and some are read
  * as acronyms. Keys are the capitalised form found in the data.
@@ -37,30 +39,40 @@ const ACRONYMS: Readonly<Record<string, string>> = {
   HLP: "haut-le-pied",
   RH: "repos",
   OK: "OK",
+  AB: "A B",
 };
+
+/** "SAINT ROCH" → "Saint Roch", "ROUGE-MINIERE" → "Rouge-Minière". */
+function townCase(word: string): string {
+  const known = TOWNS[word] ?? ACRONYMS[word];
+  if (known) return known;
+  return word.toLowerCase().replace(/(^|[-\s'])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+/** The lexicon towns once written normally ("Aywaille", "La Reid"), for sentences that do not use capitals. */
+function lexiconTownWords(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [caps, said] of Object.entries(LEXICON_TOWNS)) out[TOWNS[caps] ?? caps.split(" ").map(townCase).join(" ")] = said;
+  return out;
+}
 
 /**
  * Local pronunciations a speech engine gets wrong. Each entry rewrites a whole
- * word (case-insensitive) into a spelling the engine reads correctly.
+ * word (case-insensitive) into a spelling the engine reads correctly. The
+ * lexicon (docs/voix-eve) comes last and wins.
  */
 export const PRONUNCIATIONS: Readonly<Record<string, string>> = {
-  Guillemins: "Guiyemin",
-  Aywaille: "Aïwaille",
-  Banneux: "Baneu",
-  Theux: "Teu",
   Deï: "Déi",
   Esneux: "Éneu",
-  Trooz: "Trô",
   Tilff: "Tilf",
-  Pepinster: "Pépinster",
-  Nessonvaux: "Nessonvau",
-  Dieupart: "Dieupar",
   Eglise: "Église",
   Ecole: "École",
   Etoile: "Étoile",
   Athenee: "Athénée",
   Cimetiere: "Cimetière",
   Pecherie: "Pêcherie",
+  ...lexiconTownWords(),
+  ...LEXICON_WORDS,
 };
 
 const ABBREVIATIONS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -77,13 +89,6 @@ const ABBREVIATIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b4 Bras\b/gu, "Quatre-Bras"],
 ];
 
-/** "SAINT ROCH" → "Saint Roch", "ROUGE-MINIERE" → "Rouge-Minière". */
-function townCase(word: string): string {
-  const known = TOWNS[word] ?? ACRONYMS[word];
-  if (known) return known;
-  return word.toLowerCase().replace(/(^|[-\s'])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
-}
-
 /** In Walloon place names "xh" is an aspirated h: Xhoris is said "Horis". */
 function walloonXh(text: string): string {
   return text.replace(/\bXh/g, "H").replace(/(\p{Ll})xh/gu, "$1h");
@@ -93,19 +98,19 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const DICT_CACHE = new WeakMap<object, RegExp[]>();
+const DICT_CACHE = new WeakMap<object, ReadonlyArray<readonly [RegExp, string]>>();
 
 function applyPronunciations(text: string, dict: Readonly<Record<string, string>>): string {
-  let res = DICT_CACHE.get(dict);
-  if (!res) {
-    res = Object.keys(dict).map((w) => new RegExp(`(?<![\\p{L}])${escapeRe(w)}(?![\\p{L}])`, "giu"));
-    DICT_CACHE.set(dict, res);
+  let rules = DICT_CACHE.get(dict);
+  if (!rules) {
+    // Longest first, so "Mater Deï" is said before "Deï" alone gets rewritten.
+    rules = Object.entries(dict)
+      .sort(([a], [b]) => b.length - a.length)
+      .map(([w, said]) => [new RegExp(`(?<![\\p{L}])${escapeRe(w)}(?![\\p{L}])`, "giu"), said] as const);
+    DICT_CACHE.set(dict, rules);
   }
-  const said = Object.values(dict);
   let out = text;
-  res.forEach((re, i) => {
-    out = out.replace(re, said[i] ?? "");
-  });
+  for (const [re, said] of rules) out = out.replace(re, said);
   return out;
 }
 
@@ -121,7 +126,7 @@ function spokenTowns(text: string): string {
       return ACRONYMS[run] !== undefined ? `${ACRONYMS[run]}${space ?? ""}` : whole;
     }
     if (words.every((w) => w.length < 2)) return whole;
-    const spoken = TOWNS[run] ?? words.map(townCase).join(" ");
+    const spoken = LEXICON_TOWNS[run] ?? TOWNS[run] ?? words.map((w) => LEXICON_TOWNS[w] ?? townCase(w)).join(" ");
     return space ? `${spoken}, ` : spoken;
   });
 }

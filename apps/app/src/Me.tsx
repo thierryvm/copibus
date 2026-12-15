@@ -26,6 +26,7 @@ import {
   type Network,
 } from "./data.ts";
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
+import { accountsEnabled } from "./authClient.ts";
 
 export function ImportCard({
   duties,
@@ -424,6 +425,20 @@ export function Me() {
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
       <GuideCard />
+      <nav className="me-links" aria-label="Compte et données personnelles">
+        <a className="card me-link" href="#/account">
+          <span className="toggle-label">Mon compte</span>
+          <span className="toggle-help">{accountsEnabled ? "Connexion, passkey, double authentification, profil" : "Bientôt : retrouver tes données sur un autre téléphone"}</span>
+        </a>
+        <a className="card me-link" href="#/vault">
+          <span className="toggle-label">Mon coffre</span>
+          <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>
+        </a>
+        <a className="card me-link" href="#/privacy">
+          <span className="toggle-label">Vie privée</span>
+          <span className="toggle-help">Ce que Copibus garde, où, et tes droits</span>
+        </a>
+      </nav>
       <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
       <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
 

@@ -195,8 +195,26 @@ export function ServiceCard({
   );
 }
 
+/** A TEC special day's regular sheet, when every course is identical (null otherwise). */
+export type SpecialDaySheet = (service: string) => DutyVersion | null;
+
+/** The versions of a service on a day; on a TEC special day, the regular sheet kept when its courses are identical. */
+function versionsOnDay(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult, special?: SpecialDaySheet): readonly DutyVersion[] {
+  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  if (onDay.length > 0 || day.status !== "known" || !day.special || !special) return onDay;
+  const same = special(service);
+  return same ? [same] : [];
+}
+
 /** What the sheet says once a service is picked for the date, or a version forced. */
-export function pickResult(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null, forced: DutyVersion | null) {
+export function pickResult(
+  versions: readonly DutyVersion[],
+  service: string,
+  ymd: string,
+  day: DayCodeResult | null,
+  forced: DutyVersion | null,
+  special?: SpecialDaySheet,
+) {
   if (forced) {
     return {
       ok: true,
@@ -207,7 +225,7 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
   const weekdayName = dayMonth.format(ymdToDate(ymd)).split(" ")[0] ?? "";
   // Without the TEC day type, only a version read for this exact date is sure.
   const dayKnown = day !== null && day.status === "known";
-  const onDay = dayKnown ? serviceVersionsOn(versions, service, ymd, day) : versions.filter((v) => v.service === service && v.date === ymd);
+  const onDay = dayKnown ? versionsOnDay(versions, service, ymd, day, special) : versions.filter((v) => v.service === service && v.date === ymd);
   const only = onDay[0];
   if (onDay.length === 1 && only) {
     return { ok: true, title: `Version trouvée : ${versionLabel(only).toLowerCase()}`, text: `Masque ${versionDayMask(only)}. Copibus la reprendra tout seul pour ce type de jour.` };
@@ -234,10 +252,17 @@ export function pickResult(versions: readonly DutyVersion[], service: string, ym
  * The line under a service number in the sheet: does Copibus have its sheet
  * for this very day? "✓ 08:24 → 20:20", "pas pour ce jour", "plusieurs".
  */
-export function optionHint(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null, planned: string | null): string {
+export function optionHint(
+  versions: readonly DutyVersion[],
+  service: string,
+  ymd: string,
+  day: DayCodeResult | null,
+  planned: string | null,
+  special?: SpecialDaySheet,
+): string {
   const mine = planned === service ? "planning · " : "";
   if (day === null || day.status !== "known") return `${mine}jour inconnu`;
-  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  const onDay = versionsOnDay(versions, service, ymd, day, special);
   const only = onDay[0];
   if (onDay.length === 1 && only) return `${mine}✓ ${versionHours(only) ?? "connu"}`;
   if (onDay.length > 1) return `${mine}plusieurs versions`;
@@ -245,9 +270,9 @@ export function optionHint(versions: readonly DutyVersion[], service: string, ym
 }
 
 /** The mask of the one version that runs this day ("12*45"), as on the paper sheet. */
-export function optionMask(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null): string | null {
+export function optionMask(versions: readonly DutyVersion[], service: string, ymd: string, day: DayCodeResult | null, special?: SpecialDaySheet): string | null {
   if (day === null || day.status !== "known") return null;
-  const onDay = serviceVersionsOn(versions, service, ymd, day);
+  const onDay = versionsOnDay(versions, service, ymd, day, special);
   const only = onDay[0];
   return onDay.length === 1 && only ? `${only.id.split("-").slice(1).join("-")} · ${versionDayMask(only)}` : null;
 }
@@ -260,10 +285,13 @@ export function ServiceSheet({
   onClose,
   onStorageError,
   onOpenDay,
+  special,
 }: {
   ymd: string;
   versions: readonly DutyVersion[];
   day: DayCodeResult | null;
+  /** On a TEC special day: the regular sheet of a service, when all its courses run identically. */
+  special?: SpecialDaySheet | undefined;
   onClose: () => void;
   onStorageError: (failed: boolean) => void;
   /** Shown from the week: opens that day's detail. */
@@ -285,7 +313,7 @@ export function ServiceSheet({
   // A saved id the current services no longer have counts as "Auto", as for the day screen.
   const forced = own.find((v) => v.id === savedVersionId(ymd)) ?? null;
   const forcedId = forced?.id ?? null;
-  const result = chosen === null ? null : pickResult(versions, chosen, ymd, day, forced);
+  const result = chosen === null ? null : pickResult(versions, chosen, ymd, day, forced, special);
   return (
     <dialog
       ref={ref}
@@ -318,8 +346,8 @@ export function ServiceSheet({
               onClick={() => onStorageError(!saveDayService(ymd, s))}
             >
               <span>{s}</span>
-              <span className="sheet-opt-sub">{optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null)}</span>
-              {optionMask(versions, s, ymd, day) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day)}</span>}
+              <span className="sheet-opt-sub">{optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null, special)}</span>
+              {optionMask(versions, s, ymd, day, special) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day, special)}</span>}
             </button>
           ))}
           <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={chosen === null} onClick={() => onStorageError(!saveDayService(ymd, null))}>
@@ -368,6 +396,9 @@ export function ServiceSheet({
             Voir le détail de ce jour
           </button>
         )}
+        <a className="sheet-lines" href="#/discover" onClick={() => ref.current?.close()}>
+          Découvrir n'importe quel service, sans changer ce jour
+        </a>
         <a className="sheet-lines" href="#/lines" onClick={() => ref.current?.close()}>
           Ou lancer une ligne seule, n'importe quel jour
         </a>

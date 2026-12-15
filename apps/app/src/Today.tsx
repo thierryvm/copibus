@@ -14,6 +14,7 @@ import {
   headingAlong,
   parseServiceTime,
   planDutyDay,
+  versionDayMask,
   previousServiceDate,
   stopLabel,
   streetViewUrl,
@@ -53,6 +54,7 @@ import {
   currentStepIndex,
   peekRequestedDay,
   savedVersionId,
+  specialDaySheet,
   useDayChoices,
   useDuties,
   useNetwork,
@@ -315,7 +317,18 @@ function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
  * One service version on a date, step by step. `matches` are its courses
  * found in the TEC timetable (see `courseMatches`).
  */
-function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: readonly (CourseMatch | null)[]; ymd: string }) {
+export function DutySheet({
+  version,
+  matches,
+  ymd,
+  discover = false,
+}: {
+  version: DutyVersion;
+  matches: readonly (CourseMatch | null)[];
+  ymd: string;
+  /** Discovery: the route is watched in simulation first, nothing of the driver's day changes. */
+  discover?: boolean;
+}) {
   // The driver's own corrections (film, platform, note) lie over the sheet.
   const fixTick = useCorrections();
   const fixes = useMemo(() => readCorrections(version.id, version.entries),
@@ -324,7 +337,7 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
     [version, fixTick]);
   const entries = useMemo(() => applyCorrections(version.entries, fixes), [version, fixes]);
   const changes = useMemo(() => new Map(vehicleChanges(entries).map((c) => [c.index, c])), [entries]);
-  const [driving, setDriving] = useState(false);
+  const [driving, setDriving] = useState<false | "road" | "sim">(false);
   // One step open at a time: the one under way today, the first one otherwise.
   // It follows the clock until the driver opens or closes a step himself.
   const [open, setOpen] = useState<number | null>(() => stepNow(entries, ymd));
@@ -528,21 +541,43 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
     <div className="card duty">
       {legs.length > 0 && (
         <div className="day-gpx">
-          <PrepareDay key={`${ymd}:${version.id}`} legs={legs} ymd={ymd} slot={preparedSlot(version.service, version.id)} />
+          {/* Discovery is a look, not a day to drive: nothing is downloaded for it behind the driver's back. */}
+          {!discover && <PrepareDay key={`${ymd}:${version.id}`} legs={legs} ymd={ymd} slot={preparedSlot(version.service, version.id)} />}
+          {discover && (
+            <button
+              type="button"
+              className="btn btn-big btn-go"
+              onClick={() => {
+                // Speaking inside the tap unlocks speech on iOS for the whole simulation.
+                sayNow(`Simulation du service ${version.service}.`);
+                setDriving("sim");
+              }}
+            >
+              ▶ Visionner le parcours
+            </button>
+          )}
+          {discover && (
+            <p className="muted small">
+              Le bus roule tout seul sur la carte, course après course, à vide compris, et Ève annonce tout comme en vrai. Touche la
+              vitesse en haut à droite pour accélérer ; « Suivant » saute à l'étape suivante.
+            </p>
+          )}
           <button
             type="button"
-            className="btn btn-big btn-go"
+            className={`btn btn-big${discover ? " btn-ghost" : " btn-go"}`}
             onClick={() => {
               // Speaking inside the tap unlocks speech on iOS for the whole drive.
               sayNow("C'est parti.");
-              setDriving(true);
+              setDriving("road");
             }}
           >
-            C'est parti
+            {discover ? "Guider pour de vrai (GPS)" : "C'est parti"}
           </button>
-          <p className="muted small">
-            Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
-          </p>
+          {!discover && (
+            <p className="muted small">
+              Mode conduite : la carte suit le bus et une voix annonce les arrêts. Garde l'écran allumé, téléphone branché.
+            </p>
+          )}
           <details className="more more-gpx">
             <summary>Fichier GPX pour une autre appli (OsmAnd, Organic Maps)</summary>
             <button
@@ -564,11 +599,11 @@ function DutySheet({ version, matches, ymd }: { version: DutyVersion; matches: r
           </details>
         </div>
       )}
-      <h2 className="eyebrow eyebrow-plain steps-title">Ma journée, étape par étape</h2>
+      <h2 className="eyebrow eyebrow-plain steps-title">{discover ? "La journée" : "Ma journée"}, étape par étape</h2>
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">
@@ -614,7 +649,7 @@ export function Today() {
 
   const plan: DutyPlan | null =
     duties.state === "ok" && chosen !== null && network.state === "ok"
-      ? planDutyDay(duties.versions, chosen, ymd, network.services, REGION, feedCovers(network.source, ymd), pickedVersion?.id ?? null)
+      ? planDutyDay(duties.versions, chosen, ymd, network.services, REGION, feedCovers(network.source, ymd), pickedVersion?.id ?? null, network.packages)
       : null;
   const ready = plan?.status === "ready" ? plan : null;
   const matches = ready && network.state === "ok" ? cachedCourseMatches(ready.version, network.packages, ready.timetableYmd) : null;
@@ -665,6 +700,17 @@ export function Today() {
       const { version, timetableYmd } = ready;
       body = (
         <>
+          {ready.specialDay && (
+            <div className="card note" role="status">
+              <p>
+                <strong>Jour spécial au TEC</strong>
+              </p>
+              <p>
+                Le TEC publie un horaire spécial ce jour-là, mais chaque course de ta feuille ({versionDayMask(version)}) y roule à la même
+                minute : Copibus la garde. En cas de doute, fie-toi à la feuille du dépôt.
+              </p>
+            </div>
+          )}
           {timetableYmd !== ymd && (
             <div className="card note" role="status">
               <p>
@@ -732,8 +778,18 @@ export function Today() {
               </p>
             </div>
           )}
+          <a className="discover-link" href="#/discover">
+            Découvrir un autre service (simulation)
+          </a>
           {sheetOpen && (
-            <ServiceSheet ymd={ymd} versions={duties.versions} day={day} onClose={() => setSheetOpen(false)} onStorageError={setStorageError} />
+            <ServiceSheet
+              ymd={ymd}
+              versions={duties.versions}
+              day={day}
+              special={network.state === "ok" ? specialDaySheet(duties.versions, ymd, network) : undefined}
+              onClose={() => setSheetOpen(false)}
+              onStorageError={setStorageError}
+            />
           )}
           {status !== "missing" && body}
         </>

@@ -147,7 +147,7 @@ function DepotChoice({ current, onChoose }: { current: string; onChoose: (id: st
 }
 
 /** How a known version compares with the TEC timetable, on the nearest date it runs. */
-function versionStatus(version: DutyVersion, network: Network, todayYmd: string): DayStatus {
+export function versionStatus(version: DutyVersion, network: Network, todayYmd: string): DayStatus {
   if (network.state !== "ok") return dayStatus(version.service, network.state, null, null);
   const ymd = timetableDateFor(version, network.services, todayYmd, REGION);
   if (ymd === null) return "check";
@@ -451,13 +451,15 @@ export function Me() {
           {[...duties.versions].sort((a, b) => a.service.localeCompare(b.service)).map((v) => {
             const status = versionStatus(v, network, todayYmd);
             return (
-              <li key={v.id} className="me-row">
-                <span className="wk-svc">{v.service}</span>
-                <span className="me-row-text">
-                  <span>{v.date ? `Le ${formatYmd(v.date)}` : versionLabel(v)}</span>
-                  <span className="mask-text">{versionDayMask(v)}</span>
-                </span>
-                <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
+              <li key={v.id}>
+                <a className="me-row discover-row" href={`#/discover?v=${encodeURIComponent(v.id)}`} aria-label={`Découvrir le service ${v.service}, ${v.date ? `le ${formatYmd(v.date)}` : versionLabel(v)}`}>
+                  <span className="wk-svc">{v.service}</span>
+                  <span className="me-row-text">
+                    <span>{v.date ? `Le ${formatYmd(v.date)}` : versionLabel(v)}</span>
+                    <span className="mask-text">{versionDayMask(v)}</span>
+                  </span>
+                  <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
+                </a>
               </li>
             );
           })}
@@ -466,7 +468,7 @@ export function Me() {
         <p className="muted">Aucun service chargé.</p>
       )}
       <p className="muted small">
-        Une version manque ? Photographie la feuille au dépôt : chaque type de jour (semaine, mercredi, dimanche, vacances) a sa propre
+        Touche un service pour le découvrir et le visionner en simulation. Une version manque ? Photographie la feuille au dépôt : chaque type de jour (semaine, mercredi, dimanche, vacances) a sa propre
         version, Copibus n'en devine jamais.
       </p>
 

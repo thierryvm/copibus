@@ -2,7 +2,7 @@
 // invented service, places, vehicle and courses (ported from the spike).
 import { describe, expect, it } from "vitest";
 import { parseDutyFile } from "./dutyFile.ts";
-import { cleanPlace, mergeScreens, parseScreen, readMask, scanDays, scanToVersion, splitServiceCode, suggestDayCode } from "./planningScan.ts";
+import { cleanPlace, mergeScreens, parseScreen, readMask, scanDays, scanToVersion, splitServiceCode, suggestDayCode, unresolvedTasks } from "./planningScan.ts";
 
 // Screen 1: no status bar, service code, place on the next line, "00/10"
 // read for "00:10", the place wraps on two lines.
@@ -168,9 +168,11 @@ describe("mergeScreens", () => {
       ["05:10", "Villeneuve.Dépôt", "task", "HLP", 5, "900001", null, null],
       ["05:15", "Villeneuve.Place", "task", "COM", 30, "900001", "12-3", 5],
       ["05:45", "Bourg.Bourg, Grand Place Quai A", "break", null, 7, null, null, null],
-      ["05:52", "Bourg.Bourg, Grand Place Quai A", "task", "COM", 20, null, null, null],
+      // The top of screen 3 is the end of this card: its vehicle, course and Obs box.
+      ["05:52", "Bourg.Bourg, Grand Place Quai A", "task", "COM", 20, "900001", "12-4", 6],
       ["06:12", "Villeneuve.Dépôt", "task", "COM", 5, null, null, null],
-      ["06:17", null, "break", null, 340, null, null, null],
+      // No place printed on this break row: it stays where the bus stood.
+      ["06:17", "Villeneuve.Dépôt", "break", null, 340, null, null, null],
       ["11:57", "Villeneuve.Dépôt", "end", null, null, null, null, null],
     ]);
   });
@@ -187,6 +189,23 @@ describe("mergeScreens", () => {
   it("flags a day that does not start at the depot", () => {
     const day = mergeScreens([SCREEN_2].map(parseScreen));
     expect(day.checks.some((c) => c.includes("hors du dépôt"))).toBe(true);
+  });
+  it("gives a card cut between two screens its end, even when the vehicle label scrolled away", () => {
+    const top = "MON PLANNING\n997 NVo\n05:00 © Villeneuve.DB&épôot\nType Ligne\nCOM T900Z\nDurée\n00:10\n05:10 O Villeneuve.Place\nType Ligne\nCOM T900Z\nDurée\n00:30\nVéhicule\n";
+    const bottom = "12:34\nMON PLANNING\n900002\nNuméro de course\n12-7\nObs : 9|12345\n05:40 , Bourg.Bourg, Grand\nPlace Quai A\nCoupure\n";
+    const next = "MON PLANNING\nCoupure\n15 mn\n05:55 O Bourg.Bourg, Grand\nPlace Quai A\nType Ligne\nHLP T900Z\nDurée\n00:05\nVéhicule\n900002\n06:00 O Villeneuve.Dépôt\n—\n";
+    const day = mergeScreens([top, bottom, next].map(parseScreen));
+    expect(day.service).toBe("997 NV0");
+    expect(day.tasks.map((t) => [t.start, t.place, t.kind, t.durationMin, t.vehicle, t.course, t.mask])).toEqual([
+      ["05:00", "Villeneuve.Dépôt", "task", 10, null, null, null],
+      ["05:10", "Villeneuve.Place", "task", 30, "900002", "12-7", "12345**"],
+      ["05:40", "Bourg.Bourg, Grand Place Quai A", "break", 15, null, null, null],
+      ["05:55", "Bourg.Bourg, Grand Place Quai A", "task", 5, "900002", null, null],
+      ["06:00", "Villeneuve.Dépôt", "end", null, null, null, null],
+    ]);
+    expect(day.checks).toEqual([]);
+    // Taking the service at the depot is a COM task with no course: nothing left to settle.
+    expect(unresolvedTasks(day)).toEqual([]);
   });
   it("counts past midnight like GTFS", () => {
     const late = "MON PLANNING\n998 XX\n23:50 © Villeneuve.Dépôt\nType\nLigne\nCOM\nT900Z\nDurée\n00:30\n00:20 O Villeneuve.DBépôt\n—\n";

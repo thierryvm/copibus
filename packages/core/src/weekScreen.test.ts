@@ -38,6 +38,8 @@ describe("week screen", () => {
   it("drops a day whose weekday does not match its date, and reads across the new year", () => {
     expect(parseWeekScreens(["lundi 13 décembre 201 08:24 20:20"], "20261213")).toEqual([]);
     expect(parseWeekScreens(["vendredi 1 janvier RH"], "20261230")).toEqual([{ ymd: "20270101", off: "RH" }]);
+    // A public holiday off keeps its number.
+    expect(parseWeekScreens(["vendredi 1 janvier | JF12"], "20261230")).toEqual([{ ymd: "20270101", off: "JF12" }]);
   });
 
   it("keeps the latest screenshot when two show the same day", () => {

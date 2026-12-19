@@ -26,6 +26,18 @@ export const MAX_FILE_BYTES = 512 * 1024;
 /** TEC Liège-Verviers region, the one the Banneux depot belongs to. */
 export const REGION = "L";
 
+/** Ids of imported versions the driver saved as updates of the sheet: they win over the shipped ones. */
+export const DUTY_UPDATES_KEY = "copibus.duties.updates";
+
+export function readUpdates(): string[] {
+  try {
+    const list: unknown = JSON.parse(readStorage(DUTY_UPDATES_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export function readStorage(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -115,15 +127,20 @@ export interface CombinedDuties {
  * both could apply on the same date (that would make the day ambiguous). An
  * import only adds what the shipped file lacks. Before this, an old import hid
  * every service shipped later. An unreadable import never hides the shipped
- * duties.
+ * duties. Only a version the driver saved as an update of the sheet ("C'est une
+ * mise à jour", its id in `updates`) replaces the shipped one.
  */
-export function combineDuties(imported: Duties, bundled: Duties): CombinedDuties {
+export function combineDuties(imported: Duties, bundled: Duties, updates: readonly string[] = []): CombinedDuties {
   if (imported.state !== "ok") {
     const importInvalid = imported.state === "invalid";
     return { duties: importInvalid && bundled.state !== "ok" ? imported : bundled, added: 0, importInvalid, standalone: false };
   }
   if (bundled.state !== "ok") return { duties: imported, added: 0, importInvalid: false, standalone: true };
-  const shipped = bundled.versions;
+  // A scan the driver marked as an update of the sheet replaces the shipped version it clashes with.
+  const newer = imported.versions.filter((v) => updates.includes(v.id));
+  const shipped = bundled.versions.filter(
+    (s) => !newer.some((v) => (s.service === v.service && s.id === v.id && versionDepot(s) === versionDepot(v)) || versionsOverlap(s, v)),
+  );
   const extra = imported.versions.filter(
     (v) =>
       // Same id replaces only within one depot: another depot's sheet keeps its own version.
@@ -150,7 +167,7 @@ export function useDuties() {
   }, []);
   const [fromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
   const { duties, added, importInvalid, standalone } = useMemo(() => {
-    const combined = combineDuties(parseStored(raw), parseStored(bundled ?? null));
+    const combined = combineDuties(parseStored(raw), parseStored(bundled ?? null), readUpdates());
     if (combined.duties.state !== "ok") return combined;
     // A sheet printed for both depots: the driver sees only the one of the depot they start from.
     const versions = versionsForDepot(combined.duties.versions, fromSprimont ? "Sprimont" : "Banneux");

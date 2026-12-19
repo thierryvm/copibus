@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseVoice, naturalPhrasing, prosody, rankVoices, voiceLabel, voiceScore, withSmile, SMILE_CHANCE } from "./voiceStyle.ts";
+import { chooseVoice, voiceGender, naturalPhrasing, prosody, rankVoices, voiceLabel, voiceScore, withSmile, SMILE_CHANCE } from "./voiceStyle.ts";
 
 const v = (name: string, lang: string, extra: { voiceURI?: string; localService?: boolean } = {}) => ({ name, lang, ...extra });
 
@@ -14,9 +14,17 @@ describe("rankVoices", () => {
     ];
     expect(rankVoices(voices).map((x) => x.name)).toEqual([
       "Microsoft Charline Online (Natural) - French (Belgium)",
-      "Thomas",
       "Amélie",
+      "Thomas",
     ]);
+  });
+
+  it("puts any woman's voice before a man's, even a better-sounding one", () => {
+    const iphone = [v("Thomas", "fr-FR"), v("Daniel (Enhanced)", "fr-FR"), v("Amélie", "fr-CA"), v("Marie", "fr-FR")];
+    expect(rankVoices(iphone).map((x) => x.name)).toEqual(["Marie", "Amélie", "Daniel (Enhanced)", "Thomas"]);
+    expect(voiceGender(v("Google français", "fr-FR"))).toBe("female");
+    expect(voiceGender(v("Microsoft Henri Online (Natural) - French (France)", "fr-FR"))).toBe("male");
+    expect(voiceGender(v("fr-fr-x-frc-local", "fr-FR"))).toBe("unknown");
   });
 
   it("prefers Belgian French, then France, at equal quality", () => {
@@ -41,9 +49,12 @@ describe("chooseVoice", () => {
   it("keeps the driver's choice when the device has it", () => {
     expect(chooseVoice([thomas, amelie], "amelie")).toBe(amelie);
   });
-  it("falls back to the best voice when the choice is gone", () => {
-    expect(chooseVoice([thomas, amelie], "aude")).toBe(thomas);
-    expect(chooseVoice([thomas, amelie], null)).toBe(thomas);
+  it("falls back to a woman's voice when the choice is gone: Ève is a woman", () => {
+    expect(chooseVoice([thomas, amelie], "aude")).toBe(amelie);
+    expect(chooseVoice([thomas, amelie], null)).toBe(amelie);
+  });
+  it("keeps a man's voice only when the driver chose it", () => {
+    expect(chooseVoice([thomas, amelie], "thomas")).toBe(thomas);
   });
   it("never keeps a chosen voice that is not French", () => {
     expect(chooseVoice([thomas, v("Samantha", "en-US", { voiceURI: "sam" })], "sam")).toBe(thomas);
@@ -53,9 +64,9 @@ describe("chooseVoice", () => {
 describe("voiceLabel", () => {
   it("says where the voice is from and whether it needs the network", () => {
     expect(voiceLabel(v("Microsoft Charline Online (Natural) - French (Belgium)", "fr-BE", { localService: false }))).toBe(
-      "Charline Online (Belgique, naturelle, en ligne)",
+      "Charline Online (Belgique, femme, naturelle, en ligne)",
     );
-    expect(voiceLabel(v("Thomas", "fr-FR"))).toBe("Thomas (France)");
+    expect(voiceLabel(v("Thomas", "fr-FR"))).toBe("Thomas (France, homme)");
   });
 });
 

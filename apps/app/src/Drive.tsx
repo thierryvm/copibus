@@ -53,10 +53,11 @@ import {
   type Connection,
   type TurnManeuver,
   displayStopName,
+  driveMood,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
-import { sayAfter as say, sayNow } from "./Mascot.tsx";
+import { EveAvatar, sayAfter as say, sayNow, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
@@ -366,6 +367,7 @@ export default function Drive({
   const [pausedSpeed, setPausedSpeed] = useState<number | null>(null);
   const [manual, setManual] = useState<number | null>(startAt ?? null);
   const [muted, setMuted] = useState(false);
+  const eveSpeaking = useEveSpeaking();
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
   const [menu, setMenu] = useState(false);
@@ -1109,9 +1111,17 @@ export default function Drive({
         )}
         <div className="drive-eve">
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
-          <span className="drive-eve-face" aria-hidden="true">
-            <img src="/mascotte/parle.jpg" alt="" draggable={false} />
-          </span>
+          <EveAvatar
+            className="drive-eve-face"
+            mood={driveMood({
+              speaking: muted ? null : eveSpeaking,
+              offRoute,
+              lateMinutes: livePunct?.kind === "late" ? livePunct.minutes : 0,
+              connectionNear: nearConnections.length > 0,
+              preparing: prep.state.status === "running",
+              step: before ? "before" : step.kind,
+            })}
+          />
           <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
         </div>
       </section>

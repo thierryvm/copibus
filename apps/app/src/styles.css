@@ -408,7 +408,14 @@ h2, h3 { font-family: var(--font-display); }
   border: 2px solid var(--accent); background: var(--surface-2);
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.drive-eve-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.eve-avatar { position: relative; display: block; }
+.eve-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Driving: the face changes, but nothing flashes or loops for long (no distraction). */
+.drive-eve-face .eve-eyes { animation-duration: 14s; }
+.drive-eve-face.s-alerte .eve-sg-alerte { animation: eve-flash 0.8s ease-in-out 2; }
+.drive-eve-face .eve-sign > * { animation-iteration-count: 3; }
+.drive-eve-face { transition: border-color 0.4s, box-shadow 0.4s; }
+.drive-eve-face.s-alerte { border-color: var(--warn); box-shadow: 0 0 14px color-mix(in srgb, var(--warn) 45%, transparent); }
 .drive-eve-line { margin: 0; font-size: 1rem; line-height: 1.3; color: var(--sub); overflow-wrap: anywhere; }
 .drive-eve-line strong { color: var(--accent); }
 

@@ -176,6 +176,8 @@ h2, h3 { font-family: var(--font-display); }
 /* Talking in any mood (a joke is said with a happy face): the mouth moves. */
 .eve-talking .eve-ms { opacity: 0; }
 .eve-talking .eve-mo { opacity: 1; }
+/* An alert keeps its own worried mouth, even while spoken. */
+.eve-talking.s-alerte .eve-mo { opacity: 0; }
 .eve-talking.s-encourage .eve-sg-encourage { animation-iteration-count: infinite; }
 /* Each change of expression: a small pop, so it is noticed at a glance. */
 .eve-swap { position: absolute; inset: 0; display: block; animation: eve-swap 0.35s ease-out; }

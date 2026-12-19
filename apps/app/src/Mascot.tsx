@@ -315,8 +315,9 @@ export function Mascot() {
   const [status, setStatus] = useState("");
   const voice = useEveSpeaking();
   const shown: MascotState = state === "repos" ? idleMood(voice) : state;
-  // The mouth moves whenever she speaks, happy or not.
-  const talking = shown === "parle" || (state === "repos" && voice !== null);
+  // The greeting is said in her happy face; the mouth moves whenever she speaks.
+  const [greeting, setGreeting] = useState(false);
+  const talking = shown === "parle" || greeting || (state === "repos" && voice !== null);
   const { mouthRef, nudge } = useBabble(talking);
   const alertRef = useRef<number | undefined>(undefined);
   const watchdogRef = useRef<number | undefined>(undefined);
@@ -333,6 +334,7 @@ export function Mascot() {
   /** Ends the utterance in flight, if any; `failed` reports it as an error. */
   const finish = (failed: boolean) => {
     currentRef.current = null;
+    setGreeting(false);
     window.clearTimeout(watchdogRef.current);
     if (failed) showAlert(`${NAME} n'a pas pu parler sur cet appareil.`);
     else setState("repos");
@@ -387,7 +389,9 @@ export function Mascot() {
     utterance.pitch = pitch;
     const mine = () => currentRef.current === utterance;
     utterance.onstart = () => {
-      if (mine()) setState("parle");
+      if (!mine()) return;
+      setState("encourage");
+      setGreeting(true);
     };
     utterance.onboundary = () => {
       if (mine()) nudge();
@@ -416,7 +420,7 @@ export function Mascot() {
         type="button"
         className={`mascot s-${shown}${talking ? " eve-talking" : ""}`}
         aria-label={`${NAME}, assistante vocale`}
-        aria-pressed={state === "parle"}
+        aria-pressed={greeting}
         onClick={onClick}
       >
         <span className="frame">

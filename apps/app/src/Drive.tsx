@@ -844,7 +844,9 @@ export default function Drive({
   // driver chose (Moi). Never near a stop, a turn or a connection, off route,
   // while she talks, or just before leaving again (see chatMoment).
   const chatRef = useRef<{ at: number; recent: string[] }>({ at: 0, recent: [] });
-  const turnAhead = turnAlong !== null && (turns ?? []).some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600);
+  // Where the bus is unknown (no GPS, a vague fix), a turn may be near: Ève keeps quiet.
+  const turnAhead =
+    turnAlong === null ? (turns?.length ?? 0) > 0 || step?.kind === "course" : turns?.some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600) === true;
   const chatStep = before ? "before" : (step?.kind ?? "end");
   const nextDeparture = step?.kind === "transfer" ? step.to.departure : step?.kind === "depot" ? step.end : null;
   useEffect(() => {

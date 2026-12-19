@@ -47,6 +47,19 @@ describe("versionDifferences", () => {
   });
 });
 
+describe("versionDifferences, edge cases", () => {
+  it("keeps two tasks starting at the same minute", () => {
+    const extra: DutyVersion["entries"] = [{ start: "06:23", kind: "HLP", place: "Sprimont", vehicle: null }];
+    const known: DutyVersion = { ...v203("203-NSA"), entries: [...extra, ...v203("203-NSA").entries] };
+    expect(versionDifferences(known, v203("203-NSA"))).toHaveLength(1);
+  });
+  it("sees a change of days even with the same tasks", () => {
+    const read: DutyVersion = { ...v203("203-NSA"), days: [1, 2, 4] };
+    expect(versionDifferences(v203("203-NSA"), read)[0]).toMatch(/^Jours/);
+    expect(scanImpact(null, file(v203("203-NSA")), read).identical).toBe(false);
+  });
+});
+
 describe("scanImpact", () => {
   it("says a reading identical to the catalogue has nothing to save", () => {
     const impact = scanImpact(null, file(v203("203-NSA")), v203("203-NSA"));
@@ -81,6 +94,18 @@ describe("storeScannedVersion and undoLastScan", () => {
     expect(storeScannedVersion(v203("203-NSA")).ok).toBe(true);
     expect(undoLastScan()).toBeNull();
     expect(window.localStorage.getItem(DUTIES_KEY)).toBeNull();
+  });
+  it("leaves nothing half-saved when the phone refuses to write the update list", () => {
+    const before = addToImport(null, v203("203-NSA"));
+    store.set(DUTIES_KEY, before);
+    const setItem = window.localStorage.setItem.bind(window.localStorage);
+    window.localStorage.setItem = (k: string, val: string) => {
+      if (k === "copibus.duties.updates") throw new Error("quota");
+      setItem(k, val);
+    };
+    expect(storeScannedVersion(v203("203-NSA", "65-11"), { update: true, bundled: file(v203("203-NSA")) })).toEqual({ ok: false, reason: "refused" });
+    expect(store.get(DUTIES_KEY)).toBe(before);
+    expect(readUpdates()).toEqual([]);
   });
   it("never overwrites an unreadable file", () => {
     window.localStorage.setItem(DUTIES_KEY, "{broken");

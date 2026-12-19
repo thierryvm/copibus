@@ -44,18 +44,40 @@ function describe(e: DutyEntry): string {
  */
 export function versionDifferences(known: DutyVersion, read: DutyVersion): string[] {
   const out: string[] = [];
-  const byStart = (v: DutyVersion) => new Map(v.entries.map((e) => [e.start, e]));
+  if (versionDayMask(known) !== versionDayMask(read) || known.dayCode !== read.dayCode) {
+    out.push(`Jours : masque ${versionDayMask(known)} (${known.dayCode}) connu, ${versionDayMask(read)} (${read.dayCode}) lu.`);
+  }
+  if ((known.validFrom ?? "") !== (read.validFrom ?? "") || (known.validTo ?? "") !== (read.validTo ?? "") || (known.date ?? "") !== (read.date ?? "")) {
+    out.push("Période de validité différente.");
+  }
+  // Several tasks can start at the same minute: keep them all, in order.
+  const byStart = (v: DutyVersion) => {
+    const map = new Map<string, DutyEntry[]>();
+    for (const e of v.entries) map.set(e.start, [...(map.get(e.start) ?? []), e]);
+    return map;
+  };
   const a = byStart(known);
   const b = byStart(read);
   const starts = [...new Set([...a.keys(), ...b.keys()])].sort((x, y) => x.localeCompare(y));
   for (const start of starts) {
-    const k = a.get(start);
-    const r = b.get(start);
-    if (k && !r) out.push(`${start} : ${describe(k)} manque dans la lecture.`);
-    else if (r && !k) out.push(`${start} : ${describe(r)} en plus dans la lecture.`);
-    else if (k && r) {
-      if (k.kind !== r.kind) out.push(`${start} : ${KIND[k.kind]} dans la version connue, ${KIND[r.kind]} dans la lecture.`);
-      else if ((k.course ?? "") !== (r.course ?? "")) out.push(`${start} : course ${k.course ?? "aucune"} connue, ${r.course ?? "aucune"} lue.`);
+    // Tasks that agree are set aside first; what is left is paired in order.
+    const same = (k: DutyEntry, r: DutyEntry) => k.kind === r.kind && (k.course ?? "") === (r.course ?? "");
+    const rs = [...(b.get(start) ?? [])];
+    const ks = (a.get(start) ?? []).filter((k) => {
+      const i = rs.findIndex((r) => same(k, r));
+      if (i < 0) return true;
+      rs.splice(i, 1);
+      return false;
+    });
+    for (let i = 0; i < Math.max(ks.length, rs.length); i++) {
+      const k = ks[i];
+      const r = rs[i];
+      if (k && !r) out.push(`${start} : ${describe(k)} manque dans la lecture.`);
+      else if (r && !k) out.push(`${start} : ${describe(r)} en plus dans la lecture.`);
+      else if (k && r) {
+        if (k.kind !== r.kind) out.push(`${start} : ${KIND[k.kind]} dans la version connue, ${KIND[r.kind]} dans la lecture.`);
+        else if ((k.course ?? "") !== (r.course ?? "")) out.push(`${start} : course ${k.course ?? "aucune"} connue, ${r.course ?? "aucune"} lue.`);
+      }
     }
   }
   return out;
@@ -135,9 +157,19 @@ export function storeScannedVersion(version: DutyVersion, options: { update?: bo
   if (options.update) updates.push(version.id);
   const undo = JSON.stringify({ duties: stored, updates: updatesBefore });
   if (!writeStorage(DUTIES_UNDO_KEY, undo)) return { ok: false, reason: "refused" };
+  // The file first, then the update list; a failed write puts everything back.
+  if (!writeStorage(DUTIES_KEY, next)) {
+    writeStorage(DUTIES_UNDO_KEY, null);
+    return { ok: false, reason: "refused" };
+  }
+  if (!writeStorage(DUTY_UPDATES_KEY, updates.length > 0 ? JSON.stringify(updates) : null)) {
+    writeStorage(DUTIES_KEY, stored);
+    writeStorage(DUTY_UPDATES_KEY, updatesBefore);
+    writeStorage(DUTIES_UNDO_KEY, null);
+    return { ok: false, reason: "refused" };
+  }
+  // The history is a bonus: a full phone must not block the save.
   if (gone.length > 0) writeStorage(DUTIES_HISTORY_KEY, JSON.stringify([...gone, ...readHistory()].slice(0, HISTORY_MAX)));
-  if (!writeStorage(DUTY_UPDATES_KEY, updates.length > 0 ? JSON.stringify(updates) : null)) return { ok: false, reason: "refused" };
-  if (!writeStorage(DUTIES_KEY, next)) return { ok: false, reason: "refused" };
   return { ok: true, next };
 }
 

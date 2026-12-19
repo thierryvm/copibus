@@ -14,6 +14,13 @@ export interface TurnManeuver {
   street: string | null;
   /** Roundabout exit number (type 26 only). */
   exit?: number;
+  /** The whole action in the driver's own words, said as is (school U-turns). */
+  say?: string;
+  /**
+   * A driving tip for a hard spot (a tight hairpin), said once, after the
+   * maneuver's first call; the second call stays short.
+   */
+  tip?: string;
 }
 
 /** First call: "Dans 300 mètres, …". */
@@ -45,12 +52,20 @@ const OTHERS: Record<number, string> = {
   24: "garde la gauche",
 };
 
+/**
+ * Not a Valhalla type: a U-turn read from the GTFS shape (see turnaround.ts).
+ * Valhalla's own U-turns (12, 13) stay silent: on a map-matched trace they are
+ * mostly GPS-shape noise.
+ */
+export const TURNAROUND = 100;
+
 function ordinal(n: number): string {
   return n === 1 ? "1re" : `${n}e`;
 }
 
 /** The action alone, without the street: null for maneuvers the driver need not hear. */
 function action(m: TurnManeuver): string | null {
+  if (m.type === TURNAROUND) return "fais demi-tour";
   if (m.type === 26) {
     return m.exit && m.exit > 0 ? `au rond-point, prends la ${ordinal(m.exit)} sortie` : "entre dans le rond-point";
   }
@@ -64,10 +79,13 @@ export function isAnnounced(m: TurnManeuver): boolean {
 
 /** "tourne à droite sur Rue de Liège", "au rond-point, prends la 2e sortie vers N30". */
 export function maneuverPhrase(m: TurnManeuver): string | null {
+  if (m.type === TURNAROUND && m.say) return m.say;
   const a = action(m);
   if (!a) return null;
   const street = m.street?.trim();
   if (!street) return a;
+  // For a U-turn, `street` names the stop served just before turning back.
+  if (m.type === TURNAROUND) return `${a} après l'arrêt ${street}`;
   return `${a}${TURNS[m.type] ? " sur" : " vers"} ${street}`;
 }
 
@@ -127,9 +145,11 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
       const j = chainedAfter(maneuvers, i);
       const next = j === null ? undefined : maneuvers[j];
       const then = next ? maneuverPhrase(next) : null;
+      // The far call carries the tip; when it was skipped, the near call does.
+      const tip = m.tip && !said.has(`${i}:far`) ? ` ${m.tip}` : "";
       return {
         key,
-        text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.`,
+        text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.${tip}`,
         covers: then && j !== null ? [`${j}:far`, `${j}:near`] : [],
       };
     }
@@ -138,7 +158,7 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
     if (said.has(key)) continue;
     // Close behind another turn: it is called with that one ("…, puis …"), not on its own.
     if (chainedBefore(maneuvers, i)) continue;
-    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.`, covers: [] };
+    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.${m.tip ? ` ${m.tip}` : ""}`, covers: [] };
   }
   return null;
 }

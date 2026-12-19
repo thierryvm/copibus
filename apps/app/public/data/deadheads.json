@@ -3270,113 +3270,121 @@
   "gs:tec:LNEec--2>gs:tec:LAYgare1": {
    "from": "gs:tec:LNEec--2",
    "to": "gs:tec:LAYgare1",
-   "status": "computed",
-   "note": null,
-   "polyline": "k~{m_By}a}IZZjJdDhJvCfKlB|SyCzTsC~G}DhCwCbCcBnMeEpIiA|GcAtHo@rD]lJ}@`E}BlCeE~CwJ|D}LtCyGTg@pLyQnNmTjDkElv@sjArGvJbEpGzEdHnp@jaAbS~Yt@dA|I|MpDpFxFtIlAdBNTlXn`@jMhRjc@rq@lhBrkCfGjLhEtKlDrHnAvBpApAdApAfCz@nAP`Iv@pBl@fCvBpB|C~@pCt@lD~RviAh@`EP`D?~ASdC{AbFkE~MgB|Ha@xGYnHMtJWlJqAlRqEje@oA~K{BvI_Ubm@eHxQmh@xlAqAbCkS`_@}N`XwClGmG~S{BxJ_@|Q|ArVlItWtM|TvBfErClElDnFpApBRXlBjBdMvTh@~@fKv_@pJjg@~BvXzBvYz@joATdy@?rMx@n]`Dxd@rE|i@nF`o@pApHxBxD~PhInArAnAlCfChKhs@zoChI`f@|Ctd@vBll@qBzdAi@hS_D`s@oF|t@{LteAmN|u@qJj`@kH~TgZlm@aNlWkj@f|@g~@xmAkeA~tA{JbO}JzOcItQkGhReAnF}DfTeChWgAzTG`[hB`v@pAji@j@dVl@tShFpvBzCSlBv@|HlJrMnOhVtT`MxFtJtDxXlIfp@hO|KjAzLpAfQXnBM|F_@xXgF|UwIjTcLrk@}_@tp@id@vJeFvNkEl`@_Fx[aFf`A_Odl@iIp\\sFrGkBlCsAjF_GrF{IvLqXbCsEnDcEdDwCtDkBlD{AhFQbFn@~DnAfFvBdHdEdX|TdFzBnIdD`RzFpS~EjJ|AvHlAvInA|FhBtDlBbDjC`CfCtA~BnBfEnAxDxAlGjBpKnA`KrBtO`BpUr@dPlAff@f@bMnAdOdBfLzBtIzBnG|B~EjCvDtCdDdDhChDlAnDp@nFNdF]tGo@xSwCra@gFzLqC`KwC~j@eSnKuCpFqAlKeBjLsAtKQhI\\fIdBdJ`DnJvF|MbI~MzHdSjGlE~@rl@~LtX_B|kAql@`n@wc@~PaMxT_N|HaDvKe@rGvA~SlFnZrLtCv@hCd@vELzEa@tMqC~JiClAk@~@`[|OjpEd@xHdAdN|@rKtAfNjIvs@X|GKdD_@hD{@nDmB~E{MlZkDhJaChI}BzJuCnNaFjZwAhK_AvI_@lIClJp@lqBIjtDOzHq@|GeB`J{BtGyCnFmq@`cAgKzQgGbM{O~b@}Mp`@{DdMcb@lxAaa@jwAxA|ApD`E~B`C`UhTjOjNzN~LxMzLhRxRfQrTrWj]lP`XpG~K|FrKdI~NtVvd@h\\~m@rWne@bG`Ltw@xyAnFXzD}@nLyHhDeAxOsJ|KyFzToIhRwEtPcChQiAvTe@lPP~ImBjL~Bx^lJj]dKp[jKdUdI|eBnq@f_@dM|_@rLt`@pJp`@dHja@dFj`@zC`b@xAv_@Jl`@i@na@yBv`@yDd`@yFd`@wHha@iK``@mMr]iNnXeMbL_GnX_Ot^eVf]{Vb]qYh[gZt[k]|[m_@hXi_@~Xoa@lXyc@nWsc@dW{b@lnAgwBvyGiiLhvC{bFv}AonCvp@cjAhXwd@vfAwkBxt@_pAtcDewFl^mn@xP{Y`cB_vCr`B_rCnhAcnBtxBwvDzkA{qBxm@e`A~Z_d@xY{`@zk@{s@rG}BvOkO~p@gi@rq@oj@ll@wd@xi@__@hTqLhHyChXwJ|i@oMfHWrCZdBlAdBhBh@|@\\h@Zh@vZr`BjHd]`Nhi@tK`_@jCrHpC~HlHrRrDfJ`EnJ|E`KzJvRnQp[hQt[rB|DhBzD`F~MlHdQvGbQzFdPfHdUjEvOhElPrCnMdFtSfN~k@tFhVnGhUnEpMxA|Dt@vAbAfAdArC^tCF~ATzAb@lAp@x@x@b@z@HnH|RrD`H~DbGpG|ItG|H|FrG`GdGtPnNhMvHtL~FtIrDtMrDvP|CvPlAdL[nR_@vOwAfSuDhOoEvWaKb`@mPbCq@zBOxJt@pD?~AZ~AbAhB`A|B|@xKbw@lEv\\xIvn@xFn_@|BlN\\zBbAvFr@fD~@rEfGhSjAxDhIvVdA~ClF~OjDlKbO|c@fHfTjErM^dAbR|j@lAvDjFzO`ArC`Mj_@dMp_@Z`AnChIfBhFx\\pcAxM~`@`HtSl@hBrGzXdCzPlGpx@dD`c@vEpk@dFxp@bThpChH|~@lBlVbHt}@fI~dArA`Qh@xH`Gnt@vArQlGfw@b@hIlBb_@X|GNxLHfMRfQCjDG`BSnAcAxBy@f@aE\\}DBqCQOvLK|EU|KBbUNzKz@|Il@tDrA~GpAvBxAjCdA|A`@rF|H~zABj@rA|FtB`EnC`CnFlApBAxCk@vCiAjCsEjAeG`@kD]aRiA}G",
-   "length_m": 21227,
+   "status": "confirmed",
+   "note": "Demi-tour Route de Soiron (marche arrière Rue Froidbermont), N604, à gauche N61, à droite Rue de la Gare, épingle serrée Rue Heid-Mawet (au pas, à gauche de ta voie, braque tard et à fond), vers Trasenster, puis Banneux Église.",
+   "polyline": "k~{m_By}a}I}H_IoEqGaCgEiC}DcGwKqBiDeEkIeDmIqCoJwEaScFaVcNmh@oF}OkHwQwJcSkJuOcMoNsIoH}KmG{JiEwGeBgGw@gG?aF`BgC~AmDbBeD`@w@JaFcAcFsEqAuAwTaWj@aC`@}CDkBE_CqFgvB}@iK_CkJiIwRuO{`@iAkJHwIT_FxAuFpB_EtDeE`MuFxh@mXv\\qV|CsKf@uIg@aHQwAqCmSkAqFqVkyA[mHuG{yAEyAuEyf@CqLBgDxBu}ADaJaOkrAcKghAbKfhA`OjrAE`JyBt}ACfDBpLtExf@DxAtGzyAZlHpVjyAjApFpClSPvAf@`Hg@tI}CrKw\\pVyh@lXaMtFuDdEqB~DyAtFU~EIvIhAjJtOz`@hIvR~BjJ|@hKpFfvBD~BEjBa@|Ck@`CvT`WpAtAbFrE`FbAv@KdDa@lDcBfC_B`FaBfG?fGv@vGdBzJhE|KlGrInHbMnNjJtOvJbSjHvQnF|ObNlh@bF`VvE`SpCnJdDlIdEjIpBhDbGvKhC|D`CfEnEpGxIzIjJdDhJvCfKlB|SyCzTsC~G}DhCwCbCcBnMeEpIiA|GcAtHo@rD]lJ}@`E}BlCeE~CwJ|D}LtCyGTg@pLyQnNmTjDkElv@sjA}Vq_@iJwNrEgHdCkFVaGIyDaHsXqFgTwGoRkEiO_B_IgA_Lm@iLkCie@HeJfAcTl@oGp@kBl@oAdB{ApC{@lA_@jAAfC\\dE`EdCrCfAj@dAN~Ca@fC}@~CqB~B}BnDqEvEmIdE{IrDwJrNma@jCkHbFiKpFaIlFkJHm@@s@Gw@Mc@QYUMW?g@Jg@VgAjAmGlKoHpJuG|HwF~F{EnE{EfD}D|AaGx@{CSsQ_DyFuAkFcB}CyCwAeCk@}Ac@mBSgBGyBBcEd@{FlGc_@|I_g@rCqK|@eDjAgElEoLzAmDhAaDvFoLjYei@nGaHzG{FhMgElHwCrPsF`EcCdOsSjEaGnDgClFmAvE\\|GjEvJ~HrDtAbFf@hEWvGeB~LwJtJ{IbZ{YvNiMrPiI`RaBpKLlJz@z`@`Ivb@dHt]lI`NnJdEtI~ChJlAjKV`J[fYq@hPEdOfAlPr@xG`HdV`IrP`BxD`Sbd@hEtOpCjNzJrj@rIzg@`E`LzGnJfCt@j@PlDl@~EJfLqDrW_SpKgE`F`@hQrHdMfNjJvUxLdPxEx@`Ea@nFyAbCeAzGuBfDj@hCb@nKdG`I~EzOjNdN|PxDzSVxM`Cb\\tCrIhClAhDp@bEBxFXvBNfPlGtQtH~F|AzFOpAaAbFwDd@o@hGwPfEeXxD_[jF{QlKeGfJOlDGtMgAxI{CjE{JvLoOxVyPxEiBvPqGpIaDzK}CxPwEzNkCbd@uDb_@Qdz@fBzaBnD`Jr@dV?bVbAzYjDjFhAtVlIpVrLrIbEfj@~Whr@x\\pZzNnm@tZvRbLv`@hTfN`IjG`DxPtI|LjEzAh@pNzDdO`EbJ|Cn]hTxCbCx\\zUdIjFlLjIjTjIjC`AlBl@bWdIhL|D~RxInB|@jRlLzHbFfN|Lnp@tp@jJrKtKdPfI`LnJ`A`Ga@tAKpDz{ClDj}BxB|i@dCb^jGbb@lBzJpGf\\vMtg@nLz[lAnCvJtTpObXzl@h~@vsAdrB~qAnpBptArsBlUfZ~OvPpUtQ|E~CtNjJ`JrFnDzBnDjBjNfDdCl@~@VA`CRzBh@lBx@vAhAx@vAVvASnA}@~@aBj@{BNiChAIpCWpDgB|KoIpe@y\\xTiRdO}LtB}AbDwCjo@_h@hRkOvBkBxGyFd\\oWzr@aj@z]gXxC_CxAiAnAaAjCqBh`@oZz@s@jd@e`@pCaCzk@sd@~JiIxcB{sAhy@yp@|TkQxU}O~[cPfImDxLuDnMeCjQcClN{@bLU`ODfLf@h[lB~qAtGrqDrPng@jBpg@jBbp@bDhf@hA~cBpHxWjApLl@tn@pC~jAfFvN`@rLnBvF~BzGzCfL~KxQdVfUrZpJrJtKpH~ClA~CnApKhCrINjIu@lIwBj`@uQxJqCpIq@lHrBdIxEnJvKba@dg@bHjJ`HzK`JlTzEpNbW|z@f^vmApTfu@fDrJ|BxFbCrF`F~G`DhD`F`DdFvBjH|AxH`@|\\|@hDLh`@jBtjBhFdy@jC~N^pXz@xk@jBlRn@t_@bBxLrA|MhCjQ`Gvm@hU~BbA\\NxCjAx@ZxQ|GhC`A~EpAnA\\fHtAhIp@nGNjHa@pb@mGfSsD~NgCdh@sIzUyDdEu@`GiA|Ee@hEB~IdB~DfBlHfFbO`Q`y@``AlRdVzSjWh]x`@bH|IjF`ItDxHpDlItCvGhAbDfAlDfEpNhErNhAtDlDbKhAdC`EbHvBtCjCjCtBjB|B`BpDhBpDxAvRzHlSjIvCtA~CxAxEdDvFrEhGlGxJlNjDhGhDrGhDhIzCvIfBfGfBxHz@jFhApILvAxBfX`@rGz@fN`BjYn@dLzCbi@NvDXbH^vKHrE@tEGjMa@rMq@rKcDf`@_Ezf@oBpU_C|WeCpTk@tDSnA_AQaAH}@f@s@~@e@tAUlB?pBTjBh@zAx@bAbAb@x@D@vADxDP`IvApg@LnFnAx`@hBzd@b@hLtAd]~@bV~DraAtAh^PxEdCb^vFvf@`BnLv@vG|BzPxKbw@lEv\\xIvn@xFn_@|BlN\\zBbAvFr@fD~@rEfGhSjAxDhIvVdA~ClF~OjDlKbO|c@fHfTjErM^dAbR|j@lAvDjFzO`ArC`Mj_@dMp_@Z`AnChIfBhFx\\pcAxM~`@`HtSl@hBrGzXdCzPlGpx@dD`c@vEpk@dFxp@bThpChH|~@lBlVbHt}@fI~dArA`Qh@xH`Gnt@vArQlGfw@b@hIlBb_@X|GNxLHfMRfQCjDG`BSnAcAxBy@f@aE\\}DBqCQOvLK|EU|KBbUNzKz@|Il@tDrA~GpAvBxAjCdA|A`@rF|H~zABj@rA|FtB`EnC`CnFlApBAxCk@vCiAjCsEjAeG`@kD]aRiA}G",
+   "length_m": 20666,
    "maneuvers": [
     {
-     "type": 3,
-     "instruction": "Conduisez vers le sud sur Rue Large - Spa Fontaine/N604. Continuez sur N604.",
+     "type": 2,
+     "instruction": "Conduisez vers le nord-est sur Rue Large - Spa Fontaine/N604. Continuez sur N604.",
      "street": "N604",
      "along": 0
     },
     {
      "type": 10,
-     "instruction": "Tournez à droite dans Rue Franklin Roosevelt/N61. Continuez sur N61.",
-     "street": "N61",
-     "along": 571
+     "instruction": "Tournez à droite dans Rue Tonvoie.",
+     "street": "Rue Tonvoie",
+     "along": 619
+    },
+    {
+     "type": 13,
+     "instruction": "Faites demi-tour à gauche dans Route de Soiron.",
+     "street": "Route de Soiron",
+     "along": 1787
     },
     {
      "type": 15,
-     "instruction": "Tournez à gauche dans Rue Rys de Mosbeux/N673.",
-     "street": "Rue Rys de Mosbeux",
-     "along": 4697
+     "instruction": "Tournez à gauche dans Rue Cowette/N604. Continuez sur N604.",
+     "street": "N604",
+     "along": 2955
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue Franklin Roosevelt/N61.",
+     "street": "Rue Franklin Roosevelt",
+     "along": 4145
     },
     {
      "type": 10,
-     "instruction": "Tournez à droite dans Thier des Forges/N62.",
-     "street": "Thier des Forges",
-     "along": 7870
-    },
-    {
-     "type": 15,
-     "instruction": "Tournez à gauche dans Rue Cochetay/N674.",
-     "street": "Rue Cochetay",
-     "along": 9411
-    },
-    {
-     "type": 19,
-     "instruction": "Tournez à gauche pour prendre la bretelle E25 vers Luxembourg/Arlon/Bastogne/Houffalize.",
-     "street": "E25",
-     "along": 10187
-    },
-    {
-     "type": 20,
-     "instruction": "Prenez la sortie 46 vers Remouchamps/Aywaille.",
-     "street": null,
-     "along": 16731
+     "instruction": "Tournez à droite dans Rue de la Gare.",
+     "street": "Rue de la Gare",
+     "along": 4228
     },
     {
      "type": 9,
-     "instruction": "Serrez à droite dans N633d.",
-     "street": "N633d",
-     "along": 17390
+     "instruction": "Serrez à droite dans Rue Heid-Mawet.",
+     "street": "Rue Heid-Mawet",
+     "along": 4546,
+     "tip": "Épingle serrée à droite : arrive au pas, tiens-toi à gauche de ta voie, avance jusqu'à ce que ton siège dépasse le sommet du virage, puis braque à fond. Rétro droit pour les roues arrière, rétro gauche pour l'arrière qui déborde."
+    },
+    {
+     "type": 16,
+     "instruction": "Serrez à gauche dans Route de Banneux.",
+     "street": "Route de Banneux",
+     "along": 6235
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Avenue Paola/N666. Continuez sur N666.",
+     "street": "N666",
+     "along": 9661
     },
     {
      "type": 26,
-     "instruction": "Entrez dans le rond-point et prenez la 1er sortie vers Aywaille.",
-     "street": null,
-     "exit": 1,
-     "along": 18278
+     "instruction": "Entrez dans Rue du Pérréon et prenez la 2e sortie vers E25/Sprimont/Aywaille.",
+     "street": "Rue du Pérréon",
+     "exit": 2,
+     "along": 11297
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point vers E25/Sprimont/Aywaille.",
+     "street": "N666",
+     "along": 11349
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Avenue de la Porallée et prenez la 2e sortie vers Aywaille.",
+     "street": "Avenue de la Porallée",
+     "exit": 2,
+     "along": 17871
     },
     {
      "type": 27,
      "instruction": "Quittez le rond-point vers Aywaille.",
-     "street": "N633d",
-     "along": 18299
-    },
-    {
-     "type": 23,
-     "instruction": "Gardez la droite pour rester sur N633d.",
-     "street": "N633d",
-     "along": 18906
-    },
-    {
-     "type": 10,
-     "instruction": "Tournez à droite dans Avenue de la Porallée/N633.",
      "street": "N633",
-     "along": 18962
+     "along": 17917
     },
     {
      "type": 10,
      "instruction": "Tournez à droite dans Place Joseph Thiry/N30.",
      "street": "Place Joseph Thiry",
-     "along": 20828
+     "along": 20267
     },
     {
      "type": 15,
      "instruction": "Tournez à gauche dans Rue Henri Orban.",
      "street": "Rue Henri Orban",
-     "along": 20857
+     "along": 20297
     },
     {
      "type": 9,
      "instruction": "Serrez à droite dans Avenue de la République Française.",
      "street": "Avenue de la République Française",
-     "along": 20985
+     "along": 20424
     },
     {
      "type": 16,
      "instruction": "Serrez à gauche dans Place Marcellis.",
      "street": "Place Marcellis",
-     "along": 21167
+     "along": 20607
     },
     {
      "type": 4,
      "instruction": "Vous êtes arrivé à votre destination.",
      "street": null,
-     "along": 21227
+     "along": 20666
     }
    ]
   },

@@ -12,6 +12,8 @@ import {
   DEPARTURE_NUDGES_S,
   departureNudge,
   layover,
+  emptyRunArrival,
+  haversine,
   punctuality,
   punctualityLabel,
   scheduleDelay,
@@ -34,6 +36,8 @@ import {
   isApproaching,
   pointAlong,
   projectOnLine,
+  courseTurnarounds,
+  withTurnarounds,
   lineLength,
   turnCall,
   stepAt,
@@ -51,6 +55,7 @@ import {
   type StopTime,
   type Connection,
   type TurnManeuver,
+  type Turnaround,
   displayStopName,
   driveMood,
   chatLine,
@@ -110,6 +115,8 @@ export interface DriveLeg extends DayLeg {
   readonly connections?: readonly Connection[] | undefined;
   /** Where the course's precomputed turns live in maneuvers.json (GTFS route id and pattern index). */
   readonly turns?: { readonly routeId: string; readonly pattern: number } | undefined;
+  /** U-turns of the course, read from the GTFS shape (school spurs); set by Drive. */
+  readonly turnarounds?: readonly Turnaround[] | undefined;
 }
 
 interface Fix {
@@ -117,6 +124,8 @@ interface Fix {
   readonly accuracy: number;
   /** Compass heading from the GPS when moving, else null. */
   readonly heading: number | null;
+  /** Ground speed from the GPS (m/s), when it gives one. */
+  readonly speed: number | null;
   /** Projection on the current course line, for the step it was computed for. */
   readonly step: number;
   readonly along: number | null;
@@ -201,14 +210,38 @@ function parseTurns(raw: unknown): TurnManeuver[] {
   const out: TurnManeuver[] = [];
   for (const item of raw as unknown[]) {
     if (typeof item !== "object" || item === null) continue;
-    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown };
+    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown; tip?: unknown };
     if (typeof m.type !== "number" || typeof m.along !== "number" || !Number.isFinite(m.along)) continue;
     if (m.street !== null && m.street !== undefined && typeof m.street !== "string") continue;
     const street = typeof m.street === "string" ? m.street : null;
-    out.push(typeof m.exit === "number" ? { type: m.type, along: m.along, street, exit: m.exit } : { type: m.type, along: m.along, street });
+    out.push({
+      type: m.type,
+      along: m.along,
+      street,
+      ...(typeof m.exit === "number" ? { exit: m.exit } : {}),
+      // A short driving tip for a hard spot (deadheads.json); anything else is ignored.
+      ...(typeof m.tip === "string" && m.tip.length > 0 && m.tip.length <= 400 ? { tip: m.tip } : {}),
+    });
   }
   // turnCall walks them in order along the line.
   return out.sort((a, b) => a.along - b.along);
+}
+
+/** A course's turns: Valhalla's precomputed ones plus the U-turns of its school spurs. */
+function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnManeuver[]>): readonly TurnManeuver[] | undefined {
+  const base = leg.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : undefined;
+  if (!leg.turnarounds?.length) return base;
+  return withTurnarounds(base, leg.turnarounds, displayStopName);
+}
+
+/** " Attention, 3 demi-tours sur ce parcours : après …, après … et après …." or "". */
+function turnaroundBriefing(turnarounds: readonly Turnaround[] | undefined): string {
+  if (!turnarounds?.length) return "";
+  const places = turnarounds.map((t) => (t.after ? `après ${displayStopName(t.after)}` : null)).filter((p): p is string => p !== null);
+  const count = turnarounds.length === 1 ? "un demi-tour" : `${turnarounds.length} demi-tours`;
+  if (places.length === 0) return ` Attention, ${count} sur ce parcours.`;
+  const list = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} et ${places[places.length - 1]}`;
+  return ` Attention, ${count} sur ce parcours : ${list}.`;
 }
 
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
@@ -301,8 +334,9 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     const note = step.leg.note ? ` ${step.leg.note}` : "";
+    const uturns = turnaroundBriefing(step.leg.turnarounds);
     const front = step.leg.front ? ` ${step.leg.front}.` : "";
-    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${note}`;
+    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${uturns}${note}`;
   }
   if (step.kind === "transfer") {
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`;
@@ -326,7 +360,7 @@ const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" 
 const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
 
 export default function Drive({
-  legs,
+  legs: sheetLegs,
   entries,
   ymd,
   service,
@@ -351,6 +385,11 @@ export default function Drive({
   simulate?: boolean;
   onClose: () => void;
 }) {
+  // School spurs (line 389): the U-turns read from the GTFS shape, said with the turns and in the course briefing.
+  const legs = useMemo(
+    () => sheetLegs.map((l): DriveLeg => ({ ...l, turnarounds: courseTurnarounds(l.line, l.stops, stopsAlong(l.line, l.stops)) })),
+    [sheetLegs],
+  );
   // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
   const steps = useMemo(() => {
     const home = depot === "Sprimont" ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
@@ -562,6 +601,7 @@ export default function Drive({
           pos,
           accuracy: p.coords.accuracy,
           heading: moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null,
+          speed: p.coords.speed !== null && !Number.isNaN(p.coords.speed) ? p.coords.speed : null,
           step: stepIdx,
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
@@ -629,6 +669,20 @@ export default function Drive({
     const pause = layover(nextStep.to.departure - nowSec);
     if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
+  // At the end of an empty run (the 204 from the Guillemins to Beaufays, for one),
+  // the bus often waits near the first stop, not on it: once it is parked there,
+  // Ève says how long the pause really is, from the clock. Never a fixed figure.
+  const emptySaidRef = useRef(-1);
+  const emptyRun = step?.kind === "transfer" && step.role === "between" && step.empty ? step : null;
+  useEffect(() => {
+    if (!emptyRun || sim || otherDay || manual !== null || muteRef.current || emptySaidRef.current === idx) return;
+    if (!fix || fix.accuracy > POOR_ACCURACY_M) return;
+    const left = emptyRun.to.departure - nowSec;
+    if (left <= 0) return;
+    const pause = emptyRunArrival(haversine(fix.pos, [emptyRun.to.stop.lat, emptyRun.to.stop.lon]), fix.speed, left);
+    if (!pause) return;
+    if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) emptySaidRef.current = idx;
+  }, [emptyRun, sim, otherDay, manual, idx, fix, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
@@ -805,8 +859,8 @@ export default function Drive({
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
   // or deadhead (bus-profile route), and where the bus is along that same line.
-  const turns: readonly TurnManeuver[] | undefined =
-    leg?.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : deadhead?.maneuvers;
+  const legTurnList = useMemo(() => (leg ? legTurns(leg, maneuvers) : undefined), [leg, maneuvers]);
+  const turns: readonly TurnManeuver[] | undefined = leg ? legTurnList : deadhead?.maneuvers;
   let turnAlong: number | null = null;
   if (leg) turnAlong = along;
   else if (deadhead && step?.kind === "transfer") {

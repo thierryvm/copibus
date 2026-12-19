@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import { TURNAROUND, isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
 
 const m = (type: number, along: number, street: string | null = null, exit?: number): TurnManeuver => ({
   type,
@@ -24,6 +24,11 @@ describe("maneuverPhrase", () => {
   it("says ramps and forks", () => {
     expect(maneuverPhrase(m(18, 0, "E25"))).toBe("prends la bretelle à droite vers E25");
     expect(maneuverPhrase(m(23, 0))).toBe("garde la droite");
+  });
+
+  it("says a U-turn read from the GTFS shape, after its stop", () => {
+    expect(maneuverPhrase(m(TURNAROUND, 0, "PRAYON Fours à Chaux"))).toBe("fais demi-tour après l'arrêt PRAYON Fours à Chaux");
+    expect(maneuverPhrase(m(TURNAROUND, 0))).toBe("fais demi-tour");
   });
 
   it("stays silent on starts, continues, merges, U-turns and roundabout exits", () => {
@@ -61,6 +66,25 @@ describe("turnCall", () => {
     const said = new Set(["1:far", "1:near"]);
     expect(turnCall(route, 1020, said)).toBeNull();
     expect(turnCall(route, 1250, said)).toEqual({ key: "2:far", text: "Dans 250 mètres, au rond-point, prends la 3e sortie.", covers: [] });
+  });
+
+  it("says a driving tip once, after the far call", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 700, new Set())).toEqual({
+      key: "0:far",
+      text: "Dans 300 mètres, tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
+    expect(turnCall(hairpin, 940, new Set(["0:far"]))).toEqual({ key: "0:near", text: "Tourne à droite sur Rue de la Gare.", covers: [] });
+  });
+
+  it("says the tip in the near call when the far call was skipped", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 940, new Set())).toEqual({
+      key: "0:near",
+      text: "Tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
   });
 
   it("chains two close maneuvers in the near call", () => {

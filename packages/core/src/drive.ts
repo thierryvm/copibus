@@ -289,10 +289,18 @@ export interface LineProjection {
   readonly off: number;
 }
 
+/** Ahead of the last known position, this much is free of penalty (a few GPS fixes)... */
+const AHEAD_FREE_M = 150;
+/** ...then each metre further costs this many metres of distance to the line. */
+const AHEAD_COST = 0.05;
+
 /**
  * Closest point of the polyline to `point`. A line can pass the same street
  * twice (loops, out and back): `hintAlong`, the last known position, keeps the
- * match close to it so the bus does not jump to the other pass.
+ * match close to it so the bus does not jump to the other pass. The pass
+ * nearest ahead wins: on a school spur (line 389) the way back lies a few
+ * hundred metres further along, on the very same road, and a GPS fix a metre
+ * closer to it must not skip the spur.
  */
 export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?: number): LineProjection | null {
   const first = line[0];
@@ -323,7 +331,8 @@ export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?
     let penalty = 0;
     if (hintAlong !== undefined) {
       if (along < hintAlong - 50) penalty = hintAlong - 50 - along;
-      else if (along > hintAlong + 2000) penalty = along - hintAlong - 2000;
+      else if (along > hintAlong + AHEAD_FREE_M) penalty = (along - hintAlong - AHEAD_FREE_M) * AHEAD_COST;
+      if (along > hintAlong + 2000) penalty += along - hintAlong - 2000;
     }
     if (off + penalty < bestScore) {
       bestScore = off + penalty;

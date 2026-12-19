@@ -1,6 +1,6 @@
 import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type Speed, type Tone } from "@copibus/core";
-import { readVoiceChoice } from "./settings.ts";
+import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
+import { readPresence, readVoiceChoice } from "./settings.ts";
 
 export type MascotState = EveMood;
 
@@ -78,6 +78,16 @@ function subscribeSpeaking(l: () => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }
+/** A light word after a calm message, as often as the driver wants Ève present (Moi). */
+export function smile(moment: SmileMoment, text: string): string {
+  return withSmile(moment, text, Math.random, SMILE_CHANCES[readPresence()]);
+}
+
+/** When Ève last said anything (ms since epoch; 0 if never this session). */
+export function lastSpokeAt(): number {
+  return lastActivity;
+}
+
 /** The tone Ève is speaking in now (null when silent); re-renders when it changes. */
 export function useEveSpeaking(): Tone | null {
   return useSyncExternalStore(subscribeSpeaking, () => speaking, () => null);
@@ -210,6 +220,11 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
             {eye("l", 168)}
             {eye("r", 243)}
           </g>
+          {/* Rosy cheeks: joy only. */}
+          <g className="eve-blush" fill="#ff8fb1" stroke="none" filter="none">
+            <ellipse cx="150" cy="200" rx="11" ry="6" />
+            <ellipse cx="262" cy="200" rx="11" ry="6" />
+          </g>
           {/* Brows only show for worry (alert) and doubt (thinking). */}
           <path className="eve-bw" d="M151 157 l26 -7 M234 150 l26 7" strokeWidth="5" fill="none" />
           <path className="eve-bt" d="M156 158 h24 M230 152 q13 -9 26 0" strokeWidth="5" fill="none" />
@@ -272,12 +287,15 @@ function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | n
  * (the drive screen): the expression is `mood`, the mouth talks with the voice.
  * Decorative: never a control while driving.
  */
-export function EveAvatar({ mood, className = "" }: { mood: EveMood; className?: string }) {
-  const { mouthRef } = useBabble(mood === "parle");
+export function EveAvatar({ mood, talking = mood === "parle", className = "" }: { mood: EveMood; talking?: boolean; className?: string }) {
+  const { mouthRef } = useBabble(talking);
   return (
-    <span className={`eve-avatar s-${mood} ${className}`.trim()} aria-hidden="true">
+    <span className={`eve-avatar s-${mood}${talking ? " eve-talking" : ""} ${className}`.trim()} aria-hidden="true">
       <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-      <EveFace mouthRef={mouthRef} />
+      {/* Keyed on the mood: each change of expression gets a small pop. */}
+      <span key={mood} className="eve-swap">
+        <EveFace mouthRef={mouthRef} />
+      </span>
     </span>
   );
 }
@@ -297,7 +315,10 @@ export function Mascot() {
   const [status, setStatus] = useState("");
   const voice = useEveSpeaking();
   const shown: MascotState = state === "repos" ? idleMood(voice) : state;
-  const { mouthRef, nudge } = useBabble(shown === "parle");
+  // The greeting is said in her happy face; the mouth moves whenever she speaks.
+  const [greeting, setGreeting] = useState(false);
+  const talking = shown === "parle" || greeting || (state === "repos" && voice !== null);
+  const { mouthRef, nudge } = useBabble(talking);
   const alertRef = useRef<number | undefined>(undefined);
   const watchdogRef = useRef<number | undefined>(undefined);
   // The utterance in flight: handlers of an older one must not touch the state.
@@ -313,6 +334,7 @@ export function Mascot() {
   /** Ends the utterance in flight, if any; `failed` reports it as an error. */
   const finish = (failed: boolean) => {
     currentRef.current = null;
+    setGreeting(false);
     window.clearTimeout(watchdogRef.current);
     if (failed) showAlert(`${NAME} n'a pas pu parler sur cet appareil.`);
     else setState("repos");
@@ -355,7 +377,7 @@ export function Mascot() {
     }
     window.clearTimeout(alertRef.current);
     setStatus("");
-    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(withSmile("bonjour", GREETING))));
+    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(smile("bonjour", GREETING))));
     utterance.lang = "fr-BE";
     const voice = pickFrenchVoice(synth);
     if (voice) {
@@ -367,7 +389,9 @@ export function Mascot() {
     utterance.pitch = pitch;
     const mine = () => currentRef.current === utterance;
     utterance.onstart = () => {
-      if (mine()) setState("parle");
+      if (!mine()) return;
+      setState("encourage");
+      setGreeting(true);
     };
     utterance.onboundary = () => {
       if (mine()) nudge();
@@ -394,14 +418,16 @@ export function Mascot() {
     <>
       <button
         type="button"
-        className={`mascot s-${shown}`}
+        className={`mascot s-${shown}${talking ? " eve-talking" : ""}`}
         aria-label={`${NAME}, assistante vocale`}
-        aria-pressed={state === "parle"}
+        aria-pressed={greeting}
         onClick={onClick}
       >
         <span className="frame">
           <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-          <EveFace mouthRef={mouthRef} />
+          <span key={shown} className="eve-swap">
+            <EveFace mouthRef={mouthRef} />
+          </span>
         </span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">

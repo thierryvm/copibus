@@ -5,9 +5,9 @@ import {
   findCourseTrip,
   formatClock,
   mergeScreens,
-  parseDutyFile,
   parseOmSheet,
   parseScreen,
+  parseWeekScreens,
   parseServiceTime,
   scanDays,
   scanToVersion,
@@ -25,10 +25,15 @@ import {
   type ScanDay,
   type ScanEntry,
   type OmSheet,
+  type WeekScreenDay,
 } from "@copibus/core";
 import { FardeReview } from "./FardeScan.tsx";
-import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, readStorage, useDuties, useNetwork, writeStorage } from "./data.ts";
+import { DAY_CODE_LABELS, clock, useDuties, useNetwork } from "./data.ts";
+import { SaveButtons, ScanImpactCards, useScanImpact } from "./ScanImpact.tsx";
+import { storeScannedVersion, undoLastScan } from "./scanSave.ts";
 import { OcrEngineError, prefetchOcr, readPictures, type OcrProgress } from "./ocr.ts";
+import { PlanEditor, planRows } from "./PlanEditor.tsx";
+import { importPlanningDays, rememberImportedLast, type PlanningImport } from "./planning.ts";
 
 type Page = { id: number; file: File; url: string };
 
@@ -41,6 +46,8 @@ type Step =
   | { name: "reading"; progress: OcrProgress | null }
   | { name: "review"; day: ScanDay }
   | { name: "farde"; sheet: OmSheet }
+  | { name: "week"; days: WeekScreenDay[]; how: "read" | "detected" | "manual" }
+  | { name: "weekSaved"; result: PlanningImport }
   | { name: "saved"; version: DutyVersion }
   | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number };
 
@@ -84,55 +91,26 @@ export function compareWithTec(task: ScanEntry, packages: readonly LinePackage[]
   }
 }
 
-/**
- * Adds a version to the imported file, replacing the ones it would clash with
- * (same id, or same service on the same days and day type), so Copibus never
- * ends up with two candidates. Refuses to overwrite an unreadable file.
- */
-export function addToImport(raw: string | null, version: DutyVersion): string {
-  const current = parseStored(raw);
-  if (raw !== null && current.state !== "ok") throw new Error("stored duties file is unreadable");
-  const kept = current.state === "ok" ? current.versions.filter((v) => v.id !== version.id && !versionsOverlap(v, version)) : [];
-  const file = { format: "copibus-duties/1", versions: [...kept, version] };
-  parseDutyFile(file);
-  return JSON.stringify(file);
-}
+export { addToImport } from "./scanSave.ts";
 
-/**
- * What the driver reads when the reading fails. Only a failure while reading a
- * picture can come from the photos: the other messages never mention them.
- */
-export function failureMessage(
-  failure: { engine?: OcrEngineError["reason"]; picture?: number; total?: number },
-  mode: "planning" | "farde",
-): string {
-  const what = mode === "farde" ? "photo" : "capture";
-  const several = (failure.total ?? 0) > 1;
-  switch (failure.engine) {
-    case "offline":
-      return "Pas de réseau pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Connecte-toi, en wifi de préférence, puis relance.";
-    case "slow":
-      return "Le réseau est trop lent pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Réessaie en wifi ; ensuite, la lecture marche même sans réseau.";
-    case "blocked":
-      return "Ce téléphone a refusé de lancer le moteur de lecture : ça vient de Copibus, pas de tes photos. Ferme complètement Copibus et rouvre-le pour prendre la dernière version, puis relance.";
-    case "start":
-      return "Le moteur de lecture n'a pas démarré. Ferme complètement Copibus, rouvre-le et relance ; tes photos n'y sont pour rien.";
-    case "read":
-      return several
-        ? `Le téléphone a calé pendant la lecture (${what} ${failure.picture ?? "?"} sur ${failure.total}), sans doute à court de mémoire. Ferme les autres apps et relance ; si ça recommence, lis les ${what}s par petits paquets.`
-        : `Le téléphone a calé pendant la lecture, sans doute à court de mémoire. Ferme les autres apps et relance.`;
-    default:
-      return mode === "farde"
-        ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
-        : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?";
+import { failureMessage } from "./ocrMessages.ts";
+export { failureMessage };
+
+function storeError(reason: "unreadable" | "refused" | "invalid", retry: string): string {
+  switch (reason) {
+    case "unreadable":
+      return "Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer un scan, pour ne rien perdre.";
+    case "refused":
+      return "Le téléphone refuse d'enregistrer (navigation privée ?).";
+    case "invalid":
+      return `Cette lecture ne donne pas une journée valide (heures dans le désordre, pas de fin de service ?). ${retry}`;
   }
 }
 
 const KIND_LABEL: Record<string, string> = { COM: "En ligne", HLP: "À vide", break: "Coupure", end: "Fin" };
 
 function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => void; onSaved: (v: DutyVersion) => void }) {
-  const { raw, setRaw, duties, bundled } = useDuties();
-  const shippedFile = parseStored(bundled ?? null);
+  const { setRaw, duties, bundled } = useDuties();
   const network = useNetwork();
   const code = splitServiceCode(day.service ?? "");
   const [service, setService] = useState(/^\d{1,4}$/.test(code.number) ? code.number : "");
@@ -143,7 +121,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   const [error, setError] = useState<string | null>(null);
 
   const draft = service && days.length > 0 ? scanToVersion(day, service, variant.trim() || null, days, dayCode) : null;
-  const shipped = shippedFile.state === "ok" && draft ? shippedFile.versions.filter((v) => (v.service === draft.service && v.id === draft.id) || versionsOverlap(v, draft)) : [];
+  const impact = useScanImpact(draft);
   const compared = network.state === "ok" ? day.tasks.map((t) => compareWithTec(t, network.packages, checkYmd)) : [];
   const gaps = compared.filter((c) => c !== null && !c.ok).length;
   const checked = compared.filter((c) => c !== null).length;
@@ -154,25 +132,15 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort((a, b) => a - b)));
   }
 
-  function save() {
-    if (!draft || unresolved.length > 0) return;
-    // Merge with the file as stored now: another tab may have saved meanwhile.
-    const stored = readStorage(DUTIES_KEY);
-    if (stored !== null && parseStored(stored).state !== "ok") {
-      setError("Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer un scan, pour ne rien perdre.");
+  function save(update: boolean) {
+    if (!draft || unresolved.length > 0 || impact?.identical) return;
+    const result = storeScannedVersion(draft, { update, bundled: bundled ?? null });
+    if (!result.ok) {
+      setError(storeError(result.reason, "Reprends les captures."));
       return;
     }
-    try {
-      const next = addToImport(stored ?? raw, draft);
-      if (!writeStorage(DUTIES_KEY, next)) {
-        setError("Le téléphone refuse d'enregistrer (navigation privée ?).");
-        return;
-      }
-      setRaw(next);
-      onSaved(draft);
-    } catch {
-      setError("Cette lecture ne donne pas une journée valide (heures dans le désordre, pas de fin de service ?). Reprends les captures.");
-    }
+    setRaw(result.next);
+    onSaved(draft);
   }
 
   return (
@@ -212,7 +180,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
             ))}
           </select>
         </label>
-        <label className="scan-field">
+        <label className="scan-field scan-field-wide">
           <span className="small muted">Date de la capture (pour comparer au TEC)</span>
           <input
             type="date"
@@ -234,17 +202,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
           </ul>
         </div>
       )}
-      {shipped.length > 0 && (
-        <div className="card warn-card" role="status">
-          <p>
-            <strong>Copibus connaît déjà cette version</strong>
-          </p>
-          <p>
-            Les services préchargés ({shipped.map((v) => `${v.service} ${versionDayMask(v)}`).join(", ")}) restent prioritaires : cette lecture
-            servira seulement à comparer. Si elle montre un écart, signale-le.
-          </p>
-        </div>
-      )}
+      <ScanImpactCards impact={impact} />
 
       <h2 className="me-title">
         Comparé aux horaires TEC{" "}
@@ -295,14 +253,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
       )}
       {!service && <p className="muted small">Indique le numéro du service pour enregistrer.</p>}
       {service && days.length === 0 && <p className="muted small">Choisis au moins un jour (le masque n'a pas pu être lu).</p>}
-      <div className="scan-actions">
-        <button type="button" className="btn btn-ghost" onClick={onRestart}>
-          Reprendre les captures
-        </button>
-        <button type="button" className="btn" disabled={!draft || unresolved.length > 0} onClick={save}>
-          Enregistrer la version
-        </button>
-      </div>
+      <SaveButtons impact={impact} disabled={!draft || unresolved.length > 0} retakeLabel="Reprendre les captures" onRetake={onRestart} onSave={save} />
       <p className="muted small">
         Services déjà connus : {duties.state === "ok" ? dutyServices(duties.versions).join(", ") : "aucun"}. La version enregistrée reste sur ce
         téléphone ; les horaires TEC font toujours foi.
@@ -311,11 +262,30 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   );
 }
 
-type Mode = "farde" | "planning";
+type Mode = "week" | "farde" | "planning";
+
+/**
+ * What a reading of "Mon planning" captures shows: the week list (one line per
+ * day) or the tasks of one day. Drivers pick either tab for either screen, so
+ * the text decides: two days or more of the list is a week.
+ */
+export function routePlanningReading(
+  texts: readonly string[],
+  mode: "week" | "planning",
+  today: string,
+): { name: "week"; days: WeekScreenDay[]; how: "read" | "detected" } | { name: "review"; day: ScanDay } | { name: "failed" } {
+  const days = parseWeekScreens(texts, today);
+  const how = mode === "week" ? "read" : "detected";
+  if (days.length >= 2) return { name: "week", days, how };
+  const day = mergeScreens(texts.map(parseScreen));
+  if (day.tasks.length > 0 && (mode === "planning" || days.length === 0)) return { name: "review", day };
+  if (days.length > 0) return { name: "week", days, how };
+  return { name: "failed" };
+}
 
 export default function Scanner() {
-  const [mode, setMode] = useState<Mode>("farde");
-  const { raw, setRaw } = useDuties();
+  const [mode, setMode] = useState<Mode>("week");
+  const { setRaw, bundled } = useDuties();
   const [pages, setPages] = useState<Page[]>([]);
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [nextId, setNextId] = useState(1);
@@ -383,9 +353,8 @@ export default function Scanner() {
         setStep(sheet.rows.length > 0 ? { name: "farde", sheet } : { name: "failed" });
         return;
       }
-      // The text holds whatever the picture shows: only the parsed tasks are kept.
-      const day = mergeScreens(texts.map(parseScreen));
-      setStep(day.tasks.length > 0 ? { name: "review", day } : { name: "failed" });
+      // The text holds whatever the picture shows: only the parsed days or tasks are kept.
+      setStep(routePlanningReading(texts, mode, toServiceDate(new Date())));
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error(error);
@@ -397,22 +366,29 @@ export default function Scanner() {
     }
   }
 
-  function saveVersion(version: DutyVersion): string | null {
-    const stored = readStorage(DUTIES_KEY);
-    if (stored !== null && parseStored(stored).state !== "ok") {
-      return "Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer, pour ne rien perdre.";
-    }
-    try {
-      const next = addToImport(stored ?? raw, version);
-      if (!writeStorage(DUTIES_KEY, next)) return "Le téléphone refuse d'enregistrer (navigation privée ?).";
-      setRaw(next);
-    } catch {
-      return "Cette lecture ne donne pas une journée valide (heures dans le désordre ?). Corrige les heures ou reprends la photo.";
-    }
+  function saveVersion(version: DutyVersion, update: boolean): string | null {
+    const result = storeScannedVersion(version, { update, bundled: bundled ?? null });
+    if (!result.ok) return storeError(result.reason, "Corrige les heures ou reprends la photo.");
+    setRaw(result.next);
     pages.forEach((p) => URL.revokeObjectURL(p.url));
     setPages([]);
     setStep({ name: "saved", version });
     return null;
+  }
+
+  function saveWeek(days: WeekScreenDay[]) {
+    const result = importPlanningDays(days, toServiceDate(new Date()));
+    rememberImportedLast(result.last);
+    pages.forEach((p) => URL.revokeObjectURL(p.url));
+    setPages([]);
+    setStep({ name: "weekSaved", result });
+  }
+
+  function undo() {
+    const previous = undoLastScan();
+    if (previous === undefined) return;
+    setRaw(previous);
+    setStep({ name: "pick" });
   }
 
   function restart() {
@@ -428,14 +404,33 @@ export default function Scanner() {
       {step.name === "pick" && (
         <>
           <div className="scan-modes" role="tablist" aria-label="Que veux-tu scanner ?">
+            <button type="button" role="tab" aria-selected={mode === "week"} className="scan-mode" onClick={() => setMode("week")}>
+              <span aria-hidden="true">🗓️</span> Ma semaine
+            </button>
             <button type="button" role="tab" aria-selected={mode === "farde"} className="scan-mode" onClick={() => setMode("farde")}>
-              <span aria-hidden="true">📄</span> Feuille de la farde
+              <span aria-hidden="true">📄</span> Feuille de farde
             </button>
             <button type="button" role="tab" aria-selected={mode === "planning"} className="scan-mode" onClick={() => setMode("planning")}>
-              <span aria-hidden="true">📱</span> Capture de Mon planning
+              <span aria-hidden="true">📱</span> Détail d'un jour
             </button>
           </div>
-          {mode === "farde" ? (
+          {mode === "week" ? (
+            <div className="card scan-howto">
+              <p>
+                <strong>À quoi ça sert :</strong> charger tes jours de travail (service, heures, repos) pour que Copibus prépare chaque journée et
+                choisisse tout seul la bonne feuille.
+              </p>
+              <ol className="small">
+                <li>Dans l'appli Keolis, ouvre « Mon planning » : la liste des jours, un jour par ligne.</li>
+                <li>Fais une capture d'écran. Si la semaine ne tient pas, fais-en une deuxième après avoir fait défiler.</li>
+                <li>Appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+                <li>Copibus les lit sur ce téléphone (rien n'est envoyé) et te montre chaque jour : tu corriges si besoin, puis tu enregistres.</li>
+              </ol>
+              <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
+                ✍️ Ou saisir ma semaine à la main
+              </button>
+            </div>
+          ) : mode === "farde" ? (
             <div className="card scan-howto">
               <p>
                 <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de la feuille papier de la farde
@@ -451,10 +446,11 @@ export default function Scanner() {
           ) : (
             <div className="card scan-howto">
               <p>
-                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de l'app « Mon planning ».
+                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir du détail d'un jour dans
+                l'app « Mon planning ». Pour charger ta semaine, c'est l'onglet « Ma semaine ».
               </p>
               <ol className="small">
-                <li>Ouvre « Mon planning » sur le jour du service.</li>
+                <li>Ouvre « Mon planning » et touche le jour du service : la liste de ses tâches (courses, bus, heures).</li>
                 <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
                 <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
                 <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
@@ -559,6 +555,45 @@ export default function Scanner() {
         setPages([]);
         setStep({ name: "saved", version });
       }} />}
+      {step.name === "week" && (
+        <div className="card me-card">
+          {step.how === "detected" && (
+            <p className="small">
+              <strong>C'est la liste de ta semaine :</strong> Copibus la charge comme ton planning (pas comme un nouveau service).
+            </p>
+          )}
+          <PlanEditor
+            initial={planRows(step.days, toServiceDate(new Date()))}
+            intro={
+              step.how === "manual"
+                ? "Pour chaque jour, choisis Service (numéro et heures de Mon planning) ou Repos / congé. Copibus choisit tout seul la bonne feuille."
+                : "Vérifie chaque jour et corrige si besoin avant d'enregistrer :"
+            }
+            onSave={saveWeek}
+            onCancel={restart}
+          />
+        </div>
+      )}
+      {step.name === "weekSaved" && (
+        <div className={`card ${step.result.saved > 0 ? "me-card" : "alert"}`} role="status">
+          <p>
+            <strong>{step.result.saved > 0 ? `Planning enregistré : ${step.result.saved} jour${step.result.saved > 1 ? "s" : ""}` : "Rien n'a été enregistré"}</strong>
+          </p>
+          <p>
+            {step.result.saved > 0
+              ? "Copibus prépare chaque journée et choisit tout seul la bonne feuille. Un jour changé ? Reprends une capture : elle remplace ces jours-là."
+              : step.result.found > 0
+                ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?)."
+                : "Aucun jour à garder, ou ils sont trop loin dans le passé."}
+          </p>
+          <a className="btn btn-big" href="#/week">
+            Voir ma semaine
+          </a>
+          <button type="button" className="btn btn-ghost" onClick={restart}>
+            Scanner autre chose
+          </button>
+        </div>
+      )}
       {step.name === "saved" && (
         <div className="card me-card" role="status">
           <p>
@@ -566,11 +601,15 @@ export default function Scanner() {
           </p>
           <p>
             Service {step.version.service}, {DAY_CODE_LABELS[step.version.dayCode]}, masque {versionDayMask(step.version)}. Copibus la
-            choisira tout seul pour ce type de jour, sauf si une version préchargée existe déjà.
+            choisira tout seul pour ce type de jour. Une version qu'elle remplace reste dans l'historique du téléphone ; tu peux aussi
+            annuler maintenant.
           </p>
           <a className="btn btn-big" href="#/week">
             Voir ma semaine
           </a>
+          <button type="button" className="btn btn-ghost" onClick={undo}>
+            Annuler : remettre comme avant
+          </button>
           <button type="button" className="btn btn-ghost" onClick={restart}>
             Scanner un autre service
           </button>

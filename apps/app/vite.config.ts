@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 import pkg from "./package.json" with { type: "json" };
+import { deployedPolicy, ocrBase } from "./ocrBase.ts";
 
 const require = createRequire(import.meta.url);
 const pkgDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
@@ -18,8 +19,11 @@ const corePkgDir = () => dirname(createRequire(join(pkgDir("tesseract.js"), "pac
  * LSTM-only builds of its core (the worker picks one for the phone) and the
  * French model. Copied from node_modules, so nothing binary sits in git.
  */
-/** Versioned folder: a new tesseract.js gets new URLs, so the CacheFirst rule below never serves stale files. */
-const OCR_BASE = `ocr/${(JSON.parse(readFileSync(join(pkgDir("tesseract.js"), "package.json"), "utf8")) as { version: string }).version}`;
+/** Versioned folder: a new tesseract.js or a new page policy gets new URLs, so the CacheFirst rule below never serves stale files (see ocrBase.ts). */
+const OCR_BASE = ocrBase(
+  (JSON.parse(readFileSync(join(pkgDir("tesseract.js"), "package.json"), "utf8")) as { version: string }).version,
+  deployedPolicy(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")),
+);
 
 function ocrFiles(): Record<string, string> {
   const core = corePkgDir();

@@ -104,6 +104,14 @@ describe("combineDuties", () => {
     expect(added).toBe(1);
   });
 
+  it("lets a version saved as an update of the sheet replace the shipped one", () => {
+    const shipped = ok(v("203-NSA", "203"), v("201-NT7", "201"));
+    const update = v("203-NSA-2", "203");
+    const { duties } = combineDuties(ok(update), shipped, ["203-NSA-2"]);
+    expect(duties.state === "ok" && duties.versions.map((x) => x.id)).toEqual(["201-NT7", "203-NSA-2"]);
+    expect(combineDuties(ok(update), shipped).duties).toEqual(shipped);
+  });
+
   it("lets the shipped version win over an imported one with the same id", () => {
     const shippedVersion = { ...v("203-20261208", "203"), validFrom: "fixed" };
     const { duties } = combineDuties(ok(v("203-20261208", "203")), ok(shippedVersion));

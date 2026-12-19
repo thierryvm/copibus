@@ -171,6 +171,17 @@ h2, h3 { font-family: var(--font-display); }
 .s-reflechit .eve-sg-reflechit { opacity: 1; animation: eve-pulse 1.3s ease-in-out infinite; }
 /* Encouraging: smiling eyes, a hop, sparkles twinkling. */
 .s-encourage .eve-sg-encourage { opacity: 1; animation: eve-pulse 0.6s ease-in-out 3; }
+.eve-face .eve-blush { opacity: 0; transition: opacity 0.3s; }
+.s-encourage .eve-blush { opacity: 0.75; }
+/* Talking in any mood (a joke is said with a happy face): the mouth moves. */
+.eve-talking .eve-ms { opacity: 0; }
+.eve-talking .eve-mo { opacity: 1; }
+/* An alert keeps its own worried mouth, even while spoken. */
+.eve-talking.s-alerte .eve-mo { opacity: 0; }
+.eve-talking.s-encourage .eve-sg-encourage { animation-iteration-count: infinite; }
+/* Each change of expression: a small pop, so it is noticed at a glance. */
+.eve-swap { position: absolute; inset: 0; display: block; animation: eve-swap 0.35s ease-out; }
+@keyframes eve-swap { 0% { transform: scale(0.9); opacity: 0.4; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
 /* Alert, in two steps: first surprise (eyes pop, a quick double blink),
    then worry (brows up in the middle, small round mouth), the warning sign flashing. */
 .s-alerte .eve-eyes { animation: none; }
@@ -198,7 +209,7 @@ h2, h3 { font-family: var(--font-display); }
 @keyframes eve-pulse { 50% { opacity: 0.35; } }
 @keyframes eve-flash { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) {
-  .mascot, .mascot::after, .mascot .frame, .eve-face * { animation: none !important; }
+  .mascot, .mascot::after, .mascot .frame, .eve-face *, .eve-swap { animation: none !important; }
   .eve-face * { transition: none !important; }
   .eve-face .eve-mo { transform: scaleY(0.7) !important; }
   .s-alerte .eve-eye { transform: scale(1.12, 1.22); }
@@ -707,6 +718,10 @@ h2, h3 { font-family: var(--font-display); }
   min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--surface-2); color: var(--text); font: inherit; font-size: max(16px, 1em);
 }
+.scan-field-wide { grid-column: 1 / -1; }
+/* iOS Safari sizes date and time pickers from their content and ignores width: 100% until the native look is dropped. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; max-width: 100%; min-width: 0; box-sizing: border-box; }
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .scan-days { display: flex; gap: 4px; margin-top: 6px; }
 .scan-day { flex: 1 1 0; min-width: 0; max-width: 52px; height: 44px; padding: 0; border: 1px solid var(--line); background: transparent; font: inherit; font-weight: 700; color: var(--muted); }
 .scan-day[aria-pressed="true"] { background: var(--badge); color: var(--text); border-color: var(--accent); }
@@ -750,6 +765,15 @@ h2, h3 { font-family: var(--font-display); }
 .plan-pick { justify-content: center; position: relative; }
 .plan-review { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .plan-review-day { display: inline-block; min-width: 7.5em; color: var(--muted); }
+.plan-edit-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.plan-edit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
+.plan-edit-line input, .plan-edit-line select {
+  min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: max(16px, 1em); box-sizing: border-box;
+}
+/* Service, start and end on one line, even on a small phone. */
+.plan-edit-times { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto minmax(0, 1fr); }
+.plan-edit-times input { width: 100%; min-width: 0; }
 .plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .plan-update .paste-plan { margin-top: 12px; }
 .history-table-wrap { max-height: 50vh; overflow: auto; margin: 8px 0; }
@@ -792,11 +816,13 @@ h2, h3 { font-family: var(--font-display); }
 .ws-day.is-today .ws-letter { color: var(--accent); font-weight: 700; }
 
 /* Scanner: choice of source and binder sheet review */
-.scan-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.scan-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .scan-mode {
-  min-height: 52px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line);
+  min-height: 52px; min-width: 0; padding: 8px 6px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; text-align: center; line-height: 1.25;
+  overflow-wrap: anywhere;
 }
+.scan-mode span { display: block; }
 .scan-mode[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--badge); }
 .scan-row.is-check { border-color: var(--warn); }
 .farde-fix { margin-top: 6px; }
@@ -943,3 +969,20 @@ details.me-card:not([open]) { gap: 0; }
 .free-lines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
 .free-lines .line-chip { flex: 0 0 auto; width: auto; min-width: 64px; min-height: 52px; justify-content: center; }
 .drive-switch { position: absolute; left: 12px; bottom: 12px; z-index: 1; min-height: 52px; max-width: calc(100% - 140px); text-decoration: none; display: inline-flex; align-items: center; }
+
+/* Moi: Ève's six moods, each alive, with when it shows. */
+.eve-moods { margin-bottom: 14px; }
+.eve-moods-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.eve-mood {
+  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 10px;
+  border: 1px solid #1a2538; border-radius: 16px; background: var(--surface-2); color: inherit; font: inherit; text-align: center; cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+}
+.eve-mood:hover, .eve-mood:focus-visible { border-color: var(--accent); }
+.eve-mood:active { transform: scale(0.97); }
+.eve-mood-face {
+  width: 84px; height: 84px; border-radius: 50%; overflow: hidden; border: 2px solid var(--accent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.eve-mood-face.s-alerte { border-color: var(--warn); }
+.eve-mood-text { display: flex; flex-direction: column; gap: 2px; }

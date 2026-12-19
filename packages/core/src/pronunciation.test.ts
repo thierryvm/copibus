@@ -8,7 +8,7 @@ describe("pronunciation", () => {
     expect(spokenPlace("LOUVEIGNE Tilleul")).toBe("Louveigné, Tilleul");
     expect(spokenPlace("REMOUCHAMPS Institut St-Raphaël")).toBe("Remouchamp, Institut Saint-Raphaël");
     expect(spokenPlace("XHORIS Rue St-Roch 24")).toBe("Horis, Rue Saint-Rok 24");
-    expect(spokenPlace("TROOZ Gare S.N.C.B.")).toBe("Trôze, Gare S N C B");
+    expect(spokenPlace("TROOZ Gare S.N.C.B.")).toBe("Trô, Gare S N C B");
     expect(spokenPlace("LA REID Scierie")).toBe("La Rèd, Scierie");
     expect(spokenPlace("TROU DE BRA 105")).toBe("Trou de Bra 105");
     expect(spokenPlace("Banneux Eglise")).toBe("Baneu Église");
@@ -49,7 +49,7 @@ describe("displayStopName", () => {
 
 describe("voice lexicon (docs/voix-eve)", () => {
   it("says the towns Thierry checked by ear the way he validated them", () => {
-    expect(LEXICON_VALIDATED).toEqual(["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE"]);
+    expect(LEXICON_VALIDATED).toEqual(["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE", "TROOZ"]);
     expect(spokenPlace("AYWAILLE Gare")).toBe("Èwaille, Gare");
     expect(spokenPlace("BEAUFAYS Route de Ninane")).toBe("Beaufailli, Route de Ninane");
     expect(spokenPlace("FLORZE Garage AB Liégeois")).toBe("Florzé, Garage A B Liégeois");
@@ -103,5 +103,13 @@ describe("what the speech engine is given", () => {
   it("reads a course number and a pope the way people do", () => {
     expect(spokenText("Course 64-3, ligne 64.")).toBe("Course 64 3, ligne 64.");
     expect(spokenPlace("BANNEUX Rue Jean-Paul II")).toBe("Baneu, Rue Jean-Paul Deux");
+  });
+});
+
+describe("Trooz", () => {
+  it("is said « trô », like « trop », wherever it appears", () => {
+    expect(spokenText("Prochain arrêt : TROOZ Gare")).toBe("Prochain arrêt : Trô, Gare");
+    expect(spokenText("Rue de Trooz")).toBe("Rue de Trô");
+    expect(spokenText("Beaufays-Trooz-Nessonvaux")).toContain("Trô");
   });
 });

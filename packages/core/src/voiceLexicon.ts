@@ -46,7 +46,7 @@ export const LEXICON_TOWNS: Readonly<Record<string, string>> = {
   "SPIXHE": "Spihe",
   "SPRIMONT": "Sprimon",
   "THEUX": "Teu",
-  "TROOZ": "Trôze",
+  "TROOZ": "Trô",
   "TROU DE BRA": "Trou de Bra",
   "VAUX-SOUS-OLNE": "Vô-sous-Olne",
   "VERLEUMONT": "Verleumon",
@@ -110,4 +110,4 @@ export const LEXICON_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** Entries Thierry has checked by ear. */
-export const LEXICON_VALIDATED: ReadonlyArray<string> = ["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE"];
+export const LEXICON_VALIDATED: ReadonlyArray<string> = ["AWAN", "AYWAILLE", "BEAUFAYS", "FLORZE", "TROOZ"];

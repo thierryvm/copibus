@@ -199,8 +199,9 @@
    "statut": "a_valider"
   },
   "TROOZ": {
-   "lire": "Trôze",
-   "statut": "a_valider"
+   "lire": "Trô (comme « trop », jamais « trousse » ni « Trôze »)",
+   "voix": "Trô",
+   "statut": "valide"
   },
   "TROU DE BRA": {
    "lire": "Trou de Bra",

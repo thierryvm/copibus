@@ -42,7 +42,7 @@ type Step =
   | { name: "review"; day: ScanDay }
   | { name: "farde"; sheet: OmSheet }
   | { name: "saved"; version: DutyVersion }
-  | { name: "failed"; engine?: OcrEngineError["reason"] };
+  | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number };
 
 const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
 
@@ -96,6 +96,36 @@ export function addToImport(raw: string | null, version: DutyVersion): string {
   const file = { format: "copibus-duties/1", versions: [...kept, version] };
   parseDutyFile(file);
   return JSON.stringify(file);
+}
+
+/**
+ * What the driver reads when the reading fails. Only a failure while reading a
+ * picture can come from the photos: the other messages never mention them.
+ */
+export function failureMessage(
+  failure: { engine?: OcrEngineError["reason"]; picture?: number; total?: number },
+  mode: "planning" | "farde",
+): string {
+  const what = mode === "farde" ? "photo" : "capture";
+  const several = (failure.total ?? 0) > 1;
+  switch (failure.engine) {
+    case "offline":
+      return "Pas de réseau pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Connecte-toi, en wifi de préférence, puis relance.";
+    case "slow":
+      return "Le réseau est trop lent pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Réessaie en wifi ; ensuite, la lecture marche même sans réseau.";
+    case "blocked":
+      return "Ce téléphone a refusé de lancer le moteur de lecture : ça vient de Copibus, pas de tes photos. Ferme complètement Copibus et rouvre-le pour prendre la dernière version, puis relance.";
+    case "start":
+      return "Le moteur de lecture n'a pas démarré. Ferme complètement Copibus, rouvre-le et relance ; tes photos n'y sont pour rien.";
+    case "read":
+      return several
+        ? `Le téléphone a calé pendant la lecture (${what} ${failure.picture ?? "?"} sur ${failure.total}), sans doute à court de mémoire. Ferme les autres apps et relance ; si ça recommence, lis les ${what}s par petits paquets.`
+        : `Le téléphone a calé pendant la lecture, sans doute à court de mémoire. Ferme les autres apps et relance.`;
+    default:
+      return mode === "farde"
+        ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
+        : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?";
+  }
 }
 
 const KIND_LABEL: Record<string, string> = { COM: "En ligne", HLP: "À vide", break: "Coupure", end: "Fin" };
@@ -359,7 +389,11 @@ export default function Scanner() {
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error(error);
-      setStep(error instanceof OcrEngineError ? { name: "failed", engine: error.reason } : { name: "failed" });
+      setStep(
+        error instanceof OcrEngineError
+          ? { name: "failed", engine: error.reason, total: pages.length, ...(error.picture === undefined ? {} : { picture: error.picture }) }
+          : { name: "failed" },
+      );
     }
   }
 
@@ -512,15 +546,7 @@ export default function Scanner() {
             <strong>Lecture impossible</strong>
           </p>
           <p>
-            {step.engine === "offline"
-              ? "Pas de réseau pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Connecte-toi, en wifi de préférence, puis relance."
-              : step.engine === "slow"
-                ? "Le réseau est trop lent pour télécharger le moteur de lecture (environ 5 Mo, une seule fois). Réessaie en wifi ; ensuite, la lecture marche même sans réseau."
-                : step.engine === "start"
-                  ? "Le moteur de lecture n'a pas démarré. Ferme complètement Copibus, rouvre-le et relance ; si ça recommence, essaie avec moins de photos à la fois."
-                  : mode === "farde"
-              ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
-              : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?"}
+            {failureMessage(step, mode)}
           </p>
           <button type="button" className="btn" onClick={() => setStep({ name: "pick" })}>
             Revoir les captures

@@ -750,6 +750,10 @@ h2, h3 { font-family: var(--font-display); }
 .plan-pick { justify-content: center; position: relative; }
 .plan-review { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .plan-review-day { display: inline-block; min-width: 7.5em; color: var(--muted); }
+.plan-edit-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.plan-edit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
+.plan-edit-line input, .plan-edit-line select { font-size: 1rem; min-height: 44px; }
+.plan-edit-line input[type="time"] { min-width: 6.5em; }
 .plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .plan-update .paste-plan { margin-top: 12px; }
 .history-table-wrap { max-height: 50vh; overflow: auto; margin: 8px 0; }

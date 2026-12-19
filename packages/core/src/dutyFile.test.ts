@@ -105,6 +105,8 @@ describe("parseDutyFile", () => {
     const link = { at: "06:30", stop: "Gare", line: "165", trip: "217", time: "06:33", toward: "Hamoir" };
     expect(parseDutyFile(withLinks([link])).at(0)?.entries.at(1)?.connections).toEqual([link]);
     expect(() => parseDutyFile(withLinks([]))).toThrow(/connections/);
+    expect(parseDutyFile(withLinks([{ ...link, waits: "driver" }])).at(0)?.entries.at(1)?.connections?.[0]?.waits).toBe("driver");
+    expect(() => parseDutyFile(withLinks([{ ...link, waits: "me" }]))).toThrow(/waits/);
     expect(() => parseDutyFile(withLinks([{ ...link, at: "6h30" }]))).toThrow(/at/);
     expect(() => parseDutyFile(withLinks([{ ...link, line: "" }]))).toThrow(/line/);
     expect(() => parseDutyFile(withLinks([{ ...link, extra: 1 }]))).toThrow(/extra/);

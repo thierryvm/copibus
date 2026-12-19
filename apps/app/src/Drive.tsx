@@ -25,9 +25,11 @@ import {
   connectionLabel,
   connectionSentence,
   connectionStopIndex,
+  connectionRoleLabel,
+  connectionState,
+  connectionVerdict,
+  busMotion,
   nearestBus,
-  nearestBusLabel,
-  nearestBusSentence,
   formatClock,
   headingAlong,
   nextStopIndex,
@@ -91,6 +93,8 @@ function arrowImage(): ImageData | null {
 }
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
+/** How long Ève holds a connection's first words for the colleague's live position. */
+const LIVE_WAIT_MS = 8_000;
 
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
@@ -433,9 +437,19 @@ export default function Drive({
           return at !== null && where && at >= nextIdx && at - nextIdx <= 1 ? [{ c, where, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
         })
       : [];
-  // Where the colleague's bus is, for today's real drive only (another day has no live bus to show).
-  const live = useLiveBuses(otherDay ? [] : nearConnections.map((n) => n.c.line));
-  const liveBus = (n: (typeof nearConnections)[number]) => (live ? nearestBus(live, n.c.line, n.where, nowMs) : null);
+  // Where the colleague's bus is, for today's real drive only (another day, or a
+  // simulation running on its own clock, has no live bus to compare with).
+  const live = useLiveBuses(otherDay || sim ? [] : nearConnections.map((n) => n.c.line));
+  // Do I wait or do I go: from the colleague's live bus and which way it moves, else from the sheet's time.
+  const verdictOf = (n: (typeof nearConnections)[number]) => {
+    const bus = live ? nearestBus(live.now, n.c.line, n.where, nowMs, { from: n.c.from, toward: n.c.toward }) : null;
+    const state = connectionState(
+      n.c,
+      nowSec,
+      bus ? { metres: bus.metres, motion: busMotion(bus, n.where, live?.before ?? null), delaySec: bus.vehicle.delaySec } : null,
+    );
+    return { state, verdict: connectionVerdict(n.c, state) };
+  };
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
   // plainly instead of showing the first course as if it were running.
@@ -648,18 +662,34 @@ export default function Drive({
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
 
-  // Each connection is said once, a stop ahead, queued behind what Ève is saying,
-  // only when the bus is really placed on the course (GPS or simulation): the
-  // banner alone follows the clock. A muted voice or a full queue retries on the
-  // next tick; a simulation keeps its own list, so it never silences the real drive.
+  // Each connection is said a stop ahead, queued behind what Ève is saying, only
+  // when the bus is really placed on the course (GPS or simulation): the banner
+  // alone follows the clock. It is said again, once each, when the answer to
+  // "do I wait or do I go?" changes (the other bus comes, is at the stop, has
+  // gone, or its time has passed): never twice the same news. The first words
+  // wait a few seconds for the live position, so Ève does not say "attends"
+  // and then "déjà passée". A muted voice or a full queue retries on the next
+  // tick; a simulation keeps its own list, so it never silences the real drive.
   const connectionsSaidRef = useRef(new Set<string>());
+  const connectionsSeenRef = useRef(new Map<string, number>());
   useEffect(() => {
     if (offRoute || otherDay || muted || along === null) return;
     for (const n of nearConnections) {
       const said = `${sim ? "sim" : "road"}:${n.key}`;
-      if (connectionsSaidRef.current.has(said)) continue;
-      const bus = liveBus(n);
-      if (say(bus ? `${connectionSentence(n.c)} ${nearestBusSentence(n.c.line, bus)}` : connectionSentence(n.c))) connectionsSaidRef.current.add(said);
+      const first = connectionsSeenRef.current.get(said) ?? nowMs;
+      connectionsSeenRef.current.set(said, first);
+      if (!sim && live === null && nowMs - first < LIVE_WAIT_MS) continue;
+      const { state, verdict } = verdictOf(n);
+      if (!connectionsSaidRef.current.has(said)) {
+        if (say(`${connectionSentence(n.c)} ${verdict.sentence}`)) {
+          connectionsSaidRef.current.add(said);
+          connectionsSaidRef.current.add(`${said}:${state.kind}`);
+        }
+        continue;
+      }
+      const news = `${said}:${state.kind}`;
+      if (state.kind === "seen" || connectionsSaidRef.current.has(news)) continue;
+      if (say(verdict.sentence)) connectionsSaidRef.current.add(news);
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1069,12 +1099,15 @@ export default function Drive({
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
             {nearConnections.map((n) => {
-              const bus = liveBus(n);
+              const { verdict } = verdictOf(n);
+              const role = connectionRoleLabel(n.c);
               return (
-                <p key={n.key} className="drive-connection">
-                  Correspondance · {connectionLabel(n.c)}
-                  {bus && <span className="drive-connection-live"> · bus {nearestBusLabel(bus)}</span>}
-                </p>
+                <div key={n.key} className={`drive-connection drive-connection-${verdict.tone}`}>
+                  <p className="drive-connection-verdict">{verdict.label}</p>
+                  <p className="drive-connection-sheet">
+                    Correspondance{role ? ` · ${role}` : ""} · {connectionLabel(n.c)}
+                  </p>
+                </div>
               );
             })}
           </>

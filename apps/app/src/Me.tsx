@@ -342,14 +342,10 @@ function CalendarExportCard({ todayYmd }: { todayYmd: string }) {
   const [note, setNote] = useState<string | null>(null);
 
   const exportCalendar = () => {
-    const keys = readableKeys();
-    if (keys === null) {
-      setNote("L'appareil refuse de lire ses données (navigation privée ?).");
-      return;
-    }
-    const got = planningIcs(keys, todayYmd);
+    // Days are read one by one: a phone that will not list its storage still gives its planning.
+    const got = planningIcs(readableKeys() ?? [], todayYmd);
     if (got.events === 0) {
-      setNote("Aucun service à venir dans ton planning. Scanne d'abord Mon planning, puis reviens ici.");
+      setNote("Aucun service à venir sur cet appareil. Si ta semaine est chargée ailleurs (Safari ou l'app de l'écran d'accueil), touche ce bouton là où tu la vois.");
       return;
     }
     const file = new File([got.ics], "copibus-planning.ics", { type: "text/calendar" });

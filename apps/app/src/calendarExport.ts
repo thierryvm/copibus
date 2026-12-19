@@ -6,8 +6,11 @@
  * Only what the planning says goes in: the service number and the planning
  * hours. A day without hours becomes an all-day event; no hour is guessed.
  * Days without service (RH, D…) are left out so the calendar stays readable.
+ * A day whose service was chosen in Copibus without a planning (a service
+ * picked by hand) comes as an all-day event too.
  */
-import { PLAN_KEY_PREFIX, readPlanDay } from "./planning.ts";
+import { PLAN_KEY_PREFIX, readPlanDay, type PlanDay } from "./planning.ts";
+import { SERVICE_KEY_PREFIX, readStorage } from "./data.ts";
 
 const TZ = "Europe/Brussels";
 const APP_URL = "https://copibus.vercel.app/#/week";
@@ -79,20 +82,37 @@ function utcStamp(now: Date): string {
   return now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
+/** The days to look at: every day from `fromYmd` for `span` days, plus any later planning day found in the keys. */
+function daysToRead(keys: readonly string[], fromYmd: string, span: number): string[] {
+  const days = new Set(Array.from({ length: span }, (_, i) => addDays(fromYmd, i)));
+  for (const k of keys) {
+    for (const prefix of [PLAN_KEY_PREFIX, SERVICE_KEY_PREFIX]) {
+      const ymd = k.startsWith(prefix) ? k.slice(prefix.length) : "";
+      if (/^\d{8}$/.test(ymd) && ymd >= fromYmd) days.add(ymd);
+    }
+  }
+  return [...days].sort();
+}
+
+/** The planning of a day, else the service chosen for it in Copibus (no hours). */
+function serviceOf(ymd: string): PlanDay | null {
+  const day = readPlanDay(ymd);
+  if (day) return day;
+  const chosen = readStorage(SERVICE_KEY_PREFIX + ymd);
+  return chosen !== null && /^\d{1,4}$/.test(chosen) ? { service: chosen, start: null, end: null } : null;
+}
+
 /**
  * Every planned service from `fromYmd` on, as an .ics file. `events` counts the
- * services written; 0 means there is nothing to add yet.
+ * services written; 0 means there is nothing to add yet. Days are read one by
+ * one (the next 62 days), so the file does not depend on listing the storage.
  */
 export function planningIcs(keys: readonly string[], fromYmd: string, now: Date = new Date()): { ics: string; events: number } {
-  const ymds = keys
-    .filter((k) => k.startsWith(PLAN_KEY_PREFIX) && /^\d{8}$/.test(k.slice(PLAN_KEY_PREFIX.length)))
-    .map((k) => k.slice(PLAN_KEY_PREFIX.length))
-    .filter((ymd) => ymd >= fromYmd)
-    .sort();
+  const ymds = daysToRead(keys, fromYmd, 62);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Copibus//Planning//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Copibus", `X-WR-TIMEZONE:${TZ}`, ...VTIMEZONE];
   let events = 0;
   for (const ymd of ymds) {
-    const day = readPlanDay(ymd);
+    const day = serviceOf(ymd);
     if (!day || !("service" in day)) continue;
     const hours = day.start && day.end ? `prise ${day.start}, fin ${day.end}` : "heures inconnues";
     lines.push(

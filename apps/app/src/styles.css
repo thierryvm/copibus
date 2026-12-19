@@ -707,6 +707,10 @@ h2, h3 { font-family: var(--font-display); }
   min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--surface-2); color: var(--text); font: inherit; font-size: max(16px, 1em);
 }
+.scan-field-wide { grid-column: 1 / -1; }
+/* iOS Safari sizes date and time pickers from their content and ignores width: 100% until the native look is dropped. */
+input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; max-width: 100%; min-width: 0; box-sizing: border-box; }
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .scan-days { display: flex; gap: 4px; margin-top: 6px; }
 .scan-day { flex: 1 1 0; min-width: 0; max-width: 52px; height: 44px; padding: 0; border: 1px solid var(--line); background: transparent; font: inherit; font-weight: 700; color: var(--muted); }
 .scan-day[aria-pressed="true"] { background: var(--badge); color: var(--text); border-color: var(--accent); }
@@ -750,6 +754,15 @@ h2, h3 { font-family: var(--font-display); }
 .plan-pick { justify-content: center; position: relative; }
 .plan-review { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .plan-review-day { display: inline-block; min-width: 7.5em; color: var(--muted); }
+.plan-edit-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.plan-edit-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
+.plan-edit-line input, .plan-edit-line select {
+  min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: max(16px, 1em); box-sizing: border-box;
+}
+/* Service, start and end on one line, even on a small phone. */
+.plan-edit-times { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) auto minmax(0, 1fr); }
+.plan-edit-times input { width: 100%; min-width: 0; }
 .plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .plan-update .paste-plan { margin-top: 12px; }
 .history-table-wrap { max-height: 50vh; overflow: auto; margin: 8px 0; }
@@ -792,11 +805,13 @@ h2, h3 { font-family: var(--font-display); }
 .ws-day.is-today .ws-letter { color: var(--accent); font-weight: 700; }
 
 /* Scanner: choice of source and binder sheet review */
-.scan-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.scan-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .scan-mode {
-  min-height: 52px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line);
+  min-height: 52px; min-width: 0; padding: 8px 6px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; text-align: center; line-height: 1.25;
+  overflow-wrap: anywhere;
 }
+.scan-mode span { display: block; }
 .scan-mode[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--badge); }
 .scan-row.is-check { border-color: var(--warn); }
 .farde-fix { margin-top: 6px; }

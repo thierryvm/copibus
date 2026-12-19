@@ -1,3 +1,4 @@
+import { PRESENCES, type Presence } from "@copibus/core";
 import { useEffect, useState } from "react";
 
 /** Remembered on the phone: whether every stop is announced, not only the terminus. */
@@ -79,5 +80,27 @@ export function writeVoiceChoice(key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY,
     else localStorage.setItem(key, value);
   } catch {
     // Not remembered on this phone: Ève keeps the best voice at normal speed.
+  }
+}
+
+/** Remembered on the phone: how present Ève is (discrete, normale, bavarde). */
+export const PRESENCE_KEY = "copibus.eve.presence";
+
+/** How present the driver wants Ève; storage can be blocked, then « normale ». */
+export function readPresence(): Presence {
+  try {
+    const v = localStorage.getItem(PRESENCE_KEY);
+    return (PRESENCES as readonly string[]).includes(v ?? "") ? (v as Presence) : "normale";
+  } catch {
+    return "normale";
+  }
+}
+
+export function writePresence(value: Presence): void {
+  try {
+    if (value === "normale") localStorage.removeItem(PRESENCE_KEY);
+    else localStorage.setItem(PRESENCE_KEY, value);
+  } catch {
+    // Not remembered on this phone: Ève stays « normale ».
   }
 }

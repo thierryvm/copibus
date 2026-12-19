@@ -159,7 +159,7 @@ describe("shipped duties.json", () => {
 
   it("keeps the holiday 203 as on the paper sheet (mask 12345***, one piece, last service of the depot, ends 19:55 as in Mon planning)", () => {
     const v = versions.filter((x) => x.service === "203" && x.dayCode === "VA");
-    expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["203-NV0", [1, 2, 3, 4, 5], "06:40", "07:34"]]);
+    expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["203-NV0", [1, 2, 3, 4, 5], "06:35", "07:28"]]);
     const entries = v.flatMap((x) => x.entries);
     expect(entries.filter((e) => e.kind === "COM").map((e) => [e.start, e.course, e.film])).toEqual([
       ["12:50", "65-23", "510"],

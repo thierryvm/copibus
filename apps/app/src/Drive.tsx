@@ -43,7 +43,6 @@ import {
   spokenDistance,
   splitLine,
   streetViewUrl,
-  withSmile,
   type DayLeg,
   type DriveStep,
   type Depot,
@@ -54,10 +53,12 @@ import {
   type TurnManeuver,
   displayStopName,
   driveMood,
+  chatLine,
+  chatMoment,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
-import { EveAvatar, sayAfter as say, sayNow, useEveSpeaking } from "./Mascot.tsx";
+import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
+import { EveAvatar, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
@@ -368,6 +369,8 @@ export default function Drive({
   const [manual, setManual] = useState<number | null>(startAt ?? null);
   const [muted, setMuted] = useState(false);
   const eveSpeaking = useEveSpeaking();
+  // Ève does not chat in the first minutes after the screen opens.
+  const [mountedAt] = useState(() => Date.now());
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
   const [menu, setMenu] = useState(false);
@@ -836,6 +839,35 @@ export default function Drive({
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
+
+  // Ève's small talk: a warm word in the calm stretches, as present as the
+  // driver chose (Moi). Never near a stop, a turn or a connection, off route,
+  // while she talks, or just before leaving again (see chatMoment).
+  const chatRef = useRef<{ at: number; recent: string[] }>({ at: 0, recent: [] });
+  const turnAhead = turnAlong !== null && (turns ?? []).some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600);
+  const chatStep = before ? "before" : (step?.kind ?? "end");
+  const nextDeparture = step?.kind === "transfer" ? step.to.departure : step?.kind === "depot" ? step.end : null;
+  useEffect(() => {
+    if (muted || otherDay) return;
+    const moment = chatMoment({
+      presence: readPresence(),
+      quietSec: (nowMs - Math.max(lastSpokeAt(), mountedAt)) / 1000,
+      sinceChatSec: (nowMs - Math.max(chatRef.current.at, mountedAt)) / 1000,
+      step: chatStep,
+      speaking: eveSpeaking !== null,
+      offRoute,
+      approaching,
+      connectionNear: nearConnections.length > 0,
+      turnAhead,
+      lateMinutes: livePunct?.kind === "late" ? livePunct.minutes : 0,
+      minutesToDeparture: nextDeparture !== null ? (nextDeparture - nowSec) / 60 : null,
+    });
+    if (!moment) return;
+    const line = chatLine(moment, new Set(chatRef.current.recent));
+    if (say(line, nowMs, "detente")) chatRef.current = { at: nowMs, recent: [...chatRef.current.recent, line].slice(-8) };
+    // Checked once per clock tick; the other inputs are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowMs]);
   const lineStops = useMemo(
     (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : step?.kind === "end" && step.at ? [step.at] : []),
     [step],

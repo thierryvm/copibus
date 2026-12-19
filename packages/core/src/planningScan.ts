@@ -46,6 +46,12 @@ export interface ScanEntry {
 export interface ScanScreen {
   service: string | null;
   entries: ScanEntry[];
+  /**
+   * Values read above the first start time: the end of a card cut by the
+   * previous screenshot (its course number, Obs box, break length). Merged
+   * into the last entry of the previous screen, never into a guess.
+   */
+  lead?: ScanEntry;
 }
 
 export interface ScanDay {
@@ -59,7 +65,7 @@ export interface ScanDay {
 const TIME_RE = /^(\d{1,2})[:.](\d{2})(?!\d)\s*(.*)$/;
 const DURATION_RE = /^(\d{1,2})\s*[:/.]\s*(\d{2})$/;
 const BREAK_RE = /^(?:(\d{1,2})\s*h)?\s*(\d{1,2})\s*mn$/i;
-const SERVICE_RE = /^(\d{1,4}\s+[A-Z]{1,4}\d{0,2})$/;
+const SERVICE_RE = /^(\d{1,4}\s+[A-Z]{1,4}[\doO]{0,2})$/;
 const TYPE_RE = /\b(COM|HLP)\b/;
 const LINE_RE = /\b(T\d{2,4}[A-Z]?)\b/;
 const COURSE_RE = /\b(\d{1,4}-\d{1,5})\b/;
@@ -121,7 +127,7 @@ export function cleanPlace(raw: string): string | null {
   const tokens = raw.trim().split(/\s+/).filter(Boolean);
   // "La", "Le", "Au"… are words of the place; "QD", "O0", "©" are icon noise.
   while (tokens.length > 0 && (tokens[0]?.length ?? 0) <= 2 && !tokens[0]?.includes(".") && !/^[A-ZÀ-Ý][a-zà-ÿ]$/u.test(tokens[0] ?? "")) tokens.shift();
-  const place = tokens.join(" ").replace(/D\W?B?[ée]p[ôo]t/g, "Dépôt");
+  const place = tokens.join(" ").replace(/D\W?B?\W?[ée]p[ôo]{1,2}t/g, "Dépôt");
   return letters(place) >= 3 ? place : null;
 }
 
@@ -160,7 +166,7 @@ function readValues(entry: ScanEntry, line: string): boolean {
 
 /**
  * Parses the OCR text of one screenshot. Lines before the first start time
- * belong to an entry of the previous screenshot and are ignored.
+ * belong to an entry of the previous screenshot: they come back as `lead`.
  */
 export function parseScreen(text: string): ScanScreen {
   const lines = text
@@ -228,7 +234,21 @@ export function parseScreen(text: string): ScanScreen {
 
     if (!cur) {
       const s = SERVICE_RE.exec(line);
-      if (s?.[1] && !service) service = s[1].replace(/\s+/, " ");
+      if (s?.[1] && !service) service = serviceCode(s[1]);
+      if (!s && readValues(orphan, line)) continue;
+      if (!s && expect === "vehicle") {
+        const v = /\b(\d{4,8})\b/.exec(line);
+        if (v?.[1]) orphan.vehicle = v[1];
+        expect = null;
+      } else if (!s && expect === "course") {
+        const c = COURSE_RE.exec(line);
+        if (c?.[1]) orphan.course = c[1];
+        expect = null;
+      } else if (!s && expect === null && !orphan.vehicle) {
+        // The top of a cut card can start with the vehicle number alone, its label scrolled away.
+        const v = /^(\d{6})$/.exec(line);
+        if (v?.[1]) orphan.vehicle = v[1];
+      }
       continue;
     }
 
@@ -254,7 +274,15 @@ export function parseScreen(text: string): ScanScreen {
     }
     // Anything else is noise.
   }
-  return { service, entries };
+  const hasLead = orphan.kind !== null || orphan.type !== null || orphan.line !== null || orphan.durationMin !== null || orphan.vehicle !== null || orphan.course !== null || orphan.obs !== null || orphan.mask !== null;
+  return hasLead ? { service, entries, lead: orphan } : { service, entries };
+}
+
+/** "202 NVo" → "202 NV0": Tesseract reads the final zero of a variant as a letter o. */
+function serviceCode(raw: string): string {
+  const [number = "", variant = ""] = raw.trim().split(/\s+/);
+  const fixed = variant.replace(/^([A-Z]{2,})[oO]$/, "$10").replace(/^([A-Z]{2,}\d)[oO]$/, "$10");
+  return `${number} ${fixed}`;
 }
 
 function placeKey(p: string): string {
@@ -288,7 +316,11 @@ export function mergeScreens(screens: readonly ScanScreen[]): ScanDay {
   };
 
   const byStart = new Map<string, ScanEntry[]>();
+  // Ends of cards cut by the previous screen, keyed by the first start of their own screen.
+  const leads: [string, ScanEntry][] = [];
   for (const s of screens) {
+    const firstRaw = s.entries[0];
+    if (s.lead && firstRaw) leads.push([serviceTime(firstRaw.start), s.lead]);
     for (const raw of s.entries) {
       const e = { ...raw, start: serviceTime(raw.start) };
       const list = byStart.get(e.start) ?? [];
@@ -311,6 +343,12 @@ export function mergeScreens(screens: readonly ScanScreen[]): ScanDay {
   };
 
   const starts = [...byStart.keys()].sort((a, b) => toMinutes(a) - toMinutes(b));
+  // A cut card belongs to the entry just before the screen that shows its end
+  // (screenshots overlap, so not always the last entry of the previous one).
+  for (const [before, lead] of leads) {
+    const owner = starts.filter((s) => toMinutes(s) < toMinutes(before)).at(-1);
+    if (owner) byStart.get(owner)?.push({ ...lead, start: owner, place: null });
+  }
   const tasks: ScanEntry[] = starts.map((start) => {
     const list = byStart.get(start) ?? [];
     // Longest place wins: a cut-off screenshot may lose the wrapped line.
@@ -328,6 +366,12 @@ export function mergeScreens(screens: readonly ScanScreen[]): ScanDay {
       mask: vote(list.map((e) => e.mask)),
     };
   });
+
+  // Mon planning prints no place on some break rows: a break stays where the bus stood.
+  for (let i = 1; i < tasks.length; i++) {
+    const t = tasks[i];
+    if (t && t.kind === "break" && !t.place) t.place = tasks[i - 1]?.place ?? null;
+  }
 
   // The end of service is a bare row (time and place, no label). A last row
   // that carries task labels was cut off: it is never taken for the end.
@@ -390,7 +434,8 @@ export function unresolvedTasks(day: ScanDay): string[] {
   for (const t of day.tasks) {
     if (!t.place) out.push(`${t.start} : lieu illisible`);
     if (t.kind === null && t.type === null) out.push(`${t.start} : type de tâche illisible`);
-    if (t.type === "COM" && !t.course) out.push(`${t.start} : numéro de course illisible`);
+    // Taking or ending the service at the depot is a COM task without a course number.
+    if (t.type === "COM" && !t.course && !/d[ée]p[ôo]t/i.test(t.place ?? "")) out.push(`${t.start} : numéro de course illisible`);
   }
   if (day.tasks.at(-1)?.kind !== "end") out.push("fin de service non lue");
   return out;

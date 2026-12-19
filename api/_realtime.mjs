@@ -264,9 +264,6 @@ function parseLinesQuery(q) {
   return lines;
 }
 
-// ../core/src/eveTalk.ts
-var QUIET_BEFORE_CHAT_S = { discrete: null, normale: 15 * 60, bavarde: 7 * 60 };
-
 // src/realtime.ts
 var BMC_VM_URL = "https://api-management-opendata-production.azure-api.net/api/siri/feed/tec/vehicle-monitoring?format=json";
 var CACHE_MS = 2e4;

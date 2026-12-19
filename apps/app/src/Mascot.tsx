@@ -1,8 +1,8 @@
-import { type Ref, useEffect, useId, useRef, useState } from "react";
-import { chooseVoice, naturalPhrasing, prosody, spokenText, withSmile, type Speed, type Tone } from "@copibus/core";
+import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type Speed, type Tone } from "@copibus/core";
 import { readVoiceChoice } from "./settings.ts";
 
-export type MascotState = "repos" | "ecoute" | "parle" | "reflechit" | "encourage" | "alerte";
+export type MascotState = EveMood;
 
 /** Default name of the voice assistant. */
 export const NAME = "EVE";
@@ -63,6 +63,26 @@ const live = new Set<SpeechSynthesisUtterance>();
 /** Last sign of life from the speech engine (a sentence queued, started or ended). */
 let lastActivity = 0;
 
+/**
+ * What the voice is saying right now, shared by every face of Ève in the app:
+ * the tone of the sentence being spoken, or null when she is silent.
+ */
+let speaking: Tone | null = null;
+const listeners = new Set<() => void>();
+function setSpeaking(next: Tone | null): void {
+  if (speaking === next) return;
+  speaking = next;
+  for (const l of listeners) l();
+}
+function subscribeSpeaking(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+/** The tone Ève is speaking in now (null when silent); re-renders when it changes. */
+export function useEveSpeaking(): Tone | null {
+  return useSyncExternalStore(subscribeSpeaking, () => speaking, () => null);
+}
+
 /** Rate and pitch for a tone, at the speed the driver chose. */
 function voiceSettings(tone: Tone): { rate: number; pitch: number } {
   const speed: Speed = readVoiceChoice().speed;
@@ -86,9 +106,11 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   const done = () => {
     live.delete(u);
     lastActivity = Date.now();
+    if (live.size === 0) setSpeaking(null);
   };
   u.onstart = () => {
     lastActivity = Date.now();
+    if (live.has(u)) setSpeaking(tone);
   };
   u.onend = done;
   u.onerror = (event?: SpeechSynthesisErrorEvent) => {
@@ -111,6 +133,7 @@ export function sayNow(text: string, tone: Tone = "info"): void {
   if (!synth) return;
   synth.cancel();
   live.clear();
+  setSpeaking(null);
   for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
 }
 
@@ -123,11 +146,15 @@ export function sayNow(text: string, tone: Tone = "info"): void {
 export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   if (!synth) return false;
-  if (live.size > 0 && !synth.speaking && !synth.pending) live.clear(); // ended without events
+  if (live.size > 0 && !synth.speaking && !synth.pending) {
+    live.clear(); // ended without events
+    setSpeaking(null);
+  }
   if (live.size > 0 && now - lastActivity > STALL_MS) {
     // The engine claims to talk but has said nothing for a long while: restart it.
     synth.cancel();
     live.clear();
+    setSpeaking(null);
   }
   const chunks = speechChunks(text);
   if (live.size + chunks.length > MAX_QUEUED) return false;
@@ -207,35 +234,19 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
 }
 
 /**
- * Voice-assistant button: Eve's living face (see EveFace); while speaking, the mouth opens
- * and closes, nudged by the speech engine's word boundaries.
+ * Moves the talking mouth while `active`: quick opens and closes with a short
+ * breath every few syllables. Returns the ref to give EveFace, and a `nudge`
+ * to open it on a word boundary.
  */
-/** Longest the greeting may take before the speech engine is assumed stuck. */
-const SPEECH_TIMEOUT_MS = 15000;
-const ALERT_MS = 1500;
-
-export function Mascot() {
-  const [state, setState] = useState<MascotState>("repos");
-  const [status, setStatus] = useState("");
+function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | null>; nudge: () => void } {
   const mouthRef = useRef<SVGEllipseElement>(null);
-  const timerRef = useRef<number | undefined>(undefined);
-  const alertRef = useRef<number | undefined>(undefined);
-  const watchdogRef = useRef<number | undefined>(undefined);
-  // The utterance in flight: handlers of an older one must not touch the state.
-  const currentRef = useRef<SpeechSynthesisUtterance | null>(null);
-
-  const setMouth = (value: number) => {
-    mouthRef.current?.style.setProperty("--o", String(value));
-  };
-
-  const stopBabble = () => {
-    window.clearTimeout(timerRef.current);
-    timerRef.current = undefined;
-    setMouth(0.25);
-  };
-
-  const startBabble = () => {
-    window.clearTimeout(timerRef.current);
+  const setMouth = (value: number) => mouthRef.current?.style.setProperty("--o", String(value));
+  useEffect(() => {
+    if (!active) {
+      setMouth(0.25);
+      return;
+    }
+    let timer: number | undefined;
     let tick = 0;
     let open = false;
     const step = () => {
@@ -245,10 +256,52 @@ export function Mascot() {
       const pause = tick % 7 === 0;
       const delay = pause ? 420 : open ? 90 + Math.random() * 90 : 70 + Math.random() * 80;
       if (pause) setMouth(0.25);
-      timerRef.current = window.setTimeout(step, delay);
+      timer = window.setTimeout(step, delay);
     };
     step();
-  };
+    return () => {
+      window.clearTimeout(timer);
+      setMouth(0.25);
+    };
+  }, [active]);
+  return { mouthRef, nudge: () => setMouth(nextMouthOpening(true)) };
+}
+
+/**
+ * Ève's living face in a small frame, for screens other than the header button
+ * (the drive screen): the expression is `mood`, the mouth talks with the voice.
+ * Decorative: never a control while driving.
+ */
+export function EveAvatar({ mood, className = "" }: { mood: EveMood; className?: string }) {
+  const { mouthRef } = useBabble(mood === "parle");
+  return (
+    <span className={`eve-avatar s-${mood} ${className}`.trim()} aria-hidden="true">
+      <img src="/mascotte/repos.jpg" alt="" draggable={false} />
+      <EveFace mouthRef={mouthRef} />
+    </span>
+  );
+}
+
+/**
+ * Voice-assistant button: Eve's living face (see EveFace); while speaking, the mouth opens
+ * and closes, nudged by the speech engine's word boundaries. Whatever screen makes Ève
+ * speak, this face talks too.
+ */
+/** Longest the greeting may take before the speech engine is assumed stuck. */
+const SPEECH_TIMEOUT_MS = 15000;
+const ALERT_MS = 1500;
+
+export function Mascot() {
+  // Own state: the greeting, the demo and failures. "repos" hands over to the shared voice.
+  const [state, setState] = useState<MascotState>("repos");
+  const [status, setStatus] = useState("");
+  const voice = useEveSpeaking();
+  const shown: MascotState = state === "repos" ? idleMood(voice) : state;
+  const { mouthRef, nudge } = useBabble(shown === "parle");
+  const alertRef = useRef<number | undefined>(undefined);
+  const watchdogRef = useRef<number | undefined>(undefined);
+  // The utterance in flight: handlers of an older one must not touch the state.
+  const currentRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const showAlert = (message: string) => {
     setStatus(message);
@@ -261,14 +314,12 @@ export function Mascot() {
   const finish = (failed: boolean) => {
     currentRef.current = null;
     window.clearTimeout(watchdogRef.current);
-    stopBabble();
     if (failed) showAlert(`${NAME} n'a pas pu parler sur cet appareil.`);
     else setState("repos");
   };
 
   useEffect(
     () => () => {
-      window.clearTimeout(timerRef.current);
       window.clearTimeout(alertRef.current);
       window.clearTimeout(watchdogRef.current);
       currentRef.current = null;
@@ -284,17 +335,9 @@ export function Mascot() {
     let i = 0;
     const id = window.setInterval(() => {
       i = (i + 1) % order.length;
-      const next = order[i] ?? "repos";
-      setState(next);
-      if (next === "parle") startBabble();
-      else stopBabble();
+      setState(order[i] ?? "repos");
     }, 3500);
-    return () => {
-      window.clearInterval(id);
-      stopBabble();
-    };
-    // Runs once: the helpers only touch refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.clearInterval(id);
   }, []);
 
   const onClick = () => {
@@ -324,12 +367,10 @@ export function Mascot() {
     utterance.pitch = pitch;
     const mine = () => currentRef.current === utterance;
     utterance.onstart = () => {
-      if (!mine()) return;
-      setState("parle");
-      startBabble();
+      if (mine()) setState("parle");
     };
     utterance.onboundary = () => {
-      if (mine()) setMouth(nextMouthOpening(true));
+      if (mine()) nudge();
     };
     utterance.onend = () => {
       if (mine()) finish(false);
@@ -353,7 +394,7 @@ export function Mascot() {
     <>
       <button
         type="button"
-        className={`mascot s-${state}`}
+        className={`mascot s-${shown}`}
         aria-label={`${NAME}, assistante vocale`}
         aria-pressed={state === "parle"}
         onClick={onClick}

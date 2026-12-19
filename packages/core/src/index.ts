@@ -144,3 +144,5 @@ export { isCountedExit, ringMatcher, roundaboutPasses } from "./roundabout.ts";
 export type { RoundaboutPass, TraceEdge, TraceIntersectingEdge } from "./roundabout.ts";
 export { durationMinutes, formatDuration, spanMinutes, belgianHolidays, isSundayOrHoliday, weekStart, totalHours, weeksOfMonth } from "./hours.ts";
 export type { DayHours, HoursSource, HoursTotal } from "./hours.ts";
+export { driveMood, idleMood, WORRIED_LATE_MIN } from "./eveMood.ts";
+export type { EveMood, DriveMoodInput } from "./eveMood.ts";

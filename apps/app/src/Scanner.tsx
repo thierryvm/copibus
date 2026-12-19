@@ -5,7 +5,6 @@ import {
   findCourseTrip,
   formatClock,
   mergeScreens,
-  parseDutyFile,
   parseOmSheet,
   parseScreen,
   parseServiceTime,
@@ -27,7 +26,9 @@ import {
   type OmSheet,
 } from "@copibus/core";
 import { FardeReview } from "./FardeScan.tsx";
-import { versionsOverlap, DAY_CODE_LABELS, DUTIES_KEY, clock, parseStored, readStorage, useDuties, useNetwork, writeStorage } from "./data.ts";
+import { DAY_CODE_LABELS, clock, useDuties, useNetwork } from "./data.ts";
+import { SaveButtons, ScanImpactCards, useScanImpact } from "./ScanImpact.tsx";
+import { storeScannedVersion, undoLastScan } from "./scanSave.ts";
 import { OcrEngineError, prefetchOcr, readPictures, type OcrProgress } from "./ocr.ts";
 
 type Page = { id: number; file: File; url: string };
@@ -84,19 +85,7 @@ export function compareWithTec(task: ScanEntry, packages: readonly LinePackage[]
   }
 }
 
-/**
- * Adds a version to the imported file, replacing the ones it would clash with
- * (same id, or same service on the same days and day type), so Copibus never
- * ends up with two candidates. Refuses to overwrite an unreadable file.
- */
-export function addToImport(raw: string | null, version: DutyVersion): string {
-  const current = parseStored(raw);
-  if (raw !== null && current.state !== "ok") throw new Error("stored duties file is unreadable");
-  const kept = current.state === "ok" ? current.versions.filter((v) => v.id !== version.id && !versionsOverlap(v, version)) : [];
-  const file = { format: "copibus-duties/1", versions: [...kept, version] };
-  parseDutyFile(file);
-  return JSON.stringify(file);
-}
+export { addToImport } from "./scanSave.ts";
 
 /**
  * What the driver reads when the reading fails. Only a failure while reading a
@@ -128,11 +117,21 @@ export function failureMessage(
   }
 }
 
+function storeError(reason: "unreadable" | "refused" | "invalid", retry: string): string {
+  switch (reason) {
+    case "unreadable":
+      return "Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer un scan, pour ne rien perdre.";
+    case "refused":
+      return "Le téléphone refuse d'enregistrer (navigation privée ?).";
+    case "invalid":
+      return `Cette lecture ne donne pas une journée valide (heures dans le désordre, pas de fin de service ?). ${retry}`;
+  }
+}
+
 const KIND_LABEL: Record<string, string> = { COM: "En ligne", HLP: "À vide", break: "Coupure", end: "Fin" };
 
 function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => void; onSaved: (v: DutyVersion) => void }) {
-  const { raw, setRaw, duties, bundled } = useDuties();
-  const shippedFile = parseStored(bundled ?? null);
+  const { setRaw, duties, bundled } = useDuties();
   const network = useNetwork();
   const code = splitServiceCode(day.service ?? "");
   const [service, setService] = useState(/^\d{1,4}$/.test(code.number) ? code.number : "");
@@ -143,7 +142,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   const [error, setError] = useState<string | null>(null);
 
   const draft = service && days.length > 0 ? scanToVersion(day, service, variant.trim() || null, days, dayCode) : null;
-  const shipped = shippedFile.state === "ok" && draft ? shippedFile.versions.filter((v) => (v.service === draft.service && v.id === draft.id) || versionsOverlap(v, draft)) : [];
+  const impact = useScanImpact(draft);
   const compared = network.state === "ok" ? day.tasks.map((t) => compareWithTec(t, network.packages, checkYmd)) : [];
   const gaps = compared.filter((c) => c !== null && !c.ok).length;
   const checked = compared.filter((c) => c !== null).length;
@@ -154,25 +153,15 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort((a, b) => a - b)));
   }
 
-  function save() {
-    if (!draft || unresolved.length > 0) return;
-    // Merge with the file as stored now: another tab may have saved meanwhile.
-    const stored = readStorage(DUTIES_KEY);
-    if (stored !== null && parseStored(stored).state !== "ok") {
-      setError("Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer un scan, pour ne rien perdre.");
+  function save(update: boolean) {
+    if (!draft || unresolved.length > 0 || impact?.identical) return;
+    const result = storeScannedVersion(draft, { update, bundled: bundled ?? null });
+    if (!result.ok) {
+      setError(storeError(result.reason, "Reprends les captures."));
       return;
     }
-    try {
-      const next = addToImport(stored ?? raw, draft);
-      if (!writeStorage(DUTIES_KEY, next)) {
-        setError("Le téléphone refuse d'enregistrer (navigation privée ?).");
-        return;
-      }
-      setRaw(next);
-      onSaved(draft);
-    } catch {
-      setError("Cette lecture ne donne pas une journée valide (heures dans le désordre, pas de fin de service ?). Reprends les captures.");
-    }
+    setRaw(result.next);
+    onSaved(draft);
   }
 
   return (
@@ -234,17 +223,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
           </ul>
         </div>
       )}
-      {shipped.length > 0 && (
-        <div className="card warn-card" role="status">
-          <p>
-            <strong>Copibus connaît déjà cette version</strong>
-          </p>
-          <p>
-            Les services préchargés ({shipped.map((v) => `${v.service} ${versionDayMask(v)}`).join(", ")}) restent prioritaires : cette lecture
-            servira seulement à comparer. Si elle montre un écart, signale-le.
-          </p>
-        </div>
-      )}
+      <ScanImpactCards impact={impact} />
 
       <h2 className="me-title">
         Comparé aux horaires TEC{" "}
@@ -295,14 +274,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
       )}
       {!service && <p className="muted small">Indique le numéro du service pour enregistrer.</p>}
       {service && days.length === 0 && <p className="muted small">Choisis au moins un jour (le masque n'a pas pu être lu).</p>}
-      <div className="scan-actions">
-        <button type="button" className="btn btn-ghost" onClick={onRestart}>
-          Reprendre les captures
-        </button>
-        <button type="button" className="btn" disabled={!draft || unresolved.length > 0} onClick={save}>
-          Enregistrer la version
-        </button>
-      </div>
+      <SaveButtons impact={impact} disabled={!draft || unresolved.length > 0} retakeLabel="Reprendre les captures" onRetake={onRestart} onSave={save} />
       <p className="muted small">
         Services déjà connus : {duties.state === "ok" ? dutyServices(duties.versions).join(", ") : "aucun"}. La version enregistrée reste sur ce
         téléphone ; les horaires TEC font toujours foi.
@@ -315,7 +287,7 @@ type Mode = "farde" | "planning";
 
 export default function Scanner() {
   const [mode, setMode] = useState<Mode>("farde");
-  const { raw, setRaw } = useDuties();
+  const { setRaw, bundled } = useDuties();
   const [pages, setPages] = useState<Page[]>([]);
   const [step, setStep] = useState<Step>({ name: "pick" });
   const [nextId, setNextId] = useState(1);
@@ -397,22 +369,21 @@ export default function Scanner() {
     }
   }
 
-  function saveVersion(version: DutyVersion): string | null {
-    const stored = readStorage(DUTIES_KEY);
-    if (stored !== null && parseStored(stored).state !== "ok") {
-      return "Ton fichier de services est illisible : remplace-le depuis Moi avant d'enregistrer, pour ne rien perdre.";
-    }
-    try {
-      const next = addToImport(stored ?? raw, version);
-      if (!writeStorage(DUTIES_KEY, next)) return "Le téléphone refuse d'enregistrer (navigation privée ?).";
-      setRaw(next);
-    } catch {
-      return "Cette lecture ne donne pas une journée valide (heures dans le désordre ?). Corrige les heures ou reprends la photo.";
-    }
+  function saveVersion(version: DutyVersion, update: boolean): string | null {
+    const result = storeScannedVersion(version, { update, bundled: bundled ?? null });
+    if (!result.ok) return storeError(result.reason, "Corrige les heures ou reprends la photo.");
+    setRaw(result.next);
     pages.forEach((p) => URL.revokeObjectURL(p.url));
     setPages([]);
     setStep({ name: "saved", version });
     return null;
+  }
+
+  function undo() {
+    const previous = undoLastScan();
+    if (previous === undefined) return;
+    setRaw(previous);
+    setStep({ name: "pick" });
   }
 
   function restart() {
@@ -566,11 +537,15 @@ export default function Scanner() {
           </p>
           <p>
             Service {step.version.service}, {DAY_CODE_LABELS[step.version.dayCode]}, masque {versionDayMask(step.version)}. Copibus la
-            choisira tout seul pour ce type de jour, sauf si une version préchargée existe déjà.
+            choisira tout seul pour ce type de jour. Une version qu'elle remplace reste dans l'historique du téléphone ; tu peux aussi
+            annuler maintenant.
           </p>
           <a className="btn btn-big" href="#/week">
             Voir ma semaine
           </a>
+          <button type="button" className="btn btn-ghost" onClick={undo}>
+            Annuler : remettre comme avant
+          </button>
           <button type="button" className="btn btn-ghost" onClick={restart}>
             Scanner un autre service
           </button>

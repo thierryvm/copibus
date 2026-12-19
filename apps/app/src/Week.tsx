@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
 import { OcrEngineError, readPictures, type OcrProgress } from "./ocr.ts";
 import { failureMessage } from "./ocrMessages.ts";
+import { PlanEditor, planRows } from "./PlanEditor.tsx";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
@@ -109,13 +110,12 @@ const savedText = (r: PlanningImport) =>
       ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
       : "Je n'ai trouvé aucun jour, ou ils sont trop loin dans le passé.";
 
-const shortDay = new Intl.DateTimeFormat("fr-BE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const dayText = (ymd: string) => shortDay.format(new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)))));
 
 type ShotStep =
   | { name: "idle" }
   | { name: "reading"; progress: OcrProgress | null }
   | { name: "review"; days: WeekScreenDay[] }
+  | { name: "manual" }
   | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number }
   | { name: "done"; result: PlanningImport };
 
@@ -193,7 +193,10 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
             📷 Choisir la capture de Mon planning
             <input type="file" accept="image/*" multiple onChange={(e) => void pick(e)} />
           </label>
-          <p className="muted small">La capture est lue sur ce téléphone : rien n'est envoyé.</p>
+          <p className="muted small">La capture est lue sur ce téléphone : rien n'est envoyé. Tu pourras corriger chaque jour avant d'enregistrer.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "manual" })}>
+            ✍️ Ou saisir ma semaine à la main
+          </button>
         </>
       )}
       {step.name === "reading" && (
@@ -209,31 +212,20 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
         </p>
       )}
       {step.name === "review" && (
-        <>
-          <p>Vérifie avant d'enregistrer :</p>
-          <ul className="plan-review" role="list">
-            {step.days.map((d) => (
-              <li key={d.ymd}>
-                <span className="plan-review-day">{dayText(d.ymd)}</span>{" "}
-                {"off" in d ? (
-                  <strong>{d.off}</strong>
-                ) : (
-                  <>
-                    <strong>{d.service}</strong> {d.start && d.end ? `${d.start} – ${d.end}` : <span className="alert-text">heures illisibles</span>}
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <div className="plan-actions">
-            <button type="button" className="btn" onClick={() => save(step.days)}>
-              C'est bon, enregistrer
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "idle" })}>
-              Recommencer
-            </button>
-          </div>
-        </>
+        <PlanEditor
+          initial={planRows(step.days, today)}
+          intro="Vérifie et corrige si besoin avant d'enregistrer :"
+          onSave={save}
+          onCancel={() => setStep({ name: "idle" })}
+        />
+      )}
+      {step.name === "manual" && (
+        <PlanEditor
+          initial={planRows([], today)}
+          intro="Pour chaque jour, choisis Service (numéro et heures de Mon planning) ou Repos / congé. Copibus choisit tout seul la bonne feuille."
+          onSave={save}
+          onCancel={() => setStep({ name: "idle" })}
+        />
       )}
       {step.name === "done" && (
         <p role="status" className={step.result.saved > 0 ? "" : "alert-text"}>

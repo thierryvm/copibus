@@ -31,10 +31,9 @@ import {
   type Stop,
   type VehicleChange,
   displayStopName,
-  withSmile,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
-import { sayNow } from "./Mascot.tsx";
+import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { useAlerts } from "./alerts.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";

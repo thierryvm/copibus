@@ -167,3 +167,5 @@ export { durationMinutes, formatDuration, spanMinutes, belgianHolidays, isSunday
 export type { DayHours, HoursSource, HoursTotal } from "./hours.ts";
 export { driveMood, idleMood, WORRIED_LATE_MIN } from "./eveMood.ts";
 export type { EveMood, DriveMoodInput } from "./eveMood.ts";
+export { chatLine, chatMoment, PRESENCES, SMILE_CHANCES, QUIET_BEFORE_CHAT_S, LATE_COMFORT_MIN } from "./eveTalk.ts";
+export type { Presence, ChatMoment, ChatInput } from "./eveTalk.ts";

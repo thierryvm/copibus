@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import { TURNAROUND, isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
 
 const m = (type: number, along: number, street: string | null = null, exit?: number): TurnManeuver => ({
   type,
@@ -24,6 +24,11 @@ describe("maneuverPhrase", () => {
   it("says ramps and forks", () => {
     expect(maneuverPhrase(m(18, 0, "E25"))).toBe("prends la bretelle à droite vers E25");
     expect(maneuverPhrase(m(23, 0))).toBe("garde la droite");
+  });
+
+  it("says a U-turn read from the GTFS shape, after its stop", () => {
+    expect(maneuverPhrase(m(TURNAROUND, 0, "PRAYON Fours à Chaux"))).toBe("fais demi-tour après l'arrêt PRAYON Fours à Chaux");
+    expect(maneuverPhrase(m(TURNAROUND, 0))).toBe("fais demi-tour");
   });
 
   it("stays silent on starts, continues, merges, U-turns and roundabout exits", () => {

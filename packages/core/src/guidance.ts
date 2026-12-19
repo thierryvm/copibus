@@ -45,12 +45,20 @@ const OTHERS: Record<number, string> = {
   24: "garde la gauche",
 };
 
+/**
+ * Not a Valhalla type: a U-turn read from the GTFS shape (see turnaround.ts).
+ * Valhalla's own U-turns (12, 13) stay silent: on a map-matched trace they are
+ * mostly GPS-shape noise.
+ */
+export const TURNAROUND = 100;
+
 function ordinal(n: number): string {
   return n === 1 ? "1re" : `${n}e`;
 }
 
 /** The action alone, without the street: null for maneuvers the driver need not hear. */
 function action(m: TurnManeuver): string | null {
+  if (m.type === TURNAROUND) return "fais demi-tour";
   if (m.type === 26) {
     return m.exit && m.exit > 0 ? `au rond-point, prends la ${ordinal(m.exit)} sortie` : "entre dans le rond-point";
   }
@@ -68,6 +76,8 @@ export function maneuverPhrase(m: TurnManeuver): string | null {
   if (!a) return null;
   const street = m.street?.trim();
   if (!street) return a;
+  // For a U-turn, `street` names the stop served just before turning back.
+  if (m.type === TURNAROUND) return `${a} après l'arrêt ${street}`;
   return `${a}${TURNS[m.type] ? " sur" : " vers"} ${street}`;
 }
 

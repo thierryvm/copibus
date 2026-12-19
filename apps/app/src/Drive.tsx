@@ -34,6 +34,8 @@ import {
   isApproaching,
   pointAlong,
   projectOnLine,
+  courseTurnarounds,
+  withTurnarounds,
   lineLength,
   turnCall,
   stepAt,
@@ -51,6 +53,7 @@ import {
   type StopTime,
   type Connection,
   type TurnManeuver,
+  type Turnaround,
   displayStopName,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
@@ -107,6 +110,8 @@ export interface DriveLeg extends DayLeg {
   readonly connections?: readonly Connection[] | undefined;
   /** Where the course's precomputed turns live in maneuvers.json (GTFS route id and pattern index). */
   readonly turns?: { readonly routeId: string; readonly pattern: number } | undefined;
+  /** U-turns of the course, read from the GTFS shape (school spurs); set by Drive. */
+  readonly turnarounds?: readonly Turnaround[] | undefined;
 }
 
 interface Fix {
@@ -208,6 +213,23 @@ function parseTurns(raw: unknown): TurnManeuver[] {
   return out.sort((a, b) => a.along - b.along);
 }
 
+/** A course's turns: Valhalla's precomputed ones plus the U-turns of its school spurs. */
+function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnManeuver[]>): readonly TurnManeuver[] | undefined {
+  const base = leg.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : undefined;
+  if (!leg.turnarounds?.length) return base;
+  return withTurnarounds(base, leg.turnarounds, displayStopName);
+}
+
+/** " Attention, 3 demi-tours sur ce parcours : après …, après … et après …." or "". */
+function turnaroundBriefing(turnarounds: readonly Turnaround[] | undefined): string {
+  if (!turnarounds?.length) return "";
+  const places = turnarounds.map((t) => (t.after ? `après ${displayStopName(t.after)}` : null)).filter((p): p is string => p !== null);
+  const count = turnarounds.length === 1 ? "un demi-tour" : `${turnarounds.length} demi-tours`;
+  if (places.length === 0) return ` Attention, ${count} sur ce parcours.`;
+  const list = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} et ${places[places.length - 1]}`;
+  return ` Attention, ${count} sur ce parcours : ${list}.`;
+}
+
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
 function useManeuvers(): ReadonlyMap<string, readonly TurnManeuver[]> {
   const [map, setMap] = useState<ReadonlyMap<string, readonly TurnManeuver[]>>(new Map());
@@ -298,8 +320,9 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     const note = step.leg.note ? ` ${step.leg.note}` : "";
+    const uturns = turnaroundBriefing(step.leg.turnarounds);
     const front = step.leg.front ? ` ${step.leg.front}.` : "";
-    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${note}`;
+    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${uturns}${note}`;
   }
   if (step.kind === "transfer") {
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`;
@@ -323,7 +346,7 @@ const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" 
 const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
 
 export default function Drive({
-  legs,
+  legs: sheetLegs,
   entries,
   ymd,
   service,
@@ -348,6 +371,11 @@ export default function Drive({
   simulate?: boolean;
   onClose: () => void;
 }) {
+  // School spurs (line 389): the U-turns read from the GTFS shape, said with the turns and in the course briefing.
+  const legs = useMemo(
+    () => sheetLegs.map((l): DriveLeg => ({ ...l, turnarounds: courseTurnarounds(l.line, l.stops, stopsAlong(l.line, l.stops)) })),
+    [sheetLegs],
+  );
   // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
   const steps = useMemo(() => {
     const home = depot === "Sprimont" ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
@@ -797,8 +825,8 @@ export default function Drive({
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
   // or deadhead (bus-profile route), and where the bus is along that same line.
-  const turns: readonly TurnManeuver[] | undefined =
-    leg?.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : deadhead?.maneuvers;
+  const legTurnList = useMemo(() => (leg ? legTurns(leg, maneuvers) : undefined), [leg, maneuvers]);
+  const turns: readonly TurnManeuver[] | undefined = leg ? legTurnList : deadhead?.maneuvers;
   let turnAlong: number | null = null;
   if (leg) turnAlong = along;
   else if (deadhead && step?.kind === "transfer") {

@@ -252,6 +252,19 @@ describe("projectOnLine", () => {
     expect(projectOnLine(outAndBack, point, 1100)?.along).toBeCloseTo(1668, -1);
   });
 
+  it("does not skip a school spur when the way back lies a little closer", () => {
+    // Line 389: up a side road to a school or a quarry and back the same way.
+    // The way back is drawn 3 m aside; a fix on it, while the bus is still going up.
+    const up: LatLon[] = [[50.52, 5.79], [50.525, 5.79], [50.53, 5.79]];
+    const back: LatLon[] = [[50.53, 5.79004], [50.525, 5.79004], [50.52, 5.79004]];
+    const spur = [...up, ...back];
+    const fix: LatLon = [50.524, 5.79004];
+    const p = projectOnLine(spur, fix, 400);
+    expect(p?.along).toBeCloseTo(445, -1);
+    // Without a hint, the closest pass still wins.
+    expect(projectOnLine(spur, fix)?.along).toBeGreaterThan(1100);
+  });
+
   it("returns null for an empty line", () => {
     expect(projectOnLine([], [50, 5])).toBeNull();
   });

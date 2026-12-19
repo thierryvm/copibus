@@ -166,6 +166,21 @@ function downloadGpx(title: string, content: string) {
 
 type FoundCourse = Extract<CourseMatch, { status: "found" }>;
 
+/** Line badge and course number in a step's head: [64] course 16. */
+function CourseTag({ course, match }: { course: string; match: CourseMatch | null }) {
+  const route = match?.status === "found" ? match.pkg.route : null;
+  return (
+    <span className="step-course">
+      {route && (
+        <span className="line-badge" style={{ background: `#${route.color}`, color: `#${route.text_color}` }}>
+          {route.short_name}
+        </span>
+      )}
+      <span className="step-course-num">{route && course.startsWith(`${route.short_name}-`) ? `course ${course.slice(route.short_name.length + 1)}` : course}</span>
+    </span>
+  );
+}
+
 function CourseDetail({ course, match, start }: { course: string; match: FoundCourse; start: string }) {
   const { trip, pkg } = match;
   const shape = useMemo(() => {
@@ -443,7 +458,13 @@ export function DutySheet({
         >
           <span className="clock">{clock(entry.start)}</span>
           <span className="step-main">
-            {badge && <span className={badge.className}>{badge.text}</span>}
+            {badge && (
+              <span className="step-kind">
+                <span className={badge.className}>{badge.text}</span>
+                {/* A driver thinks in lines and courses: "64-16", with the line's own colours. */}
+                {entry.kind === "COM" && entry.course && <CourseTag course={entry.course} match={match} />}
+              </span>
+            )}
             <span className="step-summary">{summary}</span>
             {flags.length > 0 && <span className="step-alert">⚠ {flags.join(" · ")}</span>}
             {fixes.has(i) && <span className="step-fixed">✎ Corrigé par toi</span>}
@@ -526,7 +547,8 @@ export function DutySheet({
               Télécharger l'arrivée à vide (GPX)
             </button>
           )}
-          {entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
+          {/* Stops are drawn when the step opens: a whole day of them weighs on an old phone and a screen reader. */}
+          {isOpen && entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
             <CourseDetail course={entry.course} match={match} start={entry.start} />
           ) : (
             <CourseAlert course={entry.course} match={match} />
@@ -790,7 +812,8 @@ export function Today() {
               </p>
             </div>
           )}
-          <DiscoverLink />
+          {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
+          {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}
@@ -802,6 +825,7 @@ export function Today() {
             />
           )}
           {status !== "missing" && body}
+          {status !== "missing" && chosen !== null && <DiscoverLink />}
         </>
       )}
 

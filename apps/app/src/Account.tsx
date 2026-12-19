@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useConfirm } from "./Confirm.tsx";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { frenchAuthError, getClient, googleEnabled, returnUrl, useAuth } from "./authClient.ts";
 import { MAX_PASSWORD, STRENGTH_LABELS, checkPassword, pwnedCount } from "./password.ts";
@@ -402,6 +403,7 @@ interface PasskeyRow {
 }
 
 function PasskeysCard() {
+  const [ask, confirmSheet] = useConfirm();
   const [list, setList] = useState<PasskeyRow[] | null>(null);
   const [msg, setMsg] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -435,7 +437,7 @@ function PasskeysCard() {
   }
 
   async function remove(id: string) {
-    if (!window.confirm("Retirer cette passkey ? Elle ne pourra plus servir à te connecter.")) return;
+    if (!(await ask({ title: "Retirer cette passkey ?", text: "Elle ne pourra plus servir à te connecter.", ok: "Retirer la passkey" }))) return;
     const sb = await getClient();
     const { error } = await sb.auth.passkey.delete({ passkeyId: id });
     setMsg(error ? { tone: "error", text: frenchAuthError(error) } : null);
@@ -444,6 +446,7 @@ function PasskeysCard() {
 
   return (
     <div className="card me-card">
+      {confirmSheet}
       <p>
         <strong>Passkeys</strong>
       </p>
@@ -479,6 +482,7 @@ function PasskeysCard() {
 }
 
 function TwoStepCard() {
+  const [ask, confirmSheet] = useConfirm();
   const [state, setState] = useState<"loading" | "off" | "on" | "enrolling">("loading");
   const [factorId, setFactorId] = useState("");
   const [qr, setQr] = useState("");
@@ -539,7 +543,7 @@ function TwoStepCard() {
   }
 
   async function disable() {
-    if (!window.confirm("Couper la double authentification ? Ton compte ne sera plus protégé que par ton mot de passe ou ta passkey.")) return;
+    if (!(await ask({ title: "Couper la double authentification ?", text: "Ton compte ne sera plus protégé que par ton mot de passe ou ta passkey.", ok: "Couper" }))) return;
     try {
       const sb = await getClient();
       const { error } = await sb.auth.mfa.unenroll({ factorId });
@@ -553,6 +557,7 @@ function TwoStepCard() {
 
   return (
     <div className="card me-card">
+      {confirmSheet}
       <p>
         <strong>Double authentification</strong> {state === "on" && <span className="pill pill-ok">Activée</span>}
       </p>

@@ -29,8 +29,8 @@ export const GUIDE: readonly GuideStep[] = [
   {
     id: "depot",
     title: "Choisir ton dépôt",
-    lines: ["Dans Moi, en haut : « Je pars du dépôt de… ». Banneux par défaut."],
-    go: { href: "#/me", label: "Voir en haut de Moi" },
+    lines: ["Dans Moi, « Mon dépôt » : « Je pars du dépôt de… ». Banneux par défaut."],
+    go: { href: "#/me?s=depot", label: "Choisir mon dépôt" },
   },
   {
     id: "planning",
@@ -94,10 +94,10 @@ export const GUIDE: readonly GuideStep[] = [
     id: "history",
     title: "Garder ton historique",
     lines: [
-      "Dans Moi, « Historique de mes plannings » : « Exporter » de temps en temps (tableur, à ranger dans Fichiers ou Drive).",
+      "Dans Moi, « Mes données », puis « Historique de mes plannings » : « Exporter » de temps en temps (tableur, à ranger dans Fichiers ou Drive).",
       "Sur l'ordinateur, « Reprendre un fichier d'historique » pour le retrouver là aussi.",
     ],
-    go: { href: "#/me", label: "Voir plus bas dans Moi" },
+    go: { href: "#/me?s=donnees", label: "Ouvrir Mes données" },
   },
 ];
 

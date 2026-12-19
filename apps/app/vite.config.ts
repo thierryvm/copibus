@@ -81,7 +81,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,webmanifest,json}"],
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,jpg,webmanifest,json,woff2}"],
         // The OCR files (12 MB) are fetched only when the scanner is used, then cached below.
         // The timetable data is not precached either: a precached copy outlived a data fix
         // (empty run to Remouchamps, 2026-12-13), so it goes through the network-first rule below.

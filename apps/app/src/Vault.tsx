@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useConfirm } from "./Confirm.tsx";
 import { getClient, useAuth } from "./authClient.ts";
 import {
   CLIPBOARD_MS,
@@ -448,6 +449,7 @@ function useVaultSync(blob: VaultBlob | null, setBlob: (b: VaultBlob | null) => 
 }
 
 export function Vault() {
+  const [ask, confirmSheet] = useConfirm();
   const [blob, setBlob] = useState<VaultBlob | null>(() => readLocalVault());
   const [vault, setVault] = useState<OpenVault | null>(null);
   const [recovery, setRecovery] = useState<string | null>(null);
@@ -497,6 +499,7 @@ export function Vault() {
 
   return (
     <section aria-labelledby="vault-title" className="me">
+      {confirmSheet}
       <a href="#/me" className="back-link">
         ‹ Moi
       </a>
@@ -562,7 +565,9 @@ export function Vault() {
                   item={item}
                   onEdit={() => setEditing(item)}
                   onDelete={() => {
-                    if (window.confirm(`Supprimer « ${item.label} » du coffre ?`)) void store(vault.items.filter((i) => i.id !== item.id));
+                    void ask({ title: `Supprimer « ${item.label} » ?`, text: "Il sera retiré du coffre sur ce téléphone.", ok: "Supprimer" }).then((yes) => {
+                      if (yes) void store(vault.items.filter((i) => i.id !== item.id));
+                    });
                   }}
                 />
               ))}

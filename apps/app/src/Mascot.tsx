@@ -220,6 +220,11 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
             {eye("l", 168)}
             {eye("r", 243)}
           </g>
+          {/* Rosy cheeks: joy only. */}
+          <g className="eve-blush" fill="#ff8fb1" stroke="none" filter="none">
+            <ellipse cx="150" cy="200" rx="11" ry="6" />
+            <ellipse cx="262" cy="200" rx="11" ry="6" />
+          </g>
           {/* Brows only show for worry (alert) and doubt (thinking). */}
           <path className="eve-bw" d="M151 157 l26 -7 M234 150 l26 7" strokeWidth="5" fill="none" />
           <path className="eve-bt" d="M156 158 h24 M230 152 q13 -9 26 0" strokeWidth="5" fill="none" />
@@ -282,12 +287,15 @@ function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | n
  * (the drive screen): the expression is `mood`, the mouth talks with the voice.
  * Decorative: never a control while driving.
  */
-export function EveAvatar({ mood, className = "" }: { mood: EveMood; className?: string }) {
-  const { mouthRef } = useBabble(mood === "parle");
+export function EveAvatar({ mood, talking = mood === "parle", className = "" }: { mood: EveMood; talking?: boolean; className?: string }) {
+  const { mouthRef } = useBabble(talking);
   return (
-    <span className={`eve-avatar s-${mood} ${className}`.trim()} aria-hidden="true">
+    <span className={`eve-avatar s-${mood}${talking ? " eve-talking" : ""} ${className}`.trim()} aria-hidden="true">
       <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-      <EveFace mouthRef={mouthRef} />
+      {/* Keyed on the mood: each change of expression gets a small pop. */}
+      <span key={mood} className="eve-swap">
+        <EveFace mouthRef={mouthRef} />
+      </span>
     </span>
   );
 }
@@ -307,7 +315,9 @@ export function Mascot() {
   const [status, setStatus] = useState("");
   const voice = useEveSpeaking();
   const shown: MascotState = state === "repos" ? idleMood(voice) : state;
-  const { mouthRef, nudge } = useBabble(shown === "parle");
+  // The mouth moves whenever she speaks, happy or not.
+  const talking = shown === "parle" || (state === "repos" && voice !== null);
+  const { mouthRef, nudge } = useBabble(talking);
   const alertRef = useRef<number | undefined>(undefined);
   const watchdogRef = useRef<number | undefined>(undefined);
   // The utterance in flight: handlers of an older one must not touch the state.
@@ -404,14 +414,16 @@ export function Mascot() {
     <>
       <button
         type="button"
-        className={`mascot s-${shown}`}
+        className={`mascot s-${shown}${talking ? " eve-talking" : ""}`}
         aria-label={`${NAME}, assistante vocale`}
         aria-pressed={state === "parle"}
         onClick={onClick}
       >
         <span className="frame">
           <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-          <EveFace mouthRef={mouthRef} />
+          <span key={shown} className="eve-swap">
+            <EveFace mouthRef={mouthRef} />
+          </span>
         </span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">

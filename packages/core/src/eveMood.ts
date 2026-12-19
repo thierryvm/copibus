@@ -24,12 +24,14 @@ export interface DriveMoodInput {
 
 /**
  * Ève's face on the drive screen, from the most urgent to the calmest:
- * off route, then the voice (an alert in its alert face, anything else talking),
+ * off route, then the voice (an alert in its alert face, a joke or a pleasant
+ * word in her happy face, anything else talking),
  * then the day itself (worried when late, attentive near a connection, at rest
  * during a pause or before the day starts, glad when it ends).
  */
 export function driveMood(s: DriveMoodInput): EveMood {
   if (s.offRoute || s.speaking === "alerte") return "alerte";
+  if (s.speaking === "detente") return "encourage";
   if (s.speaking !== null) return "parle";
   if (s.preparing) return "reflechit";
   if (s.step === "end") return "encourage";
@@ -42,9 +44,10 @@ export function driveMood(s: DriveMoodInput): EveMood {
 
 /**
  * Ève's face elsewhere in the app (header button): she talks when the voice
- * talks, in her alert face for an alert, and rests otherwise.
+ * talks, in her alert face for an alert, happy for a joke, and rests otherwise.
  */
 export function idleMood(speaking: Tone | null): EveMood {
   if (speaking === "alerte") return "alerte";
+  if (speaking === "detente") return "encourage";
   return speaking !== null ? "parle" : "repos";
 }

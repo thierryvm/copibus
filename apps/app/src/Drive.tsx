@@ -1147,6 +1147,7 @@ export default function Drive({
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
           <EveAvatar
             className="drive-eve-face"
+            talking={!muted && eveSpeaking !== null}
             mood={driveMood({
               speaking: muted ? null : eveSpeaking,
               offRoute,

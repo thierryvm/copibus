@@ -98,7 +98,16 @@ export {
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
 export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";
-export { connectionLabel, connectionSentence, connectionStopIndex } from "./connections.ts";
+export {
+  connectionLabel,
+  connectionSentence,
+  connectionStopIndex,
+  connectionRole,
+  connectionRoleLabel,
+  connectionState,
+  connectionVerdict,
+} from "./connections.ts";
+export type { ConnectionRole, ConnectionLive, ConnectionState, ConnectionVerdict } from "./connections.ts";
 export {
   parseVehicleMonitoring,
   parseLinesQuery,
@@ -108,8 +117,12 @@ export {
   nearestBusLabel,
   nearestBusSentence,
   CONNECTION_RADIUS_M,
+  AT_STOP_M,
+  busMotion,
+  fleetNumber,
+  connectionBusLabel,
 } from "./realtime.ts";
-export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
+export type { LiveVehicle, LiveFeed, NearestBus, BusMotion, BusDirection } from "./realtime.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
 export { voiceScore, rankVoices, chooseVoice, voiceLabel, isNoveltyVoice, prosody, naturalPhrasing, withSmile, SPEEDS, SMILE_CHANCE } from "./voiceStyle.ts";
 export type { VoiceInfo, Tone, Speed, SmileMoment } from "./voiceStyle.ts";

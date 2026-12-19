@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   connectionLabel,
+  connectionRoleLabel,
   courseFront,
   decodePolyline,
   dutyServices,
@@ -491,7 +492,7 @@ export function DutySheet({
           )}
           {entry.connections?.map((c) => (
             <p key={`${c.at}-${c.line}-${c.trip ?? ""}`} className="note connection-note">
-              <strong>Correspondance</strong> · {connectionLabel(c)}
+              <strong>Correspondance{connectionRoleLabel(c) ? ` · ${connectionRoleLabel(c)}` : ""}</strong> · {connectionLabel(c)}
             </p>
           ))}
           {otherPole && (

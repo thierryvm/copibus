@@ -64,6 +64,17 @@ describe("389 morning school course (204 NSA)", () => {
   });
 });
 
+describe("U-turns already in the maneuver file", () => {
+  it("are said once, from the shape", () => {
+    const tips = courseTurnarounds(line, stops, morning.dist_m);
+    const tip = tips[0]?.along ?? 0;
+    const file: TurnManeuver[] = [{ type: 13, along: tip + 90, street: null }, { type: 10, along: tip + 500, street: "Rue X" }];
+    const turns = withTurnarounds(file, tips);
+    expect(turns.filter((m) => Math.abs(m.along - tip) <= 150)).toEqual([{ type: 100, along: tip, street: "PRAYON Fours à Chaux" }]);
+    expect(turns.some((m) => m.street === "Rue X")).toBe(true);
+  });
+});
+
 describe("lines without school spurs", () => {
   it("finds no U-turn on the 64 and 65 (loops are not U-turns)", () => {
     for (const raw of [line64, line65]) {

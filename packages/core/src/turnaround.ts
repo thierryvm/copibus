@@ -25,6 +25,8 @@ const SAME_ROAD_M = 20;
 const CLUSTER_M = 15;
 /** A Valhalla maneuver this close to a U-turn tip is an artefact of it. */
 export const TURNAROUND_ARTEFACT_M = 40;
+/** A U-turn already in the maneuver file (Valhalla 12/13) this close to a tip is the same U-turn: said once. */
+const SAME_UTURN_M = 150;
 
 function cumulative(line: readonly LatLon[]): number[] {
   const cum = [0];
@@ -101,7 +103,12 @@ export function withTurnarounds(
   turnarounds: readonly Turnaround[],
   label: (stopName: string) => string = (s) => s,
 ): TurnManeuver[] {
-  const base = (maneuvers ?? []).filter((m) => turnarounds.every((t) => Math.abs(m.along - t.along) > TURNAROUND_ARTEFACT_M));
+  const base = (maneuvers ?? []).filter((m) =>
+    turnarounds.every((t) => {
+      const gap = Math.abs(m.along - t.along);
+      return gap > TURNAROUND_ARTEFACT_M && !((m.type === 12 || m.type === 13) && gap <= SAME_UTURN_M);
+    }),
+  );
   const added = turnarounds.map((t): TurnManeuver => ({ type: TURNAROUND, along: t.along, street: t.after ? label(t.after) : null }));
   return [...base, ...added].sort((a, b) => a.along - b.along);
 }

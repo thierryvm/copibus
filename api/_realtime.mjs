@@ -25,16 +25,6 @@ function createRateLimiter({ limit, windowMs, maxClients }) {
   };
 }
 
-// ../core/src/course.ts
-var DEPOT_ROUTES = Object.freeze({
-  "64": "gr:tec:L0064-24183",
-  "65": "gr:tec:L0065-24185",
-  "362": "gr:tec:L0362-24188",
-  "465": "gr:tec:L0465-24189",
-  "265": "gr:tec:L0265-20222",
-  "389": "gr:tec:L0389-24121"
-});
-
 // ../core/src/duty.ts
 var DAY_CODES = ["N3", "ME", "VA", "SA", "DI", "FE"];
 var KNOWN_CODES = new Set(DAY_CODES);
@@ -163,163 +153,17 @@ var FILMS = Object.freeze({
 // ../core/src/dutyFile.ts
 var CODES = new Set(DAY_CODES);
 
-// ../core/src/voiceLexicon.ts
-var LEXICON_TOWNS = {
-  "ANGLEUR": "Angleur",
-  "AWAN": "Aouan",
-  "AYWAILLE": "\xC8waille",
-  "BANNEUX": "Baneu",
-  "BARVAUX": "Barv\xF4",
-  "BEAUFAYS": "Beaufailli",
-  "BLINDEF": "Blind\xE8f",
-  "BOMAL": "Bomal",
-  "BRA-SUR-LIENNE": "Bra-sur-Lienne",
-  "CHENEE": "Ch\xEAn\xE9e",
-  "CHEVRON": "Chevron",
-  "CORNEMONT": "Cornemont",
-  "DOLEMBREUX": "Dol\xE8mbreu",
-  "EMBOURG": "Anbour",
-  "ERNONHEID": "Ernon\xE8de",
-  "FEROT": "F\xE8ro",
-  "FERRIERES": "Ferri\xE8res",
-  "FILOT": "Filo",
-  "FLORZE": "Florz\xE9",
-  "FORET": "For\xEAt",
-  "FRAIPONT": "Fr\xE8pon",
-  "GOMZE-ANDOUMONT": "Gomz\xE9-Andoumon",
-  "HARZE": "Harz\xE9",
-  "HORNAY": "Horn\xE8",
-  "HOUSSONLOGE": "Houssonloge",
-  "LA REID": "La R\xE8d",
-  "LIEGE": "Li\xE8ge",
-  "LIERNEUX": "Li\xE8rneu",
-  "LINCE": "Linc\xE9",
-  "LOUVEIGNE": "Louveign\xE9",
-  "MY": "Mi",
-  "NESSONVAUX": "Nessonv\xF4",
-  "NINANE": "Ninane",
-  "PRAYON": "Pr\xE8yon",
-  "REMOUCHAMPS": "Remouchamp",
-  "ROUGE-MINIERE": "Rouge-Mini\xE8re",
-  "SAINT ROCH": "Saint-Rok",
-  "SENDROGNE": "Sandrogne",
-  "SPA": "Spa",
-  "SPIXHE": "Spihe",
-  "SPRIMONT": "Sprimon",
-  "THEUX": "Teu",
-  "TROOZ": "Tr\xF4ze",
-  "TROU DE BRA": "Trou de Bra",
-  "VAUX-SOUS-OLNE": "V\xF4-sous-Olne",
-  "VERLEUMONT": "Verleumon",
-  "VIEUXVILLE": "Vieux-ville",
-  "WERBOMONT": "V\xE8rbomon",
-  "XHORIS": "Horis"
-};
-var LEXICON_WORDS = {
-  "Dieupart": "Dieupar",
-  "Niaster": "Niast\xE8r",
-  "Chera": "Ch\xE8ra",
-  "Mater De\xEF": "Mat\xE8r D\xE9i",
-  "Hautregard": "Hautregard",
-  "Pepinster": "P\xE9pinnst\xE8re",
-  "Petithan": "Petitan",
-  "Oblustaine": "Oblustaine",
-  "Chanteclerc": "Chantecl\xE8r",
-  "Trixhes": "Trihe",
-  "Havegn\xE9e": "Hav\xE8gn\xE9e",
-  "Vesdre": "V\xE8sdre",
-  "Stinval": "Stinval",
-  "Vou\xE9": "Vou\xE9",
-  "Priestet": "Pri\xE8st\xE8",
-  "Wayai": "Oua\xEFa\xEF",
-  "Lorc\xE9": "Lorc\xE9",
-  "Wachiboux": "Ouachibou",
-  "Guillemins": "Guillemins",
-  "Lansival": "Lansival",
-  "Adzeux": "Adzeu",
-  "Deign\xE9": "D\xE8gn\xE9",
-  "Doyard": "Dauyard",
-  "Ogn\xE9": "Ogn\xE9",
-  "Ogn\xE9e": "Ogn\xE9",
-  "Xhign\xE9": "Hign\xE9",
-  "Jevoumont": "J\xE8voumont",
-  "Chivroux": "Chivrou",
-  "P\xE9ry": "P\xE8ri",
-  "Sainry": "Sainri",
-  "Mosbeux": "Mosbeu",
-  "Targnon": "Targnon",
-  "Burnontige": "Burnontige",
-  "Lespagnard": "L\xE8spagnard",
-  "Fanson": "Fanson",
-  "Bati": "Bati",
-  "S\xE9cheval": "S\xE8cheval",
-  "Sougn\xE9": "Sougn\xE9",
-  "Henumont": "\xC8numon",
-  "Chifgotte": "Chifgotte",
-  "Riveux": "Riveu",
-  "Pompea": "Pomp\xE9a",
-  "Thiriart": "Tiriar",
-  "Ambl\xE8ve": "Ambl\xE8ve",
-  "Werbomont": "V\xE8rbomon",
-  "Dieusaume": "Dieuss\xF4me",
-  "Aguesses": "Agu\xE8sses",
-  "Insegotte": "Insegotte",
-  "Brouck": "Brouk",
-  "Schinler": "Chinl\xE8r"
-};
+// ../core/src/course.ts
+var DEPOT_ROUTES = Object.freeze({
+  "64": "gr:tec:L0064-24183",
+  "65": "gr:tec:L0065-24185",
+  "362": "gr:tec:L0362-24188",
+  "465": "gr:tec:L0465-24189",
+  "265": "gr:tec:L0265-20222",
+  "389": "gr:tec:L0389-24121"
+});
 
 // ../core/src/pronunciation.ts
-var TOWNS = {
-  LIEGE: "Li\xE8ge",
-  CHENEE: "Ch\xEAn\xE9e",
-  LOUVEIGNE: "Louveign\xE9",
-  FERRIERES: "Ferri\xE8res",
-  LINCE: "Linc\xE9",
-  FLORZE: "Florz\xE9",
-  HARZE: "Harz\xE9",
-  FEROT: "F\xE9rot",
-  DEIGNE: "Deign\xE9",
-  "ROUGE-MINIERE": "Rouge-Mini\xE8re",
-  "GOMZE-ANDOUMONT": "Gomz\xE9-Andoumont",
-  MY: "Mi",
-  SPA: "Spa",
-  EVE: "\xC8ve"
-};
-var ACRONYMS = {
-  SNCB: "S N C B",
-  TEC: "Tec",
-  GPS: "G P S",
-  PFE: "P F E",
-  HLP: "haut-le-pied",
-  RH: "repos",
-  OK: "OK",
-  AB: "A B",
-  II: "Deux"
-};
-function townCase(word) {
-  const known = TOWNS[word] ?? ACRONYMS[word];
-  if (known) return known;
-  return word.toLowerCase().replace(new RegExp("(^|[-\\s'])(\\p{L})", "gu"), (_m, sep, ch) => sep + ch.toUpperCase());
-}
-function lexiconTownWords() {
-  const out = {};
-  for (const [caps, said] of Object.entries(LEXICON_TOWNS)) out[TOWNS[caps] ?? caps.split(" ").map(townCase).join(" ")] = said;
-  return out;
-}
-var PRONUNCIATIONS = {
-  De\u00EF: "D\xE9i",
-  Esneux: "\xC9neu",
-  Tilff: "Tilf",
-  Roch: "Rok",
-  Eglise: "\xC9glise",
-  Ecole: "\xC9cole",
-  Etoile: "\xC9toile",
-  Athenee: "Ath\xE9n\xE9e",
-  Cimetiere: "Cimeti\xE8re",
-  Pecherie: "P\xEAcherie",
-  ...lexiconTownWords(),
-  ...LEXICON_WORDS
-};
 var ABBREVIATIONS = [
   [/\bS\.N\.C\.B\.?/gu, "SNCB"],
   [new RegExp("\\bSt-(?=\\p{Lu})", "gu"), "Saint-"],

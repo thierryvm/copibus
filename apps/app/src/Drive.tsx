@@ -43,6 +43,7 @@ import {
   spokenDistance,
   splitLine,
   streetViewUrl,
+  withSmile,
   type DayLeg,
   type DriveStep,
   type Depot,
@@ -376,7 +377,7 @@ export default function Drive({
     prepAsked.current = false;
     if (muted) return;
     if (prep.state.status === "failed") say("La préparation a échoué. Réessaie depuis le menu quand tu as du réseau.");
-    else say(prep.state.complete ? "Ta journée est prête, même sans réseau." : "Journée préparée en partie : garde du réseau en route.");
+    else say(prep.state.complete ? withSmile("pret", "Ta journée est prête, même sans réseau.") : "Journée préparée en partie : garde du réseau en route.", undefined, "detente");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce once, when the run ends
   }, [prep.state]);
   const [follow, setFollow] = useState(true);
@@ -619,7 +620,9 @@ export default function Drive({
   useEffect(() => {
     if (!atTerminus || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
     if (nextStep?.kind !== "transfer" || nextStep.role !== "between") return;
-    if (say(layover(nextStep.to.departure - nowSec).sentence)) arrivalSaidRef.current = idx;
+    // A real coffee break is a calm moment: the only one here where Ève may smile.
+    const pause = layover(nextStep.to.departure - nowSec);
+    if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
@@ -633,7 +636,7 @@ export default function Drive({
     }
     if (offRouteSaidRef.current || muteRef.current) return;
     offRouteSaidRef.current = true;
-    sayNow("Hors itinéraire.");
+    sayNow("Hors itinéraire.", "alerte");
   }, [offRoute]);
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {

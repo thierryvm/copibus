@@ -157,7 +157,7 @@ describe("shipped duties.json", () => {
     ]);
   });
 
-  it("keeps the holiday 203 as on the paper sheet (mask 12345***, one piece, last service of the depot)", () => {
+  it("keeps the holiday 203 as on the paper sheet (mask 12345***, one piece, last service of the depot, ends 19:55 as in Mon planning)", () => {
     const v = versions.filter((x) => x.service === "203" && x.dayCode === "VA");
     expect(v.map((x) => [x.id, x.days, x.workTime, x.dutyTime])).toEqual([["203-NV0", [1, 2, 3, 4, 5], "06:40", "07:34"]]);
     const entries = v.flatMap((x) => x.entries);
@@ -171,7 +171,8 @@ describe("shipped duties.json", () => {
       ["19:09", "64-17", "402"],
     ]);
     expect(entries.at(0)?.start).toBe("12:10");
-    expect(entries.at(-1)?.start).toBe("20:00");
+    // Mon planning ends it at 19:55 at the Banneux depot (sheet: 20:00); the planning hours win.
+    expect(entries.at(-1)?.start).toBe("19:55");
     expect(entries.some((e) => e.kind === "break")).toBe(false);
   });
 

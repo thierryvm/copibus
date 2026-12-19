@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import { dropContradictedTurns, isAnnounced, lineBend, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import type { LatLon } from "./geo.ts";
 
 const m = (type: number, along: number, street: string | null = null, exit?: number): TurnManeuver => ({
   type,
@@ -86,5 +87,24 @@ describe("turnCall", () => {
 
   it("ignores maneuvers Ève does not announce", () => {
     expect(turnCall([m(8, 500), m(27, 520)], 480, new Set())).toBeNull();
+  });
+});
+
+describe("turns checked against the bus's own line", () => {
+  // 500 m north, then 500 m east: a right turn at about 556 m.
+  const lRight: LatLon[] = [
+    [50.53, 5.79],
+    [50.535, 5.79],
+    [50.535, 5.797],
+  ];
+
+  it("reads which way the line bends", () => {
+    expect(lineBend(lRight, 556)).toBe("right");
+    expect(lineBend(lRight, 200)).toBeNull(); // straight on
+  });
+
+  it("drops a turn said on the wrong side, keeps the rest", () => {
+    const kept = dropContradictedTurns(lRight, [m(10, 556, "Rue juste"), m(15, 556, "Rue fausse"), m(26, 556, null, 2), m(16, 200)]);
+    expect(kept.map((k) => k.street ?? k.type)).toEqual(["Rue juste", 26, 16]);
   });
 });

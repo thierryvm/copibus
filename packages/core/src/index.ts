@@ -111,6 +111,8 @@ export {
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
+export { voiceScore, rankVoices, chooseVoice, voiceLabel, isNoveltyVoice, prosody, naturalPhrasing, withSmile, SPEEDS, SMILE_CHANCE } from "./voiceStyle.ts";
+export type { VoiceInfo, Tone, Speed, SmileMoment } from "./voiceStyle.ts";
 export {
   TURN_FAR_M,
   TURN_FAR_MIN_M,

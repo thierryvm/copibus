@@ -54,3 +54,30 @@ export function useFlag(key: string): [boolean, (on: boolean) => void] {
     },
   ];
 }
+
+/** Remembered on the phone: the voice the driver chose for Ève (its voiceURI), empty for the best one. */
+export const VOICE_KEY = "copibus.voice.name";
+/** Remembered on the phone: how fast Ève speaks (lent, normal, rapide). */
+export const VOICE_SPEED_KEY = "copibus.voice.speed";
+
+const VOICE_SPEEDS: ReadonlySet<string> = new Set(["lent", "normal", "rapide"]);
+
+/** The driver's voice choice; storage can be blocked, then the best voice at normal speed. */
+export function readVoiceChoice(): { voice: string | null; speed: "lent" | "normal" | "rapide" } {
+  try {
+    const voice = localStorage.getItem(VOICE_KEY);
+    const speed = localStorage.getItem(VOICE_SPEED_KEY) ?? "normal";
+    return { voice: voice || null, speed: VOICE_SPEEDS.has(speed) ? (speed as "lent" | "normal" | "rapide") : "normal" };
+  } catch {
+    return { voice: null, speed: "normal" };
+  }
+}
+
+export function writeVoiceChoice(key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY, value: string): void {
+  try {
+    if (value === "") localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Not remembered on this phone: Ève keeps the best voice at normal speed.
+  }
+}

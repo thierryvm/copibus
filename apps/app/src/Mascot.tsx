@@ -1,22 +1,34 @@
 import { type Ref, useEffect, useId, useRef, useState } from "react";
-import { spokenText } from "@copibus/core";
+import { chooseVoice, naturalPhrasing, prosody, spokenText, withSmile, type Speed, type Tone } from "@copibus/core";
+import { readVoiceChoice } from "./settings.ts";
 
 export type MascotState = "repos" | "ecoute" | "parle" | "reflechit" | "encourage" | "alerte";
 
 /** Default name of the voice assistant. */
 export const NAME = "EVE";
 
-const GREETING = `Bonjour ! Je suis ${NAME}, votre copilote. Je vous guiderai bientôt pendant votre service.`;
+const GREETING = `Bonjour ! Moi, c'est Ève, ta copilote. Je te guide pendant ton service, étape par étape.`;
 
 /** Mouth opening while idle-talking: closed is 0.25, open is a random value in [0.5, 1). */
 export function nextMouthOpening(open: boolean, random: () => number = Math.random): number {
   return open ? 0.5 + random() * 0.5 : 0.25;
 }
 
+/** Voices that failed this session (an online voice without network): skipped until the app reloads. */
+const failedVoices = new Set<string>();
+
+/**
+ * The voice Ève speaks with: the driver's choice (Moi, « Ève et la voix ») if this
+ * device has it, else the most natural French voice it offers. A voice that failed
+ * (online voice, no network) is skipped for the rest of the session.
+ */
 export function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | undefined {
-  const voices = synth.getVoices();
-  return voices.find((v) => v.lang === "fr-BE") ?? voices.find((v) => v.lang.startsWith("fr"));
+  const voices = synth.getVoices().filter((v) => !failedVoices.has(v.voiceURI || v.name));
+  return chooseVoice(voices, readVoiceChoice().voice);
 }
+
+/** Engine errors that mean the voice itself cannot speak (often an online voice without network). */
+const VOICE_FAILURES = new Set(["network", "synthesis-failed", "synthesis-unavailable", "voice-unavailable"]);
 
 /** Abbreviations that end with a dot inside a name (« St. Hubert »): never a sentence end. */
 const ABBREVIATION = /(?:^|\s)(?:St|Ste|Sts|Av|Bd|Pl|Gén|Gen|Dr|Mgr|Mt|Ch|Rte|R|N|Me|Mme|M)\.$/u;
@@ -51,15 +63,26 @@ const live = new Set<SpeechSynthesisUtterance>();
 /** Last sign of life from the speech engine (a sentence queued, started or ended). */
 let lastActivity = 0;
 
-function utter(synth: SpeechSynthesis, text: string): void {
-  // The screen keeps official names; the voice says them the way drivers do.
-  const u = new SpeechSynthesisUtterance(spokenText(text));
+/** Rate and pitch for a tone, at the speed the driver chose. */
+function voiceSettings(tone: Tone): { rate: number; pitch: number } {
+  const speed: Speed = readVoiceChoice().speed;
+  return prosody(tone, speed);
+}
+
+function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken?: string, retried = false): void {
+  // The screen keeps official names; the voice says them the way drivers do,
+  // punctuated so the engine breathes where a person would.
+  const said = spoken ?? naturalPhrasing(spokenText(text));
+  const u = new SpeechSynthesisUtterance(said);
   u.lang = "fr-BE";
   const voice = pickFrenchVoice(synth);
   if (voice) {
     u.voice = voice;
     u.lang = voice.lang;
   }
+  const { rate, pitch } = voiceSettings(tone);
+  u.rate = rate;
+  u.pitch = pitch;
   const done = () => {
     live.delete(u);
     lastActivity = Date.now();
@@ -68,19 +91,27 @@ function utter(synth: SpeechSynthesis, text: string): void {
     lastActivity = Date.now();
   };
   u.onend = done;
-  u.onerror = done;
+  u.onerror = (event?: SpeechSynthesisErrorEvent) => {
+    done();
+    // An online voice without network: never again this session, and this
+    // sentence is said once more with the next voice, so nothing is lost.
+    if (!retried && voice && event && VOICE_FAILURES.has(event.error)) {
+      failedVoices.add(voice.voiceURI || voice.name);
+      utter(synth, text, tone, said, true);
+    }
+  };
   live.add(u);
   lastActivity = Date.now();
   synth.speak(u);
 }
 
 /** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
-export function sayNow(text: string): void {
+export function sayNow(text: string, tone: Tone = "info"): void {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   if (!synth) return;
   synth.cancel();
   live.clear();
-  for (const chunk of speechChunks(text)) utter(synth, chunk);
+  for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
 }
 
 /**
@@ -89,7 +120,7 @@ export function sayNow(text: string): void {
  * Returns false when the text was not queued (no voice, or the queue is full),
  * so the caller can try again rather than mark it as said.
  */
-export function sayAfter(text: string, now: number = Date.now()): boolean {
+export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   if (!synth) return false;
   if (live.size > 0 && !synth.speaking && !synth.pending) live.clear(); // ended without events
@@ -100,7 +131,7 @@ export function sayAfter(text: string, now: number = Date.now()): boolean {
   }
   const chunks = speechChunks(text);
   if (live.size + chunks.length > MAX_QUEUED) return false;
-  for (const chunk of chunks) utter(synth, chunk);
+  for (const chunk of chunks) utter(synth, chunk, tone);
   return true;
 }
 
@@ -281,10 +312,16 @@ export function Mascot() {
     }
     window.clearTimeout(alertRef.current);
     setStatus("");
-    const utterance = new SpeechSynthesisUtterance(GREETING);
+    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(withSmile("bonjour", GREETING))));
     utterance.lang = "fr-BE";
     const voice = pickFrenchVoice(synth);
-    if (voice) utterance.voice = voice;
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    }
+    const { rate, pitch } = voiceSettings("detente");
+    utterance.rate = rate;
+    utterance.pitch = pitch;
     const mine = () => currentRef.current === utterance;
     utterance.onstart = () => {
       if (!mine()) return;

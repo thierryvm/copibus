@@ -16,6 +16,11 @@ export interface TurnManeuver {
   exit?: number;
   /** The whole action in the driver's own words, said as is (school U-turns). */
   say?: string;
+  /**
+   * A driving tip for a hard spot (a tight hairpin), said once, after the
+   * maneuver's first call; the second call stays short.
+   */
+  tip?: string;
 }
 
 /** First call: "Dans 300 mètres, …". */
@@ -140,9 +145,11 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
       const j = chainedAfter(maneuvers, i);
       const next = j === null ? undefined : maneuvers[j];
       const then = next ? maneuverPhrase(next) : null;
+      // The far call carries the tip; when it was skipped, the near call does.
+      const tip = m.tip && !said.has(`${i}:far`) ? ` ${m.tip}` : "";
       return {
         key,
-        text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.`,
+        text: `${capitalize(phrase)}${then ? `, puis ${then}` : ""}.${tip}`,
         covers: then && j !== null ? [`${j}:far`, `${j}:near`] : [],
       };
     }
@@ -151,7 +158,7 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
     if (said.has(key)) continue;
     // Close behind another turn: it is called with that one ("…, puis …"), not on its own.
     if (chainedBefore(maneuvers, i)) continue;
-    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.`, covers: [] };
+    return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.${m.tip ? ` ${m.tip}` : ""}`, covers: [] };
   }
   return null;
 }

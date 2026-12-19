@@ -206,11 +206,18 @@ function parseTurns(raw: unknown): TurnManeuver[] {
   const out: TurnManeuver[] = [];
   for (const item of raw as unknown[]) {
     if (typeof item !== "object" || item === null) continue;
-    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown };
+    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown; tip?: unknown };
     if (typeof m.type !== "number" || typeof m.along !== "number" || !Number.isFinite(m.along)) continue;
     if (m.street !== null && m.street !== undefined && typeof m.street !== "string") continue;
     const street = typeof m.street === "string" ? m.street : null;
-    out.push(typeof m.exit === "number" ? { type: m.type, along: m.along, street, exit: m.exit } : { type: m.type, along: m.along, street });
+    out.push({
+      type: m.type,
+      along: m.along,
+      street,
+      ...(typeof m.exit === "number" ? { exit: m.exit } : {}),
+      // A short driving tip for a hard spot (deadheads.json); anything else is ignored.
+      ...(typeof m.tip === "string" && m.tip.length > 0 && m.tip.length <= 400 ? { tip: m.tip } : {}),
+    });
   }
   // turnCall walks them in order along the line.
   return out.sort((a, b) => a.along - b.along);

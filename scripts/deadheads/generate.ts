@@ -33,8 +33,21 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const dataDir = join(root, "apps", "app", "public", "data");
 const valhalla = process.argv[2] ?? "http://127.0.0.1:8002";
 
+/** A point the confirmed way must pass. `uturn` lets the bus turn back there. */
+interface Via {
+  readonly at: [number, number];
+  readonly uturn?: boolean;
+}
+
+/** A driving tip spoken with one maneuver, found by its Valhalla type and street. */
+interface Tip {
+  readonly type: number;
+  readonly street: string;
+  readonly tip: string;
+}
+
 /** Ways a driver confirmed. Keyed "fromStopId>toStopId". */
-const CONFIRMED: Record<string, { note: string; via?: [number, number][] }> = {
+const CONFIRMED: Record<string, { note: string; via?: readonly Via[]; tips?: readonly Tip[] }> = {
   // Chênée Pont → Sprimont Fond Leval, pole Rue Joseph Potier: E25 exit 45
   // Sprimont/Banneux then N678, arriving on the right side of the pole.
   // Colleagues wait a little before the pole during the pause.
@@ -44,11 +57,26 @@ const CONFIRMED: Record<string, { note: string; via?: [number, number][] }> = {
   // N604, left on the N61, hairpin right into Rue de la Gare by Nessonvaux
   // station, up towards Trasenster, then the same road through Banneux Église.
   "gs:tec:LNEec--2>gs:tec:LAYgare1": {
-    note: "Demi-tour Route de Soiron (marche arrière Rue Froidbermont), N604, à gauche N61, épingle à droite Rue de la Gare, vers Trasenster, puis Banneux Église.",
+    note: "Demi-tour Route de Soiron (marche arrière Rue Froidbermont), N604, à gauche N61, à droite Rue de la Gare, épingle serrée Rue Heid-Mawet (au pas, à gauche de ta voie, braque tard et à fond), vers Trasenster, puis Banneux Église.",
     via: [
-      [50.58016, 5.75517],
-      [50.5722, 5.7405],
-      [50.541412, 5.739032],
+      // The U-turn point, at the Rue Froidbermont junction.
+      { at: [50.58016, 5.75517], uturn: true },
+      // Rue de la Gare, just past the hairpin.
+      { at: [50.5722, 5.7405] },
+      // Banneux Église, on the Place du Village edge: the stop pole itself
+      // snaps to a side way that forced a U-turn through the village.
+      { at: [50.541387, 5.739173] },
+    ],
+    tips: [
+      {
+        // The tight right hairpin where Rue de la Gare becomes Rue Heid-Mawet
+        // (about 110 degrees in 50 m, uphill). General advice for a 12 m bus,
+        // not yet checked by Thierry on site. Its far call comes just after
+        // the turn off the N61, early enough to slow down.
+        type: 9,
+        street: "Rue Heid-Mawet",
+        tip: "Épingle serrée à droite : arrive au pas, tiens-toi à gauche de ta voie, avance jusqu'à ce que ton siège dépasse le sommet du virage, puis braque à fond. Rétro droit pour les roues arrière, rétro gauche pour l'arrière qui déborde.",
+      },
     ],
   },
 };
@@ -61,6 +89,8 @@ interface Maneuver {
   readonly exit?: number;
   /** Metres from the start of the run where the maneuver happens. */
   readonly along: number;
+  /** A driver's tip for a hard spot, spoken with the maneuver's first call. */
+  readonly tip?: string;
 }
 
 interface Deadhead {
@@ -158,7 +188,7 @@ function haversine(a: [number, number], b: [number, number]): number {
   return 2 * r * Math.asin(Math.sqrt(h));
 }
 
-async function route(from: StopTime, to: StopTime, via: readonly [number, number][]): Promise<{ shape: string; maneuvers: ValhallaManeuver[] }> {
+async function route(from: StopTime, to: StopTime, via: readonly Via[]): Promise<{ shape: string; maneuvers: ValhallaManeuver[] }> {
   // A bus stop or a depot is never on a motorway, but some sit right under one
   // (Remouchamps Gare is below the E25 viaduct). Without this filter Valhalla
   // snaps them to the motorway and routes a long detour through the next exit.
@@ -166,7 +196,9 @@ async function route(from: StopTime, to: StopTime, via: readonly [number, number
   const offMotorway = { max_road_class: "trunk" };
   const locations = [
     { lat: from.stop.lat, lon: from.stop.lon, type: "break", search_filter: offMotorway },
-    ...via.map(([lat, lon]) => ({ lat, lon, type: "through" })),
+    // "through" forbids turning back at the point, "via" allows it; never
+    // "break": only the first leg is read.
+    ...via.map(({ at: [lat, lon], uturn }) => ({ lat, lon, type: uturn ? "via" : "through" })),
     { lat: to.stop.lat, lon: to.stop.lon, type: "break", search_filter: offMotorway },
   ];
   const body = { locations, costing: "bus", directions_options: { units: "kilometers", language: "fr-FR" } };
@@ -236,6 +268,7 @@ const suspects: string[] = [];
 const out: Record<string, Deadhead> = {};
 for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(b))) {
   const confirmed = CONFIRMED[key];
+  const tipsUsed = new Set<Tip>();
   const leg = await route(from, to, confirmed?.via ?? []);
   const pts = decode6(leg.shape);
   const nextRing = ringMatcher(await rings(leg.shape), MAX_RING_GAP_M);
@@ -257,15 +290,22 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
         if (exit === undefined) unmatched.push(`${key} at ${Math.round(cumulative[m.begin_shape_index] ?? 0)} m (Valhalla said ${m.roundabout_exit_count ?? "?"})`);
         else if (exit !== m.roundabout_exit_count) console.log(`  ~ ${key}: roundabout exit ${m.roundabout_exit_count ?? "?"} -> ${exit}`);
       }
+      const street = m.street_names?.[0] ?? null;
+      const tip = confirmed?.tips?.find((t) => t.type === m.type && t.street === street);
+      if (tip) tipsUsed.add(tip);
       return {
         type: m.type,
         instruction: m.instruction,
-        street: m.street_names?.[0] ?? null,
+        street,
         ...(exit !== undefined ? { exit } : {}),
         along: Math.round(cumulative[m.begin_shape_index] ?? 0),
+        ...(tip ? { tip: tip.tip } : {}),
       };
     }),
   };
+  for (const tip of confirmed?.tips ?? []) {
+    if (!tipsUsed.has(tip)) throw new Error(`${key}: no maneuver type ${tip.type} on ${tip.street} for its tip; the route changed?`);
+  }
   const straight = haversine([from.stop.lat, from.stop.lon], [to.stop.lat, to.stop.lon]);
   const ratio = straight > 500 ? out[key].length_m / straight : 1;
   if (!confirmed && ratio > DETOUR_RATIO) suspects.push(`${key} (${from.stop.name} → ${to.stop.name}): ${out[key].length_m} m for ${Math.round(straight)} m straight, ×${ratio.toFixed(1)}`);

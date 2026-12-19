@@ -68,6 +68,25 @@ describe("turnCall", () => {
     expect(turnCall(route, 1250, said)).toEqual({ key: "2:far", text: "Dans 250 mètres, au rond-point, prends la 3e sortie.", covers: [] });
   });
 
+  it("says a driving tip once, after the far call", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 700, new Set())).toEqual({
+      key: "0:far",
+      text: "Dans 300 mètres, tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
+    expect(turnCall(hairpin, 940, new Set(["0:far"]))).toEqual({ key: "0:near", text: "Tourne à droite sur Rue de la Gare.", covers: [] });
+  });
+
+  it("says the tip in the near call when the far call was skipped", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 940, new Set())).toEqual({
+      key: "0:near",
+      text: "Tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
+  });
+
   it("chains two close maneuvers in the near call", () => {
     const close = [m(15, 500), m(10, 540, "Rue Basse")];
     expect(turnCall(close, 440, new Set(["0:far"]))).toEqual({

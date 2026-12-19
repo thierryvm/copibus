@@ -53,11 +53,21 @@ import {
   type Connection,
   type TurnManeuver,
   displayStopName,
+  alertCourseSentence,
+  alertLabel,
+  alertWorthSaying,
+  detourEnterSentence,
+  detourZoneAt,
+  detourZones,
+  DETOUR_EXIT_SENTENCE,
+  type DetourZone,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
 import { sayAfter as say, sayNow } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
+import { useAlerts } from "./alerts.ts";
+import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
@@ -108,6 +118,8 @@ export interface DriveLeg extends DayLeg {
   readonly connections?: readonly Connection[] | undefined;
   /** Where the course's precomputed turns live in maneuvers.json (GTFS route id and pattern index). */
   readonly turns?: { readonly routeId: string; readonly pattern: number } | undefined;
+  /** GTFS trip id, to tie TEC notices (a cancelled trip) to this very course. */
+  readonly tripId?: string | undefined;
 }
 
 interface Fix {
@@ -425,6 +437,26 @@ export default function Drive({
       ? fromHere
       : computedNext;
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
+  // TEC notices (diversions, works, moved stops, cancellations) of the day's lines.
+  // The feed gives no diversion route: around the stops a notice names, Ève says
+  // to follow the signs and keeps quiet on turns, stops and "off route".
+  const tecFeed = useAlerts(useMemo(() => legs.flatMap((l) => (l.turns ? [l.turns.routeId] : [])), [legs]));
+  const notices = useMemo(
+    () => (leg?.turns ? courseNotices(tecFeed, { routeId: leg.turns.routeId, tripId: leg.tripId, stops: leg.stops }, ymd) : []),
+    [leg, tecFeed, ymd],
+  );
+  const zones = useMemo(() => detourZones(notices, alongs), [notices, alongs]);
+  // The zone stays on while the bus is off the line inside it (it is on the diversion),
+  // and ends once the bus is back on the line past its end.
+  // Kept up to date while rendering (React's "adjust state on change" pattern).
+  const [zoneMem, setZoneMem] = useState<{ idx: number; zone: DetourZone } | null>(null);
+  const zoneHere = detourZoneAt(zones, along);
+  if (zoneHere && (zoneMem?.idx !== idx || zoneMem.zone !== zoneHere)) setZoneMem({ idx, zone: zoneHere });
+  else if (!zoneHere && zoneMem && (zoneMem.idx !== idx || (along !== null && !offRoute))) setZoneMem(null);
+  const inDetour = zoneHere ?? (zoneMem?.idx === idx && offRoute ? zoneMem.zone : null);
+  const voiceMode = sim ? "sim" : "road";
+  // Inside a diversion zone the stops it names are not called: they may be moved or skipped.
+  const nextInDetour = nextIdx !== null && zones.some((z) => nextIdx >= z.firstStop && nextIdx <= z.lastStop);
   // A connection comes up from one stop ahead of its stop until the bus leaves it.
   const nearConnections =
     leg?.connections && nextIdx !== null
@@ -634,13 +666,13 @@ export default function Drive({
       offRouteSaidRef.current = false;
       return;
     }
-    if (offRouteSaidRef.current || muteRef.current) return;
+    if (offRouteSaidRef.current || muteRef.current || inDetour) return;
     offRouteSaidRef.current = true;
     sayNow("Hors itinéraire.", "alerte");
-  }, [offRoute]);
+  }, [offRoute, inDetour]);
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
-    if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
+    if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current || nextInDetour) return;
     const key = `${idx}:${nextIdx}`;
     if (lastStopSaidRef.current === key) return;
     const last = nextIdx === leg.stops.length - 1;
@@ -649,8 +681,30 @@ export default function Drive({
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour]);
 
+  // A course with a TEC notice: Ève reads it once when the course comes up,
+  // then warns on entering the zone and says when the normal route resumes.
+  const noticesSaidRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!leg || muted || notices.length === 0) return;
+    for (const n of notices) {
+      const key = `${voiceMode}:${idx}:${n.alert.id}`;
+      if (noticesSaidRef.current.has(key) || !alertWorthSaying(n, nowMs)) continue;
+      if (say(alertCourseSentence(n, leg.stops.map((s) => displayStopName(s.stop.name))), undefined, "alerte")) noticesSaidRef.current.add(key);
+    }
+  }, [leg, idx, notices, muted, voiceMode, nowMs]);
+  const zoneSaidRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!leg || muted) return;
+    const prefix = `${voiceMode}:${idx}:`;
+    if (inDetour) {
+      const key = `${prefix}${inDetour.alert.id}:${inDetour.from}`;
+      if (zoneSaidRef.current !== key && say(detourEnterSentence(inDetour, leg.stops.map((s) => displayStopName(s.stop.name))), undefined, "alerte")) zoneSaidRef.current = key;
+    } else if (zoneSaidRef.current?.startsWith(prefix) && say(DETOUR_EXIT_SENTENCE)) {
+      zoneSaidRef.current = null;
+    }
+  }, [inDetour, leg, idx, muted, voiceMode]);
   // Each connection is said once, a stop ahead, queued behind what Ève is saying,
   // only when the bus is really placed on the course (GPS or simulation): the
   // banner alone follows the clock. A muted voice or a full queue retries on the
@@ -825,7 +879,7 @@ export default function Drive({
     for (const k of turnsSaidRef.current) if (k.startsWith("sim:")) turnsSaidRef.current.delete(k);
   }, [simStart]);
   useEffect(() => {
-    if (otherDay || muted || turnAlong === null || !turns?.length) return;
+    if (otherDay || muted || turnAlong === null || !turns?.length || inDetour) return;
     const prefix = `${sim ? "sim" : "road"}:${idx}:`;
     const said = new Set<string>();
     for (const k of turnsSaidRef.current) if (k.startsWith(prefix)) said.add(k.slice(prefix.length));
@@ -833,7 +887,7 @@ export default function Drive({
     if (call && say(call.text)) for (const k of [call.key, ...call.covers]) turnsSaidRef.current.add(prefix + k);
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
+  }, [turns, turnAlong, idx, otherDay, muted, sim !== null, inDetour]);
   const lineStops = useMemo(
     (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : step?.kind === "end" && step.at ? [step.at] : []),
     [step],
@@ -1080,6 +1134,13 @@ export default function Drive({
                 </p>
               );
             })}
+            {inDetour ? (
+              <p className="drive-detour" role="alert">
+                ⚠ Déviation TEC : suis les panneaux
+              </p>
+            ) : (
+              notices[0] && <p className="drive-detour">⚠ {alertLabel(notices[0])}</p>
+            )}
           </>
         ) : step.kind === "course" ? (
           <>

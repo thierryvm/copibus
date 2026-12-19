@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { busMotion, isoDurationSeconds, lineOfRoute, nearestBus, nearestBusLabel, nearestBusSentence, parseLinesQuery, parseVehicleMonitoring, type LiveFeed, type LiveVehicle } from "./realtime.ts";
+import { busMotion, connectionBusLabel, isoDurationSeconds, lineOfRoute, nearestBus, nearestBusLabel, nearestBusSentence, parseLinesQuery, parseVehicleMonitoring, type LiveFeed, type LiveVehicle } from "./realtime.ts";
 
 const activity = (line: string, lat: number, lon: number, recorded: string, extra: Record<string, unknown> = {}) => ({
   RecordedAtTime: recorded,
@@ -98,5 +98,12 @@ describe("which way the colleague's bus goes", () => {
     expect(busMotion(found(feed([bus({ lat: 50.61, bearing: 180 })])), stop, null)).toBe("approaching");
     expect(busMotion(found(feed([bus({ lat: 50.61, bearing: 0 })])), stop, null)).toBe("leaving");
     expect(busMotion(found(feed([bus({ lat: 50.61 })])), stop, null)).toBe("unknown");
+  });
+
+  it("names the colleague's bus by its fleet number and says where it is", () => {
+    const b = found(feed([bus({ vehicle: "V101620_1", lat: 50.61 })]));
+    expect(connectionBusLabel("727", b, "approaching")).toBe("Bus 101620 (ligne 727) · à 1,1 km, vient vers l'arrêt · vu il y a 30 s");
+    expect(connectionBusLabel("727", { ...b, metres: 40 }, "at-stop")).toBe("Bus 101620 (ligne 727) · à l'arrêt de correspondance · vu il y a 30 s");
+    expect(connectionBusLabel("727", found(feed([bus({ lat: 50.61 })])), "leaving")).toBe("Bus de la ligne 727 · à 1,1 km, s'éloigne de l'arrêt · vu il y a 30 s");
   });
 });

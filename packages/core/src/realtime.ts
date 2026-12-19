@@ -224,8 +224,12 @@ export function busMotion(bus: NearestBus, stop: { lat: number; lon: number }, p
 }
 
 /** "à 1,2 km, vu il y a 20 s" for the card; the voice says it in words. */
+function whereLabel(metres: number): string {
+  return metres < 150 ? "à l'arrêt" : metres < 1000 ? `à ${Math.round(metres / 50) * 50} m` : `à ${(metres / 1000).toFixed(1).replace(".", ",")} km`;
+}
+
 export function nearestBusLabel(b: NearestBus): string {
-  const where = b.metres < 150 ? "à l'arrêt" : b.metres < 1000 ? `à ${Math.round(b.metres / 50) * 50} m` : `à ${(b.metres / 1000).toFixed(1).replace(".", ",")} km`;
+  const where = whereLabel(b.metres);
   const age = b.ageSec < 60 ? `vu il y a ${Math.max(5, Math.round(b.ageSec / 5) * 5)} s` : `vu il y a ${Math.round(b.ageSec / 60)} min`;
   return `${where}, ${age}`;
 }
@@ -234,4 +238,29 @@ export function nearestBusSentence(line: string, b: NearestBus): string {
   if (b.metres < 150) return `Le bus de la ${line} est déjà à l'arrêt.`;
   const where = b.metres < 1000 ? `${Math.round(b.metres / 50) * 50} mètres` : `${(b.metres / 1000).toFixed(1).replace(".", ",")} kilomètre${b.metres >= 2000 ? "s" : ""}`;
   return `Le bus de la ${line} est à ${where}.`;
+}
+
+/** The fleet number read from the SIRI vehicle reference ("V101620_1" → "101620"), when there is one. */
+export function fleetNumber(v: LiveVehicle): string | undefined {
+  const m = /(\d{3,})/.exec(v.vehicle ?? "");
+  return m ? m[1] : undefined;
+}
+
+const MOTION_WORDS: Record<BusMotion, string> = {
+  "at-stop": "à l'arrêt de correspondance",
+  approaching: "vient vers l'arrêt",
+  leaving: "s'éloigne de l'arrêt",
+  unknown: "sens pas clair",
+};
+
+/**
+ * Where the colleague's bus is, without ambiguity, for the card:
+ * "Bus 101620 (ligne 727) · à 1,2 km, vient vers l'arrêt · vu il y a 20 s".
+ */
+export function connectionBusLabel(line: string, b: NearestBus, motion: BusMotion): string {
+  const fleet = fleetNumber(b.vehicle);
+  const who = fleet ? `Bus ${fleet} (ligne ${line})` : `Bus de la ligne ${line}`;
+  const where = motion === "at-stop" ? MOTION_WORDS[motion] : `${whereLabel(b.metres)}, ${MOTION_WORDS[motion]}`;
+  const age = b.ageSec < 60 ? `vu il y a ${Math.max(5, Math.round(b.ageSec / 5) * 5)} s` : `vu il y a ${Math.round(b.ageSec / 60)} min`;
+  return `${who} · ${where} · ${age}`;
 }

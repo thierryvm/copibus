@@ -29,6 +29,7 @@ import {
   connectionState,
   connectionVerdict,
   busMotion,
+  connectionBusLabel,
   nearestBus,
   formatClock,
   headingAlong,
@@ -90,6 +91,29 @@ function arrowImage(): ImageData | null {
   g.lineTo(11, 24);
   g.stroke();
   return g.getImageData(0, 0, size, size);
+}
+/** An orange badge with a line number, drawn at twice the size for sharp screens: a colleague's bus on the map. */
+function lineBadgeImage(line: string): ImageData | null {
+  const h = 44;
+  const w = Math.max(h, 22 * line.length + 24);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#ffb547";
+  g.strokeStyle = "#05070d";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.roundRect(2, 2, w - 4, h - 4, 12);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#05070d";
+  g.font = "bold 26px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(line, w / 2, h / 2 + 1);
+  return g.getImageData(0, 0, w, h);
 }
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
@@ -443,12 +467,9 @@ export default function Drive({
   // Do I wait or do I go: from the colleague's live bus and which way it moves, else from the sheet's time.
   const verdictOf = (n: (typeof nearConnections)[number]) => {
     const bus = live ? nearestBus(live.now, n.c.line, n.where, nowMs, { from: n.c.from, toward: n.c.toward }) : null;
-    const state = connectionState(
-      n.c,
-      nowSec,
-      bus ? { metres: bus.metres, motion: busMotion(bus, n.where, live?.before ?? null), delaySec: bus.vehicle.delaySec } : null,
-    );
-    return { state, verdict: connectionVerdict(n.c, state) };
+    const motion = bus ? busMotion(bus, n.where, live?.before ?? null) : null;
+    const state = connectionState(n.c, nowSec, bus && motion ? { metres: bus.metres, motion, delaySec: bus.vehicle.delaySec } : null);
+    return { state, verdict: connectionVerdict(n.c, state), bus, motion };
   };
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
@@ -740,6 +761,7 @@ export default function Drive({
       map.addSource("route", { type: "geojson", data: featureCollection([]) });
       map.addSource("stops", { type: "geojson", data: featureCollection([]) });
       map.addSource("bus", { type: "geojson", data: featureCollection([]) });
+      map.addSource("connection-buses", { type: "geojson", data: featureCollection([]) });
       // The part already driven, grey and thin, under the part still ahead.
       map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
       map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
@@ -787,6 +809,13 @@ export default function Drive({
           "circle-stroke-color": ["case", ["get", "next"], "#05070d", "#ffffff"],
           "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 2.5, 1], 15, 2.5],
         },
+      });
+      // The colleagues' buses of the connections near, as an orange badge with their line number.
+      map.addLayer({
+        id: "connection-buses",
+        type: "symbol",
+        source: "connection-buses",
+        layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true },
       });
       map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 } });
       setMapReady(true);
@@ -925,6 +954,30 @@ export default function Drive({
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
   }, [mapReady, idx, line, lineStops, following]);
+
+  // The colleagues' buses of the connections near, where the live feed puts them.
+  const connectionBuses = nearConnections.flatMap((n) => {
+    const { bus } = verdictOf(n);
+    return bus ? [{ line: n.c.line, lat: bus.vehicle.lat, lon: bus.vehicle.lon }] : [];
+  });
+  const connectionBusesKey = connectionBuses.map((b) => `${b.line}@${b.lat},${b.lon}`).join("|");
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    for (const b of connectionBuses) {
+      const icon = `connection-bus-${b.line}`;
+      if (map.hasImage(icon)) continue;
+      const image = lineBadgeImage(b.line);
+      if (image) map.addImage(icon, image, { pixelRatio: 2 });
+    }
+    (map.getSource("connection-buses") as GeoJSONSource | undefined)?.setData(
+      featureCollection(
+        connectionBuses.map((b) => ({ type: "Feature", properties: { icon: `connection-bus-${b.line}` }, geometry: { type: "Point", coordinates: [b.lon, b.lat] } })),
+      ),
+    );
+    // The key says whether the buses moved; the list itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, connectionBusesKey]);
 
   // The bus and, while following, the camera: bus low on the screen, facing the road.
   useEffect(() => {
@@ -1099,11 +1152,12 @@ export default function Drive({
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
             {nearConnections.map((n) => {
-              const { verdict } = verdictOf(n);
+              const { verdict, bus, motion } = verdictOf(n);
               const role = connectionRoleLabel(n.c);
               return (
                 <div key={n.key} className={`drive-connection drive-connection-${verdict.tone}`}>
                   <p className="drive-connection-verdict">{verdict.label}</p>
+                  {bus && motion && <p className="drive-connection-bus">{connectionBusLabel(n.c.line, bus, motion)}</p>}
                   <p className="drive-connection-sheet">
                     Correspondance{role ? ` · ${role}` : ""} · {connectionLabel(n.c)}
                   </p>

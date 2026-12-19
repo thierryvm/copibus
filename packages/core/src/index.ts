@@ -119,6 +119,8 @@ export {
   CONNECTION_RADIUS_M,
   AT_STOP_M,
   busMotion,
+  fleetNumber,
+  connectionBusLabel,
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus, BusMotion, BusDirection } from "./realtime.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";

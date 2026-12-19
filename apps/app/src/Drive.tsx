@@ -89,6 +89,9 @@ function arrowImage(): ImageData | null {
   g.stroke();
   return g.getImageData(0, 0, size, size);
 }
+/** Off the route this long, the driver is offered another course. */
+const LONG_OFF_MS = 60_000;
+
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
 
@@ -635,6 +638,11 @@ export default function Drive({
     offRouteSaidRef.current = true;
     sayNow("Hors itinéraire.");
   }, [offRoute]);
+  // Off the route for a while (service changed, detour, day over): offer to switch course in one tap.
+  const [offSince, setOffSince] = useState<number | null>(null);
+  if (offRoute && offSince === null) setOffSince(nowMs);
+  if (!offRoute && offSince !== null) setOffSince(null);
+  const longOff = offSince !== null && nowMs - offSince >= LONG_OFF_MS;
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
@@ -1010,6 +1018,18 @@ export default function Drive({
         <div ref={mapBox} className="drive-map-canvas" />
         {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
         {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {!sim && (longOff || step?.kind === "end") && (
+          <a
+            className="btn drive-switch"
+            href="#/course"
+            onClick={() => {
+              // Leaving the drive first: the course screen opens on its own.
+              onClose();
+            }}
+          >
+            {step?.kind === "end" ? "Rouler une autre course" : "Pas ce parcours ? Autre course"}
+          </a>
+        )}
         {pickedStop && (
           <div className="drive-stopcard" role="dialog" aria-label={`Arrêt ${displayStopName(pickedStop.stop.name)}`}>
             <div className="drive-stopcard-head">
@@ -1174,6 +1194,20 @@ export default function Drive({
           <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
             Étape précédente
           </button>
+          {!sim && (
+            <button
+              type="button"
+              role="menuitem"
+              className="btn btn-ghost"
+              onClick={() => {
+                // Service changed or finished: pick any other course of the day.
+                onClose();
+                window.location.hash = "#/course";
+              }}
+            >
+              Rouler une autre course
+            </button>
+          )}
           <button type="button" role="menuitem" className="btn btn-ghost" onClick={onClose}>
             Quitter le mode conduite
           </button>

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Discover } from "./Discover.tsx";
+import { FreeCourse } from "./FreeCourse.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
@@ -10,7 +11,7 @@ import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 import { isAuthReturn } from "./authClient.ts";
 
-type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "account" | "vault" | "privacy";
+type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "course" | "account" | "vault" | "privacy";
 
 const Scanner = lazy(() => import("./Scanner.tsx"));
 // Reached from Moi; loaded on demand so the day screens never wait on the account library.
@@ -28,7 +29,7 @@ const TABS: readonly { id: Tab; label: string; icon: string }[] = [
 const TAB_KEY = "copibus.tab";
 
 /** Reached from the service sheet, the day screen and Moi, not from the tab bar. */
-const HIDDEN_TABS: readonly Tab[] = ["lines", "discover", "account", "vault", "privacy"];
+const HIDDEN_TABS: readonly Tab[] = ["lines", "discover", "course", "account", "vault", "privacy"];
 
 /** Screens under Moi: the Moi tab stays lit while they are open. */
 const UNDER_ME: readonly Tab[] = ["account", "vault", "privacy"];
@@ -100,6 +101,7 @@ export function App() {
           {tab === "week" && <Week />}
           {tab === "lines" && <Lines />}
           {tab === "discover" && <Discover />}
+          {tab === "course" && <FreeCourse />}
           {tab === "scan" && (
             <Suspense fallback={<p className="muted">Chargement du scanner…</p>}>
               <Scanner />

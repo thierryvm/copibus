@@ -951,3 +951,22 @@ details.me-card:not([open]) { gap: 0; }
   color: var(--text); font: inherit;
 }
 .plan-update-open-title { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--accent); }
+
+/* Confirmation sheet (Confirm.tsx): Copibus's own, never the browser's grey window. */
+.confirm-sheet h2 { margin: 0; font-size: 1.3rem; }
+.confirm-sheet p { margin: 0; line-height: 1.5; }
+.confirm-actions { display: grid; gap: 10px; margin-top: 6px; }
+.btn-danger { background: var(--danger); color: var(--accent-ink); }
+
+/* Wordmark as on the validated banner: italic, light-to-deep blue. */
+.brand {
+  font-style: italic; font-size: 1.35rem; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #b8f1ff 0%, #3fd8ff 45%, #2f7bff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* Step head: kind, then the line badge and course number. */
+.step-kind { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.step-course { display: inline-flex; align-items: center; gap: 6px; }
+.step-course .line-badge { min-width: 0; padding: 1px 7px; font-size: 0.8rem; }
+.step-course-num { font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: var(--sub); font-variant-numeric: tabular-nums; }

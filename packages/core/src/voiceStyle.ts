@@ -157,10 +157,11 @@ export const SMILE_CHANCE = 0.2;
 
 /**
  * Adds a short light line after the message, about one time in five, for the
- * calm moments listed above. `random` is injectable for tests.
+ * calm moments listed above. `random` is injectable for tests; `chance`
+ * follows how present the driver wants Ève (see SMILE_CHANCES).
  */
-export function withSmile(moment: SmileMoment, text: string, random: () => number = Math.random): string {
-  if (random() >= SMILE_CHANCE) return text;
+export function withSmile(moment: SmileMoment, text: string, random: () => number = Math.random, chance: number = SMILE_CHANCE): string {
+  if (random() >= chance) return text;
   const lines = SMILES[moment];
   const line = lines[Math.min(lines.length - 1, Math.floor(random() * lines.length))];
   return line ? `${text.trim()} ${line}` : text;

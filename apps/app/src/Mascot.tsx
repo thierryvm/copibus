@@ -1,6 +1,6 @@
 import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type Speed, type Tone } from "@copibus/core";
-import { readVoiceChoice } from "./settings.ts";
+import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
+import { readPresence, readVoiceChoice } from "./settings.ts";
 
 export type MascotState = EveMood;
 
@@ -78,6 +78,16 @@ function subscribeSpeaking(l: () => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }
+/** A light word after a calm message, as often as the driver wants Ève present (Moi). */
+export function smile(moment: SmileMoment, text: string): string {
+  return withSmile(moment, text, Math.random, SMILE_CHANCES[readPresence()]);
+}
+
+/** When Ève last said anything (ms since epoch; 0 if never this session). */
+export function lastSpokeAt(): number {
+  return lastActivity;
+}
+
 /** The tone Ève is speaking in now (null when silent); re-renders when it changes. */
 export function useEveSpeaking(): Tone | null {
   return useSyncExternalStore(subscribeSpeaking, () => speaking, () => null);
@@ -355,7 +365,7 @@ export function Mascot() {
     }
     window.clearTimeout(alertRef.current);
     setStatus("");
-    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(withSmile("bonjour", GREETING))));
+    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(smile("bonjour", GREETING))));
     utterance.lang = "fr-BE";
     const voice = pickFrenchVoice(synth);
     if (voice) {

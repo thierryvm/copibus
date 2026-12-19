@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { rankVoices, voiceLabel, type Presence } from "@copibus/core";
-import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
+import { chatLine, rankVoices, voiceLabel, type EveMood, type Presence, type Tone } from "@copibus/core";
+import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
 import { VOICE_KEY, VOICE_SPEED_KEY, readPresence, readVoiceChoice, writePresence, writeVoiceChoice } from "./settings.ts";
 
 /** What Ève says to let the driver judge a voice: a real announcement, with a pause and a place name. */
@@ -27,6 +27,44 @@ export const PRESENCE_SAMPLES: Readonly<Record<Presence, string>> = {
   bavarde: "Super ! Je vais te tenir compagnie. Promis, jamais pendant une manœuvre.",
 };
 
+/** Ève's six moods, when each shows, and what she says when the driver taps it to try. */
+export const MOODS: readonly { mood: EveMood; name: string; when: string; sample: string; tone: Tone }[] = [
+  { mood: "repos", name: "Au repos", when: "Pendant les pauses, la coupure, avant la prise de service.", sample: "Je me repose, mais je garde un œil sur l'heure.", tone: "detente" },
+  { mood: "parle", name: "Elle parle", when: "À chaque annonce : arrêt, virage, départ.", sample: "Prochain arrêt : Louveigné, Tilleul.", tone: "info" },
+  { mood: "encourage", name: "Contente", when: "Quand elle plaisante, à la pause café, en fin de service.", sample: "", tone: "detente" },
+  { mood: "ecoute", name: "Attentive", when: "Une correspondance arrive à l'arrêt suivant.", sample: "Correspondance au prochain arrêt : je surveille l'autre bus.", tone: "info" },
+  { mood: "reflechit", name: "Elle réfléchit", when: "Quand elle prépare ta journée (carte, tracés, voix).", sample: "Je prépare ta journée, un petit instant.", tone: "info" },
+  { mood: "alerte", name: "Inquiète", when: "Hors du tracé, ou 5 minutes de retard ou plus.", sample: "Hors itinéraire.", tone: "alerte" },
+];
+
+/** Moi: the six moods side by side, each alive; a tap makes her say something in that mood. */
+export function MoodsCard() {
+  const speaking = useEveSpeaking();
+  const [tapped, setTapped] = useState<EveMood | null>(null);
+  const say = (m: (typeof MOODS)[number]) => {
+    setTapped(m.mood);
+    sayNow(m.sample || chatLine("route"), m.tone);
+  };
+  return (
+    <div className="eve-moods">
+      <p className="small">Touche une humeur : Ève la joue tout de suite, et le bouton Ève en bas de l'écran fait pareil.</p>
+      <ul className="eve-moods-grid">
+        {MOODS.map((m) => (
+          <li key={m.mood}>
+            <button type="button" className="eve-mood" onClick={() => say(m)}>
+              <EveAvatar mood={m.mood} talking={speaking !== null && tapped === m.mood} className="eve-mood-face" />
+              <span className="eve-mood-text">
+                <strong>{m.name}</strong>
+                <span className="muted small">{m.when}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Moi, « Ève et la voix »: pick the voice and the speed, and hear them at once. */
 export function VoiceCard() {
   const voices = useFrenchVoices();
@@ -45,6 +83,7 @@ export function VoiceCard() {
 
   return (
     <div className="me-voice">
+      <MoodsCard />
       <p className="small">
         Voix utilisée : <strong>{current ?? "voix française du téléphone"}</strong>
       </p>

@@ -2234,8 +2234,8 @@
     5
    ],
    "dayCode": "VA",
-   "workTime": "06:40",
-   "dutyTime": "07:34",
+   "workTime": "06:35",
+   "dutyTime": "07:28",
    "entries": [
     {
      "start": "12:10",
@@ -2321,7 +2321,7 @@
      "vehicle": "505046"
     },
     {
-     "start": "20:00",
+     "start": "19:55",
      "kind": "end",
      "place": "Banneux Dépôt",
      "vehicle": null,

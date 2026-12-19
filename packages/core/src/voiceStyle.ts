@@ -25,12 +25,30 @@ const NOVELTY =
 /** Words engines use for their better, more human voices. */
 const QUALITY = /(natural|naturelle|neural|premium|enhanced|améliorée|amelioree|siri)/iu;
 
+/**
+ * Ève is a woman. Browsers do not give a voice's gender, so it is read from
+ * the names engines use for their French voices (Apple, Microsoft, Google,
+ * Samsung). Unknown names (Android's "fr-fr-x-frc-local") stay "unknown".
+ */
+const FEMALE =
+  /\b(?:Amélie|Amelie|Audrey|Aurélie|Aurelie|Aude|Marie|Virginie|Julie|Hortense|Denise|Charline|Eloise|Éloïse|Vivienne|Ariane|Sylvie|Brigitte|Céline|Celine|Chantal|Caroline|Juliette|Léa|Lea|Joséphine|Josephine|Coralie|Jacqueline|Yvette|Isabelle|Léonie|Leonie|Mathilde|Manon|Chloé|Chloe|Océane|Oceane|Margaux|Sophie|Lucie|Nathalie|Elsa|Claire|Agnès|Agnes|Clara|Laura|Anna|Jeanne|Camille|Pauline|Sandrine|Florence|Celeste|Céleste|Ségolène|Female|Femme)\b/iu;
+const MALE =
+  /\b(?:Thomas|Daniel|Nicolas|Gérard|Gerard|Henri|Jean|Paul|Claude|Alain|Antoine|Fabrice|Guillaume|Jérôme|Jerome|Maurice|Rémi|Remi|Yves|Louis|Mathieu|Frédéric|Frederic|Jacques|Lucien|Pierre|Fabien|Olivier|Arnaud|Benoît|Benoit|Remy|Alexandre|Hugo|Male|Homme)\b/iu;
+
+export function voiceGender(v: VoiceInfo): "female" | "male" | "unknown" {
+  if (FEMALE.test(v.name)) return "female";
+  if (MALE.test(v.name)) return "male";
+  // Chrome's "Google français" speaks with a woman's voice.
+  if (/^Google\s+fran/iu.test(v.name)) return "female";
+  return "unknown";
+}
+
 export function isNoveltyVoice(v: VoiceInfo): boolean {
   return NOVELTY.test(v.name);
 }
 
 /**
- * Higher is better. A French voice from Belgium first, then France, Switzerland,
+ * Higher is better. A woman's voice first (Ève is a woman), then a French voice from Belgium, then France, Switzerland,
  * Canada; a "natural", "premium" or "enhanced" voice beats a plain one; a compact
  * voice and a novelty voice come last. A voice that needs the network (Edge's
  * "Online (Natural)", some Google voices) gets a small penalty: Ève must keep
@@ -50,6 +68,11 @@ export function voiceScore(v: VoiceInfo): number {
   if (/google/iu.test(v.name)) score += 25;
   if (/compact/iu.test(label)) score -= 15;
   if (v.localService === false) score -= 10;
+  // A woman's voice always first, a man's last: Ève is a woman, whatever the
+  // quality or the accent. A man's voice is kept only if the driver picks it.
+  const gender = voiceGender(v);
+  if (gender === "female") score += 100;
+  else if (gender === "male") score -= 40;
   if (isNoveltyVoice(v)) score -= 200;
   return score;
 }
@@ -81,6 +104,8 @@ export function voiceLabel(v: VoiceInfo): string {
   const where = lang === "fr-be" ? "Belgique" : lang === "fr-fr" ? "France" : lang === "fr-ca" ? "Canada" : lang === "fr-ch" ? "Suisse" : "français";
   const name = v.name.replace(/^Microsoft\s+/u, "").replace(/\s*-\s*French.*$/iu, "").replace(/\s*\(.*\)\s*$/u, "");
   const extras: string[] = [where];
+  const gender = voiceGender(v);
+  if (gender !== "unknown") extras.push(gender === "female" ? "femme" : "homme");
   if (QUALITY.test(`${v.name} ${v.voiceURI ?? ""}`)) extras.push("naturelle");
   if (v.localService === false) extras.push("en ligne");
   return `${name} (${extras.join(", ")})`;

@@ -10,7 +10,8 @@ import {
 } from "@copibus/core";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
-import { readPictures, type OcrProgress } from "./ocr.ts";
+import { OcrEngineError, readPictures, type OcrProgress } from "./ocr.ts";
+import { failureMessage } from "./ocrMessages.ts";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
@@ -111,7 +112,12 @@ const savedText = (r: PlanningImport) =>
 const shortDay = new Intl.DateTimeFormat("fr-BE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const dayText = (ymd: string) => shortDay.format(new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)))));
 
-type ShotStep = { name: "idle" } | { name: "reading"; progress: OcrProgress | null } | { name: "review"; days: WeekScreenDay[] } | { name: "failed" } | { name: "done"; result: PlanningImport };
+type ShotStep =
+  | { name: "idle" }
+  | { name: "reading"; progress: OcrProgress | null }
+  | { name: "review"; days: WeekScreenDay[] }
+  | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number }
+  | { name: "done"; result: PlanningImport };
 
 /**
  * The main way to give Copibus the week: a screenshot of the Keolis "Mon
@@ -143,7 +149,12 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error(error);
-      setStep({ name: "failed" });
+      // The engine's own failures say what happened; "no day recognised" is only for a picture read to the end.
+      setStep(
+        error instanceof OcrEngineError
+          ? { name: "failed", engine: error.reason, total: files.length, ...(error.picture === undefined ? {} : { picture: error.picture }) }
+          : { name: "failed" },
+      );
     }
   }
 
@@ -192,7 +203,9 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
       )}
       {step.name === "failed" && (
         <p role="status" className="alert-text">
-          Je n'ai reconnu aucun jour. Vérifie que la capture montre bien la liste « Mon planning » (jours, numéros de service et heures), puis réessaie.
+          {step.engine
+            ? failureMessage(step, "planning")
+            : "Je n'ai reconnu aucun jour. Vérifie que la capture montre bien la liste « Mon planning » (jours, numéros de service et heures), puis réessaie."}
         </p>
       )}
       {step.name === "review" && (

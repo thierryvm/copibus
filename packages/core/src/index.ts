@@ -110,6 +110,27 @@ export {
   CONNECTION_RADIUS_M,
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
+export {
+  parseGtfsRtAlerts,
+  alertRoutes,
+  alertsForRoutes,
+  parseRoutesQuery,
+  alertActiveDuring,
+  alertsForCourse,
+  alertPlace,
+  alertLabel,
+  alertSpokenText,
+  alertCourseSentence,
+  detourZones,
+  detourZoneAt,
+  detourEnterSentence,
+  DETOUR_EXIT_SENTENCE,
+  DETOUR_BEFORE_M,
+  DETOUR_AFTER_M,
+  alertWorthSaying,
+  OLD_LINE_NOTICE_MS,
+} from "./alerts.ts";
+export type { AlertEffect, AlertPeriod, TransitAlert, AlertFeed, CourseAlert, AlertCourseRef, DetourZone } from "./alerts.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
 export { voiceScore, voiceGender, rankVoices, chooseVoice, voiceLabel, isNoveltyVoice, prosody, naturalPhrasing, withSmile, SPEEDS, SMILE_CHANCE } from "./voiceStyle.ts";
 export type { VoiceInfo, Tone, Speed, SmileMoment } from "./voiceStyle.ts";

@@ -63,6 +63,9 @@
     },
     "api/realtime.js": {
       "maxDuration": 10
+    },
+    "api/alerts.js": {
+      "maxDuration": 15
     }
   }
 }

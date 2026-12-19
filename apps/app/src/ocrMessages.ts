@@ -6,7 +6,7 @@ import type { OcrEngineError } from "./ocr.ts";
  */
 export function failureMessage(
   failure: { engine?: OcrEngineError["reason"]; picture?: number; total?: number },
-  mode: "planning" | "farde",
+  mode: "week" | "planning" | "farde",
 ): string {
   const what = mode === "farde" ? "photo" : "capture";
   const several = (failure.total ?? 0) > 1;
@@ -24,8 +24,9 @@ export function failureMessage(
         ? `Le téléphone a calé pendant la lecture (${what} ${failure.picture ?? "?"} sur ${failure.total}), sans doute à court de mémoire. Ferme les autres apps et relance ; si ça recommence, lis les ${what}s par petits paquets.`
         : `Le téléphone a calé pendant la lecture, sans doute à court de mémoire. Ferme les autres apps et relance.`;
     default:
-      return mode === "farde"
-        ? "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier."
-        : "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning », nettes et dans l'ordre ?";
+      if (mode === "farde") return "Copibus n'a trouvé aucune course sur cette photo. Reprends la page du tableau des courses, bien à plat, nette et en entier.";
+      if (mode === "week")
+        return "Je n'ai reconnu aucun jour. Vérifie que la capture montre bien la liste « Mon planning » (jours, numéros de service et heures), puis réessaie. Tu peux aussi saisir ta semaine à la main.";
+      return "Copibus n'a trouvé aucune tâche. Ce sont bien des captures de « Mon planning » ouvert sur un jour (la liste des tâches), nettes et dans l'ordre ?";
   }
 }

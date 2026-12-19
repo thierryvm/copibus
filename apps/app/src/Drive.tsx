@@ -55,10 +55,13 @@ import {
   type TurnManeuver,
   type Turnaround,
   displayStopName,
+  driveMood,
+  chatLine,
+  chatMoment,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, writeFlag } from "./settings.ts";
-import { sayAfter as say, sayNow } from "./Mascot.tsx";
+import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
+import { EveAvatar, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
@@ -393,6 +396,9 @@ export default function Drive({
   const [pausedSpeed, setPausedSpeed] = useState<number | null>(null);
   const [manual, setManual] = useState<number | null>(startAt ?? null);
   const [muted, setMuted] = useState(false);
+  const eveSpeaking = useEveSpeaking();
+  // Ève does not chat in the first minutes after the screen opens.
+  const [mountedAt] = useState(() => Date.now());
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
   const [menu, setMenu] = useState(false);
@@ -404,7 +410,7 @@ export default function Drive({
     prepAsked.current = false;
     if (muted) return;
     if (prep.state.status === "failed") say("La préparation a échoué. Réessaie depuis le menu quand tu as du réseau.");
-    else say(prep.state.complete ? "Ta journée est prête, même sans réseau." : "Journée préparée en partie : garde du réseau en route.");
+    else say(prep.state.complete ? withSmile("pret", "Ta journée est prête, même sans réseau.") : "Journée préparée en partie : garde du réseau en route.", undefined, "detente");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- announce once, when the run ends
   }, [prep.state]);
   const [follow, setFollow] = useState(true);
@@ -647,7 +653,9 @@ export default function Drive({
   useEffect(() => {
     if (!atTerminus || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
     if (nextStep?.kind !== "transfer" || nextStep.role !== "between") return;
-    if (say(layover(nextStep.to.departure - nowSec).sentence)) arrivalSaidRef.current = idx;
+    // A real coffee break is a calm moment: the only one here where Ève may smile.
+    const pause = layover(nextStep.to.departure - nowSec);
+    if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
@@ -661,7 +669,7 @@ export default function Drive({
     }
     if (offRouteSaidRef.current || muteRef.current) return;
     offRouteSaidRef.current = true;
-    sayNow("Hors itinéraire.");
+    sayNow("Hors itinéraire.", "alerte");
   }, [offRoute]);
   const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
@@ -859,6 +867,37 @@ export default function Drive({
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
+
+  // Ève's small talk: a warm word in the calm stretches, as present as the
+  // driver chose (Moi). Never near a stop, a turn or a connection, off route,
+  // while she talks, or just before leaving again (see chatMoment).
+  const chatRef = useRef<{ at: number; recent: string[] }>({ at: 0, recent: [] });
+  // Where the bus is unknown (no GPS, a vague fix), a turn may be near: Ève keeps quiet.
+  const turnAhead =
+    turnAlong === null ? (turns?.length ?? 0) > 0 || step?.kind === "course" : turns?.some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600) === true;
+  const chatStep = before ? "before" : (step?.kind ?? "end");
+  const nextDeparture = step?.kind === "transfer" ? step.to.departure : step?.kind === "depot" ? step.end : null;
+  useEffect(() => {
+    if (muted || otherDay) return;
+    const moment = chatMoment({
+      presence: readPresence(),
+      quietSec: (nowMs - Math.max(lastSpokeAt(), mountedAt)) / 1000,
+      sinceChatSec: (nowMs - Math.max(chatRef.current.at, mountedAt)) / 1000,
+      step: chatStep,
+      speaking: eveSpeaking !== null,
+      offRoute,
+      approaching,
+      connectionNear: nearConnections.length > 0,
+      turnAhead,
+      lateMinutes: livePunct?.kind === "late" ? livePunct.minutes : 0,
+      minutesToDeparture: nextDeparture !== null ? (nextDeparture - nowSec) / 60 : null,
+    });
+    if (!moment) return;
+    const line = chatLine(moment, new Set(chatRef.current.recent));
+    if (say(line, nowMs, "detente")) chatRef.current = { at: nowMs, recent: [...chatRef.current.recent, line].slice(-8) };
+    // Checked once per clock tick; the other inputs are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowMs]);
   const lineStops = useMemo(
     (): readonly StopTime[] => (step?.kind === "course" ? step.leg.stops : step?.kind === "transfer" ? [step.to] : step?.kind === "depot" ? [step.at] : step?.kind === "end" && step.at ? [step.at] : []),
     [step],
@@ -1134,9 +1173,17 @@ export default function Drive({
         )}
         <div className="drive-eve">
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
-          <span className="drive-eve-face" aria-hidden="true">
-            <img src="/mascotte/parle.jpg" alt="" draggable={false} />
-          </span>
+          <EveAvatar
+            className="drive-eve-face"
+            mood={driveMood({
+              speaking: muted ? null : eveSpeaking,
+              offRoute,
+              lateMinutes: livePunct?.kind === "late" ? livePunct.minutes : 0,
+              connectionNear: nearConnections.length > 0,
+              preparing: prep.state.status === "running",
+              step: before ? "before" : step.kind,
+            })}
+          />
           <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
         </div>
       </section>

@@ -111,6 +111,8 @@ export {
 } from "./realtime.ts";
 export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
+export { voiceScore, voiceGender, rankVoices, chooseVoice, voiceLabel, isNoveltyVoice, prosody, naturalPhrasing, withSmile, SPEEDS, SMILE_CHANCE } from "./voiceStyle.ts";
+export type { VoiceInfo, Tone, Speed, SmileMoment } from "./voiceStyle.ts";
 export {
   TURN_FAR_M,
   TURN_FAR_MIN_M,
@@ -145,3 +147,7 @@ export { isCountedExit, ringMatcher, roundaboutPasses } from "./roundabout.ts";
 export type { RoundaboutPass, TraceEdge, TraceIntersectingEdge } from "./roundabout.ts";
 export { durationMinutes, formatDuration, spanMinutes, belgianHolidays, isSundayOrHoliday, weekStart, totalHours, weeksOfMonth } from "./hours.ts";
 export type { DayHours, HoursSource, HoursTotal } from "./hours.ts";
+export { driveMood, idleMood, WORRIED_LATE_MIN } from "./eveMood.ts";
+export type { EveMood, DriveMoodInput } from "./eveMood.ts";
+export { chatLine, chatMoment, PRESENCES, SMILE_CHANCES, QUIET_BEFORE_CHAT_S, LATE_COMFORT_MIN } from "./eveTalk.ts";
+export type { Presence, ChatMoment, ChatInput } from "./eveTalk.ts";

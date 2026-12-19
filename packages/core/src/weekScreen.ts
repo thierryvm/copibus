@@ -69,8 +69,9 @@ export function parseWeekScreens(texts: readonly string[], today: string): WeekS
       }
       const off = noTimes
         .split(/\s+/)
-        .map((w) => w.replace(/[^A-Za-z]/g, ""))
-        .find((w) => /^[A-Z]{1,8}$/.test(w));
+        .map((w) => w.replace(/[^A-Za-z0-9]/g, ""))
+        // Codes such as RH, MALRH or JF38 (a public holiday off, with its number).
+        .find((w) => /^[A-Z][A-Z0-9]{0,7}$/.test(w));
       if (off) days.set(ymd, { ymd, off });
     });
   }

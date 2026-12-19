@@ -33,7 +33,7 @@ import {
   displayStopName,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
-import { sayNow } from "./Mascot.tsx";
+import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
@@ -549,7 +549,7 @@ export function DutySheet({
               className="btn btn-big btn-go"
               onClick={() => {
                 // Speaking inside the tap unlocks speech on iOS for the whole simulation.
-                sayNow(`Simulation du service ${version.service}.`);
+                sayNow(withSmile("simulation", `Simulation du service ${version.service}.`), "detente");
                 setDriving("sim");
               }}
             >
@@ -567,7 +567,7 @@ export function DutySheet({
             className={`btn btn-big${discover ? " btn-ghost" : " btn-go"}`}
             onClick={() => {
               // Speaking inside the tap unlocks speech on iOS for the whole drive.
-              sayNow("C'est parti.");
+              sayNow(withSmile("depart", "C'est parti."), "detente");
               setDriving("road");
             }}
           >
@@ -578,7 +578,7 @@ export function DutySheet({
               type="button"
               className="btn btn-big btn-ghost"
               onClick={() => {
-                sayNow(`Simulation du service ${version.service}.`);
+                sayNow(withSmile("simulation", `Simulation du service ${version.service}.`), "detente");
                 setDriving("sim");
               }}
             >

@@ -24,6 +24,7 @@ import {
   type Service,
 } from "@copibus/core";
 import { DAY_CODE_LABELS, useNetwork, ymdToDate } from "./data.ts";
+import { SaveButtons, ScanImpactCards, useScanImpact } from "./ScanImpact.tsx";
 
 const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
 
@@ -172,7 +173,7 @@ function Row({ item, edit, onEdit, onRemove }: { item: OmItem; edit: ItemEdit | 
 }
 
 /** Review of a binder sheet: every field can be corrected before saving. */
-export function FardeReview({ sheet, onRestart, onSave }: { sheet: OmSheet; onRestart: () => void; onSave: (v: DutyVersion) => string | null }) {
+export function FardeReview({ sheet, onRestart, onSave }: { sheet: OmSheet; onRestart: () => void; onSave: (v: DutyVersion, update: boolean) => string | null }) {
   const network = useNetwork();
   const [service, setService] = useState(sheet.header.service ?? "");
   const [variant, setVariant] = useState(sheet.header.variant ?? "");
@@ -218,6 +219,7 @@ export function FardeReview({ sheet, onRestart, onSave }: { sheet: OmSheet; onRe
       version = null;
     }
   }
+  const impact = useScanImpact(version);
 
   function edit(i: number, e: ItemEdit) {
     setEdits({ ...current, items: { ...current.items, [i]: { ...current.items[i], ...e } } });
@@ -339,14 +341,14 @@ export function FardeReview({ sheet, onRestart, onSave }: { sheet: OmSheet; onRe
           <p className="small">Touche « Corriger » sous la ligne concernée, ou reprends une photo plus nette.</p>
         </div>
       )}
-      <div className="scan-actions">
-        <button type="button" className="btn btn-ghost" onClick={onRestart}>
-          Reprendre la photo
-        </button>
-        <button type="button" className="btn" disabled={!version} onClick={() => version && setError(onSave(version))}>
-          Enregistrer la version
-        </button>
-      </div>
+      <ScanImpactCards impact={impact} />
+      <SaveButtons
+        impact={impact}
+        disabled={!version}
+        retakeLabel="Reprendre la photo"
+        onRetake={onRestart}
+        onSave={(update) => version && setError(onSave(version, update))}
+      />
       <p className="muted small">La version reste sur ce téléphone. Les horaires TEC font toujours foi.</p>
     </div>
   );

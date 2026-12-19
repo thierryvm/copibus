@@ -25,6 +25,7 @@ describe("planning link", () => {
     expect([...days.keys()]).toEqual(["20261213", "20261214", "20261216", "20261219", "20261220"]);
     expect(days.get("20261213")).toEqual({ service: "201", start: "08:24", end: "20:20" });
     expect(days.get("20261214")).toEqual({ off: "RH" });
+    expect(parsePlanning("20261225.JF12").get("20261225")).toEqual({ off: "JF12" });
   });
   it("makes the planning the day's choice, even for a service Copibus does not know yet", () => {
     applyPlanning(parsePlanning("20261213.201.0824.2020,20261214.RH,20261216.205.0643.1344"));

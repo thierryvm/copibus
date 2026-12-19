@@ -48,7 +48,12 @@ describe("389 morning school course (204 NSA)", () => {
     expect(turns.filter((m) => Math.abs(m.along - (tips[1] ?? 0)) < 40)).toHaveLength(1);
     const first = uturns[0];
     if (!first) throw new Error("no U-turn");
-    expect(turnCall(turns, first.along - 250, new Set())?.text).toBe("Dans 250 mètres, fais demi-tour après l'arrêt PRAYON Fours à Chaux.");
+    expect(turnCall(turns, first.along - 250, new Set())?.text).toBe("Dans 250 mètres, fais demi-tour au niveau de la carrière.");
+    expect(uturns.map((u) => u.say)).toEqual([
+      "fais demi-tour au niveau de la carrière",
+      "fais demi-tour au carrefour de la rue de la Vesdre",
+      "fais le tour du rond-point devant l'école d'Havegnée",
+    ]);
   });
 
   it("places every stop in order along the shape", () => {
@@ -70,7 +75,7 @@ describe("U-turns already in the maneuver file", () => {
     const tip = tips[0]?.along ?? 0;
     const file: TurnManeuver[] = [{ type: 13, along: tip + 90, street: null }, { type: 10, along: tip + 500, street: "Rue X" }];
     const turns = withTurnarounds(file, tips);
-    expect(turns.filter((m) => Math.abs(m.along - tip) <= 150)).toEqual([{ type: 100, along: tip, street: "PRAYON Fours à Chaux" }]);
+    expect(turns.filter((m) => Math.abs(m.along - tip) <= 150)).toEqual([{ type: 100, along: tip, street: "PRAYON Fours à Chaux", say: "fais demi-tour au niveau de la carrière" }]);
     expect(turns.some((m) => m.street === "Rue X")).toBe(true);
   });
 });

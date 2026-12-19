@@ -15,6 +15,17 @@ export interface Turnaround {
   readonly after: string | null;
 }
 
+/**
+ * How the driver actually turns at each school spur, in his words (Thierry,
+ * 19/12, annotated Street View captures). Keyed by the GTFS stop served just
+ * before the U-turn. A spot not listed gets the plain "fais demi-tour".
+ */
+export const TURNAROUND_SPOTS: Readonly<Record<string, string>> = Object.freeze({
+  "PRAYON Fours à Chaux": "fais demi-tour au niveau de la carrière",
+  "PRAYON La Brouck église": "fais demi-tour au carrefour de la rue de la Vesdre",
+  "FRAIPONT Ecole d'Havegnée": "fais le tour du rond-point devant l'école d'Havegnée",
+});
+
 /** Sampling step along the line (metres). */
 const STEP_M = 5;
 /** Points this far either side of the tip must lie on the same road... */
@@ -109,6 +120,10 @@ export function withTurnarounds(
       return gap > TURNAROUND_ARTEFACT_M && !((m.type === 12 || m.type === 13) && gap <= SAME_UTURN_M);
     }),
   );
-  const added = turnarounds.map((t): TurnManeuver => ({ type: TURNAROUND, along: t.along, street: t.after ? label(t.after) : null }));
+  const added = turnarounds.map((t): TurnManeuver => {
+    const say = t.after ? TURNAROUND_SPOTS[t.after] : undefined;
+    const m: TurnManeuver = { type: TURNAROUND, along: t.along, street: t.after ? label(t.after) : null };
+    return say ? { ...m, say } : m;
+  });
   return [...base, ...added].sort((a, b) => a.along - b.along);
 }

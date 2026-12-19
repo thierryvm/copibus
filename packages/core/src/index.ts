@@ -124,7 +124,7 @@ export {
   turnCall,
   TURNAROUND,
 } from "./guidance.ts";
-export { findTurnarounds, courseTurnarounds, withTurnarounds, TURNAROUND_ARTEFACT_M } from "./turnaround.ts";
+export { findTurnarounds, courseTurnarounds, withTurnarounds, TURNAROUND_ARTEFACT_M, TURNAROUND_SPOTS } from "./turnaround.ts";
 export type { Turnaround } from "./turnaround.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";

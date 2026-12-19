@@ -14,6 +14,8 @@ export interface TurnManeuver {
   street: string | null;
   /** Roundabout exit number (type 26 only). */
   exit?: number;
+  /** The whole action in the driver's own words, said as is (school U-turns). */
+  say?: string;
 }
 
 /** First call: "Dans 300 mètres, …". */
@@ -72,6 +74,7 @@ export function isAnnounced(m: TurnManeuver): boolean {
 
 /** "tourne à droite sur Rue de Liège", "au rond-point, prends la 2e sortie vers N30". */
 export function maneuverPhrase(m: TurnManeuver): string | null {
+  if (m.type === TURNAROUND && m.say) return m.say;
   const a = action(m);
   if (!a) return null;
   const street = m.street?.trim();

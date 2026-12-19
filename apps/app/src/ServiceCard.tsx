@@ -408,6 +408,21 @@ export function ServiceSheet({
 }
 
 /** The way into "Découvrir un service", big enough to be found: any service, any day, in simulation. */
+/** The way out when the depot hands the driver another service or a course to cover. */
+export function FreeCourseLink() {
+  return (
+    <a className="discover-link free-link" href="#/course">
+      <span className="discover-link-play" aria-hidden="true">
+        ⇄
+      </span>
+      <span className="discover-link-text">
+        <strong>On t'a changé de service ?</strong>
+        <span className="muted small">Rouler une autre course : une ligne, une heure, et Ève te guide</span>
+      </span>
+    </a>
+  );
+}
+
 export function DiscoverLink() {
   return (
     <a className="discover-link" href="#/discover">

@@ -131,7 +131,7 @@ export function Discover() {
             Courses, arrêts et carte d'après les horaires TEC du {longDate.format(ymdToDate(plan.timetableYmd))}, un jour où cette
             version roule.
           </p>
-          <DutySheet key={`discover:${version.id}`} version={plan.version} matches={matches} ymd={plan.timetableYmd} discover />
+          <DutySheet key={`discover:${version.id}`} version={plan.version} matches={matches} ymd={plan.timetableYmd} liveYmd={todayYmd} discover />
         </>
       );
     }

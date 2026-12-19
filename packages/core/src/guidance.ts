@@ -37,6 +37,9 @@ const TURNS: Record<number, string> = {
 };
 
 const OTHERS: Record<number, string> = {
+  // A U-turn the line really makes (maneuverClean keeps type 13 only where the
+  // bus comes back on its own way; 12, Valhalla's "U-turn right", stays silent).
+  13: "fais demi-tour",
   18: "prends la bretelle à droite",
   19: "prends la bretelle à gauche",
   20: "prends la sortie à droite",

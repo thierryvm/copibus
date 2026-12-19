@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   BANNEUX_DEPOT,
+  cleanManeuvers,
   depotVisits,
   driveSteps,
   findCourseTrip,
@@ -229,6 +230,27 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
   const nextRing = ringMatcher(await rings(leg.shape), MAX_RING_GAP_M);
   const cumulative = [0];
   for (let i = 1; i < pts.length; i++) cumulative.push((cumulative[i - 1] ?? 0) + haversine(pts[i - 1] as [number, number], pts[i] as [number, number]));
+  const routed: Maneuver[] = leg.maneuvers.map((m) => {
+    let exit: number | undefined;
+    if (m.type === 26) {
+      const at = pts[m.begin_shape_index];
+      const ring = at ? nextRing(at) : undefined;
+      exit = ring?.exit;
+      if (exit === undefined) unmatched.push(`${key} at ${Math.round(cumulative[m.begin_shape_index] ?? 0)} m (Valhalla said ${m.roundabout_exit_count ?? "?"})`);
+      else if (exit !== m.roundabout_exit_count) console.log(`  ~ ${key}: roundabout exit ${m.roundabout_exit_count ?? "?"} -> ${exit}`);
+    }
+    return {
+      type: m.type,
+      instruction: m.instruction,
+      street: m.street_names?.[0] ?? null,
+      ...(exit !== undefined ? { exit } : {}),
+      along: Math.round(cumulative[m.begin_shape_index] ?? 0),
+    };
+  });
+  // Same cleaning as the courses: a jog across a road said as "à gauche, puis
+  // à droite" goes, a U-turn is said as such (see maneuverClean.ts).
+  const cleaned = cleanManeuvers(pts, routed, { uTurns: false });
+  for (const c of cleaned.changes) console.log(`  ~ ${key}: ${c}`);
   out[key] = {
     from: from.stop.id,
     to: to.stop.id,
@@ -236,23 +258,7 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
     note: confirmed?.note ?? null,
     polyline: leg.shape,
     length_m: Math.round(cumulative[cumulative.length - 1] ?? 0),
-    maneuvers: leg.maneuvers.map((m) => {
-      let exit: number | undefined;
-      if (m.type === 26) {
-        const at = pts[m.begin_shape_index];
-        const ring = at ? nextRing(at) : undefined;
-        exit = ring?.exit;
-        if (exit === undefined) unmatched.push(`${key} at ${Math.round(cumulative[m.begin_shape_index] ?? 0)} m (Valhalla said ${m.roundabout_exit_count ?? "?"})`);
-        else if (exit !== m.roundabout_exit_count) console.log(`  ~ ${key}: roundabout exit ${m.roundabout_exit_count ?? "?"} -> ${exit}`);
-      }
-      return {
-        type: m.type,
-        instruction: m.instruction,
-        street: m.street_names?.[0] ?? null,
-        ...(exit !== undefined ? { exit } : {}),
-        along: Math.round(cumulative[m.begin_shape_index] ?? 0),
-      };
-    }),
+    maneuvers: cleaned.maneuvers as Maneuver[],
   };
   const straight = haversine([from.stop.lat, from.stop.lon], [to.stop.lat, to.stop.lon]);
   const ratio = straight > 500 ? out[key].length_m / straight : 1;

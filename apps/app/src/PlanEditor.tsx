@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { dutyServices, feedCovers, isoWeekdayOfYmd, planDutyDay, versionDayMask, type WeekScreenDay } from "@copibus/core";
-import { REGION, useDuties, useNetwork } from "./data.ts";
+import { REGION, savedVersionId, useDuties, useNetwork, type Duties, type Network } from "./data.ts";
 import { shiftYmd } from "./ServiceCard.tsx";
 
 /**
@@ -64,14 +64,12 @@ const WEEKDAY = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const dayLabel = (ymd: string) => `${WEEKDAY[isoWeekdayOfYmd(ymd) - 1]} ${Number(ymd.slice(6, 8))}/${Number(ymd.slice(4, 6))}`;
 
 /** Which sheet Copibus will use that day, so the driver sees at once when one is missing. */
-function VersionHint({ service, ymd }: { service: string; ymd: string }) {
-  const { duties } = useDuties();
-  const network = useNetwork();
+function VersionHint({ service, ymd, duties, network }: { service: string; ymd: string; duties: Duties; network: Network }) {
   if (!SERVICE.test(service) || duties.state !== "ok" || network.state !== "ok") return null;
   if (!dutyServices(duties.versions).includes(service)) {
     return <p className="small alert-text">Service {service} inconnu de Copibus : scanne sa feuille de farde pour qu'Ève puisse te guider.</p>;
   }
-  const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), null, network.packages);
+  const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), savedVersionId(ymd), network.packages);
   if (plan.status === "ready" || plan.status === "no-timetable") {
     return <p className="small muted">✓ Feuille {plan.version.id.replace(/^\d+-?/, "") || plan.version.id} (masque {versionDayMask(plan.version)})</p>;
   }
@@ -91,6 +89,9 @@ export function PlanEditor({
   onCancel: () => void;
 }) {
   const [rows, setRows] = useState<PlanRow[]>(() => [...initial]);
+  // Loaded once for every row's hint.
+  const { duties } = useDuties();
+  const network = useNetwork();
   const [tried, setTried] = useState(false);
   const set = (i: number, patch: Partial<PlanRow>) => setRows((cur) => cur.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const problems = rows.map(rowProblem);
@@ -144,7 +145,7 @@ export function PlanEditor({
               </div>
             )}
             {r.kind === "empty" && <p className="small alert-text">Pas lu sur la capture : choisis Service ou Repos / congé, ou laisse vide.</p>}
-            {r.kind === "service" && <VersionHint service={r.service} ymd={r.ymd} />}
+            {r.kind === "service" && <VersionHint service={r.service} ymd={r.ymd} duties={duties} network={network} />}
             {tried && problems[i] && <p className="small alert-text">{problems[i]}</p>}
           </li>
         ))}

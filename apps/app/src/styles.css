@@ -929,3 +929,25 @@ details.me-card:not([open]) { gap: 0; }
 .discover-link-text strong { color: var(--accent); font-size: 1.05rem; }
 .day-gpx > .btn + .btn { margin-top: 10px; }
 .week-head + .discover-link, .week-back + .discover-link { margin-top: 12px; }
+
+/* Short note that floats above the tab bar and leaves by itself (offline ready). */
+.toast {
+  position: fixed; z-index: 30; left: 20px; right: 20px; margin: 0 auto; width: fit-content;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 48px);
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 8px 10px 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font-size: 0.95rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+.toast-close {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--sub); font-size: 1.4rem; cursor: pointer;
+}
+
+/* Planning update folded behind one button once the week is filled. */
+.plan-update-open {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  margin: 16px 0 12px; padding: 16px 18px; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit;
+}
+.plan-update-open-title { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--accent); }

@@ -791,7 +791,8 @@ export function Today() {
               </p>
             </div>
           )}
-          <DiscoverLink />
+          {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
+          {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}
@@ -803,6 +804,7 @@ export function Today() {
             />
           )}
           {status !== "missing" && body}
+          {status !== "missing" && chosen !== null && <DiscoverLink />}
         </>
       )}
 

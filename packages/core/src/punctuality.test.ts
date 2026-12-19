@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StopTime } from "./network.ts";
-import { departureNudge, layover, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
+import { departureNudge, emptyRunArrival, layover, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
 
 const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
 const stop = (id: string, arrival: number, departure = arrival): StopTime => ({
@@ -104,5 +104,22 @@ describe("departureNudge", () => {
     );
     expect(departureNudge("Guillemins Quai D", 50)).toContain("Départ dans une minute");
     expect(departureNudge("Guillemins Quai D", 300)).toBe("Départ dans 5 minutes de Guillemins Quai D. On termine le café et on se prépare tranquillement.");
+  });
+});
+
+describe("emptyRunArrival", () => {
+  it("says nothing while the bus is still on its way", () => {
+    expect(emptyRunArrival(2000, 0, 660)).toBeNull();
+    expect(emptyRunArrival(450, 12, 660)).toBeNull();
+    expect(emptyRunArrival(450, null, 660)).toBeNull();
+  });
+  it("gives the pause really left once parked near the first stop", () => {
+    // 204: empty from the Guillemins, parked Rue Monchamps (~450 m from Air Pur), 11 min before 07:45.
+    expect(emptyRunArrival(450, 0, 11 * 60)?.sentence).toBe("Tu as 11 minutes avant ton départ : le temps d'un café.");
+    // Late arrival: less left, computed from the clock.
+    expect(emptyRunArrival(450, 0.5, 4 * 60 + 20)?.sentence).toBe("Départ dans 4 minutes : pas de pause.");
+  });
+  it("counts the bus as arrived right at the stop even when still rolling", () => {
+    expect(emptyRunArrival(100, 8, 7 * 60)?.minutes).toBe(7);
   });
 });

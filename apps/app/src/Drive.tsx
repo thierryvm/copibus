@@ -12,6 +12,8 @@ import {
   DEPARTURE_NUDGES_S,
   departureNudge,
   layover,
+  emptyRunArrival,
+  haversine,
   punctuality,
   punctualityLabel,
   scheduleDelay,
@@ -122,6 +124,8 @@ interface Fix {
   readonly accuracy: number;
   /** Compass heading from the GPS when moving, else null. */
   readonly heading: number | null;
+  /** Ground speed from the GPS (m/s), when it gives one. */
+  readonly speed: number | null;
   /** Projection on the current course line, for the step it was computed for. */
   readonly step: number;
   readonly along: number | null;
@@ -597,6 +601,7 @@ export default function Drive({
           pos,
           accuracy: p.coords.accuracy,
           heading: moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null,
+          speed: p.coords.speed !== null && !Number.isNaN(p.coords.speed) ? p.coords.speed : null,
           step: stepIdx,
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
@@ -664,6 +669,20 @@ export default function Drive({
     const pause = layover(nextStep.to.departure - nowSec);
     if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
+  // At the end of an empty run (the 204 from the Guillemins to Beaufays, for one),
+  // the bus often waits near the first stop, not on it: once it is parked there,
+  // Ève says how long the pause really is, from the clock. Never a fixed figure.
+  const emptySaidRef = useRef(-1);
+  const emptyRun = step?.kind === "transfer" && step.role === "between" && step.empty ? step : null;
+  useEffect(() => {
+    if (!emptyRun || sim || otherDay || manual !== null || muteRef.current || emptySaidRef.current === idx) return;
+    if (!fix || fix.accuracy > POOR_ACCURACY_M) return;
+    const left = emptyRun.to.departure - nowSec;
+    if (left <= 0) return;
+    const pause = emptyRunArrival(haversine(fix.pos, [emptyRun.to.stop.lat, emptyRun.to.stop.lon]), fix.speed, left);
+    if (!pause) return;
+    if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) emptySaidRef.current = idx;
+  }, [emptyRun, sim, otherDay, manual, idx, fix, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.

@@ -93,6 +93,8 @@ export {
   departureNudge,
   punctuality,
   punctualityLabel,
+  emptyRunArrival,
+  EMPTY_ARRIVED_M,
   spokenPunctuality,
   layover,
 } from "./punctuality.ts";

@@ -23,7 +23,7 @@ export type PlanDay =
   | { readonly service: string; readonly start: string | null; readonly end: string | null }
   | { readonly off: string };
 
-const DAY = /^(\d{8})\.(?:(\d{1,4})(?:\.(\d{4})\.(\d{4}))?|([A-Z]{1,8}))$/;
+const DAY = /^(\d{8})\.(?:(\d{1,4})(?:\.(\d{4})\.(\d{4}))?|([A-Z][A-Z0-9]{0,7}))$/;
 
 function hhmm(raw: string | undefined): string | null {
   if (!raw) return null;

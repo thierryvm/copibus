@@ -1,10 +1,11 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, versionDayMask, toServiceDate, type DutyVersion } from "@copibus/core";
 import { NIGHT_END_HOUR } from "./useToday.ts";
-import { pickFrenchVoice, sayNow } from "./Mascot.tsx";
+import { VoiceCard } from "./VoiceCard.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { GuideCard } from "./Guide.tsx";
 import { planningHistoryCsv, restorePlanningHistoryCsv } from "./planning.ts";
+import { planningIcs } from "./calendarExport.ts";
 import { HoursCard } from "./Hours.tsx";
 import { dayHours } from "./hours.ts";
 import { versionLabel } from "./ServiceCard.tsx";
@@ -180,19 +181,6 @@ function storageKeys(): string[] {
   }
 }
 
-function useVoiceName(): string | null {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-    if (!synth) return;
-    const read = () => setName(pickFrenchVoice(synth)?.name ?? null);
-    read();
-    synth.addEventListener("voiceschanged", read);
-    return () => synth.removeEventListener("voiceschanged", read);
-  }, []);
-  return name;
-}
-
 function useStorageUse(): string | null {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
@@ -350,6 +338,60 @@ function PlanningHistoryCard({ versions }: { versions: readonly DutyVersion[] })
   );
 }
 
+/** The planned services, as events of the phone's own calendar (and so of its Home Screen widget). */
+function CalendarExportCard({ todayYmd }: { todayYmd: string }) {
+  const [note, setNote] = useState<string | null>(null);
+
+  const exportCalendar = () => {
+    const keys = readableKeys();
+    if (keys === null) {
+      setNote("L'appareil refuse de lire ses données (navigation privée ?).");
+      return;
+    }
+    const got = planningIcs(keys, todayYmd);
+    if (got.events === 0) {
+      setNote("Aucun service à venir dans ton planning. Scanne d'abord Mon planning, puis reviens ici.");
+      return;
+    }
+    const file = new File([got.ics], "copibus-planning.ics", { type: "text/calendar" });
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    // iPhone: without "download", Safari shows the events with « Tout ajouter » instead of saving a file.
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!ios) a.download = file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    // Safari (iOS) starts the download after click() returns.
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    setNote(
+      `${got.events} service${got.events > 1 ? "s" : ""} dans le fichier. Sur iPhone, touche « Tout ajouter » ; s'il part dans Fichiers, ouvre-le de là. ` +
+        "Sur Android, ouvre le fichier avec Google Agenda. Refais-le après chaque nouveau planning : les jours déjà ajoutés sont remplacés.",
+    );
+  };
+
+  return (
+    <div className="card me-card">
+      <p>
+        <strong>Mon planning dans l'agenda</strong>
+      </p>
+      <p className="muted small">
+        Ajoute tes services à venir au calendrier du téléphone : son widget d'écran d'accueil montre alors ton prochain service. Le fichier est
+        fait sur l'appareil, rien ne part sur internet.
+      </p>
+      <button type="button" className="btn" onClick={exportCalendar}>
+        Mettre dans mon agenda
+      </button>
+      {note && (
+        <p role="status" className="small">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The driver's corrections of courses: how many, and a file to keep them. */
 function CorrectionsCard() {
   useCorrections();
@@ -408,7 +450,6 @@ export function Me() {
   const [autoPrepare, setAutoPrepare] = useFlag(AUTO_PREPARE_KEY);
   const [fromSprimont, setFromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
   const [storageError, setStorageError] = useState(false);
-  const voice = useVoiceName();
   const used = useStorageUse();
   // The service day under way: before 03:00 it is still yesterday's, as on the day screen.
   const now = new Date();
@@ -482,14 +523,7 @@ export function Me() {
         />
         <Toggle label="Carte de nuit" help="Carte plus sombre en mode conduite." on={night} onChange={setNight} />
         {synth ? (
-          <div className="me-voice">
-            <p className="small">
-              Voix utilisée : <strong>{voice ?? "voix française du téléphone"}</strong>
-            </p>
-            <button type="button" className="btn btn-ghost" onClick={() => sayNow("Bonjour, ici Ève. Prochain arrêt : Louveigné Tilleul.")}>
-              Essayer la voix
-            </button>
-          </div>
+          <VoiceCard />
         ) : (
           <p className="muted small">Ce navigateur ne sait pas parler : pas de voix en conduite.</p>
         )}
@@ -532,6 +566,7 @@ export function Me() {
           <p>Le téléphone refuse de garder ton fichier (navigation privée ?).</p>
         </div>
       )}
+      <CalendarExportCard todayYmd={todayYmd} />
       <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
       <CorrectionsCard />
       <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />

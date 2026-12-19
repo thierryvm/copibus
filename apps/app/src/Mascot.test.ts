@@ -23,8 +23,10 @@ describe("speech", () => {
   class FakeUtterance {
     lang = "";
     voice: unknown = null;
+    rate = 1;
+    pitch = 1;
     onend: (() => void) | null = null;
-    onerror: (() => void) | null = null;
+    onerror: ((e?: { error: string }) => void) | null = null;
     constructor(readonly text: string) {}
   }
   function fakeSynth() {
@@ -88,6 +90,44 @@ describe("speech", () => {
       expect(sayAfter("Prochain arrêt : Banneux Eglise.", t0 + 60_000)).toBe(true);
       expect(synth.cancelled).toBe(cuts + 1);
       expect(spoken.at(-1)?.text).toBe("Prochain arrêt : Baneu Église.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("speaks a bit slower than the engine's default, and an alert a bit firmer", async () => {
+    const { synth, spoken } = fakeSynth();
+    vi.stubGlobal("window", { speechSynthesis: synth });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    try {
+      const { sayNow } = await import("./Mascot.tsx");
+      sayNow("Prochain arrêt : Banneux Eglise");
+      expect(spoken.at(-1)?.text).toBe("Prochain arrêt : Baneu Église.");
+      expect(spoken.at(-1)?.rate).toBeLessThan(1);
+      sayNow("Hors itinéraire.", "alerte");
+      expect(spoken.at(-1)?.pitch).toBeLessThan(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("says a sentence again with another voice when an online voice has no network", async () => {
+    const { synth, spoken } = fakeSynth();
+    const online = { name: "Microsoft Charline Online (Natural) - French (Belgium)", lang: "fr-BE", voiceURI: "charline", localService: false };
+    const local = { name: "Thomas", lang: "fr-FR", voiceURI: "thomas", localService: true };
+    synth.getVoices = () => [online, local] as never;
+    vi.stubGlobal("window", { speechSynthesis: synth });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    try {
+      const { sayNow } = await import("./Mascot.tsx");
+      sayNow("Terminus.");
+      expect(spoken.at(-1)?.voice).toBe(online);
+      spoken.at(-1)?.onerror?.({ error: "network" });
+      expect(spoken.at(-1)?.text).toBe("Terminus.");
+      expect(spoken.at(-1)?.voice).toBe(local);
+      // The failed voice stays aside: the next sentence starts with the local one.
+      sayNow("Prochain arrêt.");
+      expect(spoken.at(-1)?.voice).toBe(local);
     } finally {
       vi.unstubAllGlobals();
     }

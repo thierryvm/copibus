@@ -34,6 +34,7 @@ describe("shipped versions land on the right day", () => {
     ["20261220", { "201": "201-NT7", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
     // Christmas holidays (TEC VA timetable): only the 201, 202 and 203 holiday sheets are known, the school sheets must not apply.
     ["20261221", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
+    ["20261222", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     ["20261223", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     // 24, 26 and 31 December run a TEC special timetable; the holiday and Saturday sheets hold because
     // every one of their courses runs there at the same minute (Thierry's choice, 15/12).
@@ -42,6 +43,8 @@ describe("shipped versions land on the right day", () => {
     ["20261231", { "201": "201-NV0", "202": "202-NV0", "203": "203-NV0", "204": null, "205": null, "206": null, "207": null }],
     // Christmas day: the TEC "jour férié" timetable, so the 201 holiday sheet (mask 8).
     ["20261225", { "201": "201-NT7-FE", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
+    // Sunday inside the holidays: the Sunday sheet, never a holiday one.
+    ["20261227", { "201": "201-NT7", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
     // New Year's day: the TEC feed of 14 December files it as a holiday (the feed of 11 December called it a Sunday).
     ["20270101", { "201": "201-NT7-FE", "202": null, "203": null, "204": null, "205": null, "206": null, "207": null }],
     ["20270102", { "201": "201-NT6", "202": "202-NT6", "203": null, "204": null, "205": null, "206": null, "207": null }],

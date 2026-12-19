@@ -44,7 +44,7 @@ export function VoiceCard() {
         <label className="small me-voice-field">
           Voix d'Ève
           <select value={choice.voice ?? ""} onChange={(e) => change(VOICE_KEY, e.target.value)}>
-            <option value="">La plus naturelle du téléphone (conseillé)</option>
+            <option value="">Automatique : la meilleure voix de femme (conseillé)</option>
             {voices.map((v) => (
               <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>
                 {voiceLabel(v)}

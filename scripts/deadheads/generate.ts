@@ -39,6 +39,18 @@ const CONFIRMED: Record<string, { note: string; via?: [number, number][] }> = {
   // Sprimont/Banneux then N678, arriving on the right side of the pole.
   // Colleagues wait a little before the pole during the pause.
   "gs:tec:Lcepont2>gs:tec:LSpfond4": { note: "Par l'E25, sortie 45 Sprimont/Banneux, puis la N678. Attente conseillée avant l'arrêt." },
+  // 204 NSA, after the 389-2 school course (Thierry, 19/12, annotated captures):
+  // U-turn on Route de Soiron (reversing into Rue Froidbermont), back down the
+  // N604, left on the N61, hairpin right into Rue de la Gare by Nessonvaux
+  // station, up towards Trasenster, then the same road through Banneux Église.
+  "gs:tec:LNEec--2>gs:tec:LAYgare1": {
+    note: "Demi-tour Route de Soiron (marche arrière Rue Froidbermont), N604, à gauche N61, épingle à droite Rue de la Gare, vers Trasenster, puis Banneux Église.",
+    via: [
+      [50.58016, 5.75517],
+      [50.5722, 5.7405],
+      [50.541412, 5.739032],
+    ],
+  },
 };
 
 interface Maneuver {

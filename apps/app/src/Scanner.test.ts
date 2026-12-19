@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DutyVersion } from "@copibus/core";
-import { addToImport } from "./Scanner.tsx";
+import { addToImport, failureMessage } from "./Scanner.tsx";
 
 const version = (id: string, days: DutyVersion["days"]): DutyVersion => ({
   id,
@@ -26,5 +26,19 @@ describe("addToImport", () => {
   });
   it("refuses to overwrite an unreadable file", () => {
     expect(() => addToImport("{broken", version("205-NSA", [1]))).toThrow();
+  });
+});
+
+describe("failureMessage", () => {
+  it("never blames the photos when the engine does not start", () => {
+    for (const engine of ["start", "blocked", "offline", "slow"] as const) {
+      for (const mode of ["planning", "farde"] as const) {
+        expect(failureMessage({ engine, total: 1 }, mode)).not.toMatch(/moins de photos|petits paquets/);
+      }
+    }
+  });
+  it("names the binder page that failed among several", () => {
+    expect(failureMessage({ engine: "read", picture: 3, total: 7 }, "farde")).toContain("photo 3 sur 7");
+    expect(failureMessage({ engine: "read", picture: 1, total: 1 }, "planning")).not.toContain("paquets");
   });
 });

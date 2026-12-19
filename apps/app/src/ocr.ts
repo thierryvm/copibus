@@ -22,10 +22,36 @@ export interface OcrProgress {
  */
 export type OcrLayout = "sparse" | "auto" | "block";
 
-/** Thrown when the engine does not start: no network, a network too slow, or a phone short of memory. */
+/**
+ * Thrown when the engine cannot do its job: no network, a network too slow,
+ * WebAssembly refused by the page (its Content-Security-Policy), an engine that
+ * does not start, or a picture the engine failed on (often a phone short of memory).
+ */
 export class OcrEngineError extends Error {
-  constructor(readonly reason: "offline" | "slow" | "start") {
+  constructor(
+    readonly reason: "offline" | "slow" | "blocked" | "start" | "read",
+    /** For "read": the 1-based number of the picture the engine failed on. */
+    readonly picture?: number,
+  ) {
     super(`ocr engine: ${reason}`);
+  }
+}
+
+/** The smallest valid WebAssembly module: the magic number and version 1. */
+const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
+/**
+ * Whether this page may compile WebAssembly. A Content-Security-Policy without
+ * 'wasm-unsafe-eval' forbids it, and the Tesseract worker then never answers:
+ * the reading waited a minute, then said the engine had not started (iPhone, 2026-12-19).
+ */
+export function wasmAllowed(wasm: typeof WebAssembly | undefined = globalThis.WebAssembly): boolean {
+  if (!wasm) return false;
+  try {
+    new wasm.Module(EMPTY_WASM);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -146,6 +172,8 @@ export async function readPictures(
     onProgress({ done, total: pictures.length, phase: "loading", percent: Math.round((received / total) * 90) }),
   );
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+  // The worker gets the same headers: fail at once instead of waiting for a worker that never answers.
+  if (!wasmAllowed()) throw new OcrEngineError("blocked");
   const Tesseract = await import("tesseract.js");
   let startTimer: ReturnType<typeof setTimeout> | undefined;
   const started = Tesseract.createWorker("fra", Tesseract.OEM.LSTM_ONLY, {
@@ -184,9 +212,16 @@ export async function readPictures(
       const parts: string[] = [];
       for (const layout of layouts) {
         if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-        await worker.setParameters({ tessedit_pageseg_mode: modes[layout] });
-        const { data } = await worker.recognize(picture);
-        parts.push(layouts.length > 1 ? `=== PSM ${modes[layout]}\n${data.text}` : data.text);
+        let text: string;
+        try {
+          await worker.setParameters({ tessedit_pageseg_mode: modes[layout] });
+          text = (await worker.recognize(picture)).data.text;
+        } catch (error) {
+          if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+          console.error(error);
+          throw new OcrEngineError("read", done + 1);
+        }
+        parts.push(layouts.length > 1 ? `=== PSM ${modes[layout]}\n${text}` : text);
       }
       texts.push(parts.join("\n"));
       done += 1;

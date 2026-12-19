@@ -119,7 +119,7 @@ export function PlanEditor({
               </select>
             </div>
             {r.kind === "service" && (
-              <div className="plan-edit-line">
+              <div className="plan-edit-line plan-edit-times">
                 <input
                   aria-label="Numéro de service"
                   inputMode="numeric"

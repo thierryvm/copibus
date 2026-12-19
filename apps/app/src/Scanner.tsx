@@ -7,6 +7,7 @@ import {
   mergeScreens,
   parseOmSheet,
   parseScreen,
+  parseWeekScreens,
   parseServiceTime,
   scanDays,
   scanToVersion,
@@ -24,12 +25,15 @@ import {
   type ScanDay,
   type ScanEntry,
   type OmSheet,
+  type WeekScreenDay,
 } from "@copibus/core";
 import { FardeReview } from "./FardeScan.tsx";
 import { DAY_CODE_LABELS, clock, useDuties, useNetwork } from "./data.ts";
 import { SaveButtons, ScanImpactCards, useScanImpact } from "./ScanImpact.tsx";
 import { storeScannedVersion, undoLastScan } from "./scanSave.ts";
 import { OcrEngineError, prefetchOcr, readPictures, type OcrProgress } from "./ocr.ts";
+import { PlanEditor, planRows } from "./PlanEditor.tsx";
+import { importPlanningDays, rememberImportedLast, type PlanningImport } from "./planning.ts";
 
 type Page = { id: number; file: File; url: string };
 
@@ -42,6 +46,8 @@ type Step =
   | { name: "reading"; progress: OcrProgress | null }
   | { name: "review"; day: ScanDay }
   | { name: "farde"; sheet: OmSheet }
+  | { name: "week"; days: WeekScreenDay[]; how: "read" | "detected" | "manual" }
+  | { name: "weekSaved"; result: PlanningImport }
   | { name: "saved"; version: DutyVersion }
   | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number };
 
@@ -174,7 +180,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
             ))}
           </select>
         </label>
-        <label className="scan-field">
+        <label className="scan-field scan-field-wide">
           <span className="small muted">Date de la capture (pour comparer au TEC)</span>
           <input
             type="date"
@@ -256,10 +262,29 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   );
 }
 
-type Mode = "farde" | "planning";
+type Mode = "week" | "farde" | "planning";
+
+/**
+ * What a reading of "Mon planning" captures shows: the week list (one line per
+ * day) or the tasks of one day. Drivers pick either tab for either screen, so
+ * the text decides: two days or more of the list is a week.
+ */
+export function routePlanningReading(
+  texts: readonly string[],
+  mode: "week" | "planning",
+  today: string,
+): { name: "week"; days: WeekScreenDay[]; how: "read" | "detected" } | { name: "review"; day: ScanDay } | { name: "failed" } {
+  const days = parseWeekScreens(texts, today);
+  const how = mode === "week" ? "read" : "detected";
+  if (days.length >= 2) return { name: "week", days, how };
+  const day = mergeScreens(texts.map(parseScreen));
+  if (day.tasks.length > 0 && (mode === "planning" || days.length === 0)) return { name: "review", day };
+  if (days.length > 0) return { name: "week", days, how };
+  return { name: "failed" };
+}
 
 export default function Scanner() {
-  const [mode, setMode] = useState<Mode>("farde");
+  const [mode, setMode] = useState<Mode>("week");
   const { setRaw, bundled } = useDuties();
   const [pages, setPages] = useState<Page[]>([]);
   const [step, setStep] = useState<Step>({ name: "pick" });
@@ -328,9 +353,8 @@ export default function Scanner() {
         setStep(sheet.rows.length > 0 ? { name: "farde", sheet } : { name: "failed" });
         return;
       }
-      // The text holds whatever the picture shows: only the parsed tasks are kept.
-      const day = mergeScreens(texts.map(parseScreen));
-      setStep(day.tasks.length > 0 ? { name: "review", day } : { name: "failed" });
+      // The text holds whatever the picture shows: only the parsed days or tasks are kept.
+      setStep(routePlanningReading(texts, mode, toServiceDate(new Date())));
     } catch (error) {
       if (abort.signal.aborted) return;
       console.error(error);
@@ -350,6 +374,14 @@ export default function Scanner() {
     setPages([]);
     setStep({ name: "saved", version });
     return null;
+  }
+
+  function saveWeek(days: WeekScreenDay[]) {
+    const result = importPlanningDays(days, toServiceDate(new Date()));
+    rememberImportedLast(result.last);
+    pages.forEach((p) => URL.revokeObjectURL(p.url));
+    setPages([]);
+    setStep({ name: "weekSaved", result });
   }
 
   function undo() {
@@ -372,14 +404,33 @@ export default function Scanner() {
       {step.name === "pick" && (
         <>
           <div className="scan-modes" role="tablist" aria-label="Que veux-tu scanner ?">
+            <button type="button" role="tab" aria-selected={mode === "week"} className="scan-mode" onClick={() => setMode("week")}>
+              <span aria-hidden="true">🗓️</span> Ma semaine
+            </button>
             <button type="button" role="tab" aria-selected={mode === "farde"} className="scan-mode" onClick={() => setMode("farde")}>
-              <span aria-hidden="true">📄</span> Feuille de la farde
+              <span aria-hidden="true">📄</span> Feuille de farde
             </button>
             <button type="button" role="tab" aria-selected={mode === "planning"} className="scan-mode" onClick={() => setMode("planning")}>
-              <span aria-hidden="true">📱</span> Capture de Mon planning
+              <span aria-hidden="true">📱</span> Détail d'un jour
             </button>
           </div>
-          {mode === "farde" ? (
+          {mode === "week" ? (
+            <div className="card scan-howto">
+              <p>
+                <strong>À quoi ça sert :</strong> charger tes jours de travail (service, heures, repos) pour que Copibus prépare chaque journée et
+                choisisse tout seul la bonne feuille.
+              </p>
+              <ol className="small">
+                <li>Dans l'appli Keolis, ouvre « Mon planning » : la liste des jours, un jour par ligne.</li>
+                <li>Fais une capture d'écran. Si la semaine ne tient pas, fais-en une deuxième après avoir fait défiler.</li>
+                <li>Appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+                <li>Copibus les lit sur ce téléphone (rien n'est envoyé) et te montre chaque jour : tu corriges si besoin, puis tu enregistres.</li>
+              </ol>
+              <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
+                ✍️ Ou saisir ma semaine à la main
+              </button>
+            </div>
+          ) : mode === "farde" ? (
             <div className="card scan-howto">
               <p>
                 <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de la feuille papier de la farde
@@ -395,10 +446,11 @@ export default function Scanner() {
           ) : (
             <div className="card scan-howto">
               <p>
-                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de l'app « Mon planning ».
+                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir du détail d'un jour dans
+                l'app « Mon planning ». Pour charger ta semaine, c'est l'onglet « Ma semaine ».
               </p>
               <ol className="small">
-                <li>Ouvre « Mon planning » sur le jour du service.</li>
+                <li>Ouvre « Mon planning » et touche le jour du service : la liste de ses tâches (courses, bus, heures).</li>
                 <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
                 <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
                 <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
@@ -503,6 +555,45 @@ export default function Scanner() {
         setPages([]);
         setStep({ name: "saved", version });
       }} />}
+      {step.name === "week" && (
+        <div className="card me-card">
+          {step.how === "detected" && (
+            <p className="small">
+              <strong>C'est la liste de ta semaine :</strong> Copibus la charge comme ton planning (pas comme un nouveau service).
+            </p>
+          )}
+          <PlanEditor
+            initial={planRows(step.days, toServiceDate(new Date()))}
+            intro={
+              step.how === "manual"
+                ? "Pour chaque jour, choisis Service (numéro et heures de Mon planning) ou Repos / congé. Copibus choisit tout seul la bonne feuille."
+                : "Vérifie chaque jour et corrige si besoin avant d'enregistrer :"
+            }
+            onSave={saveWeek}
+            onCancel={restart}
+          />
+        </div>
+      )}
+      {step.name === "weekSaved" && (
+        <div className={`card ${step.result.saved > 0 ? "me-card" : "alert"}`} role="status">
+          <p>
+            <strong>{step.result.saved > 0 ? `Planning enregistré : ${step.result.saved} jour${step.result.saved > 1 ? "s" : ""}` : "Rien n'a été enregistré"}</strong>
+          </p>
+          <p>
+            {step.result.saved > 0
+              ? "Copibus prépare chaque journée et choisit tout seul la bonne feuille. Un jour changé ? Reprends une capture : elle remplace ces jours-là."
+              : step.result.found > 0
+                ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?)."
+                : "Aucun jour à garder, ou ils sont trop loin dans le passé."}
+          </p>
+          <a className="btn btn-big" href="#/week">
+            Voir ma semaine
+          </a>
+          <button type="button" className="btn btn-ghost" onClick={restart}>
+            Scanner autre chose
+          </button>
+        </div>
+      )}
       {step.name === "saved" && (
         <div className="card me-card" role="status">
           <p>

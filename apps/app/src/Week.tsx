@@ -16,7 +16,7 @@ import { PlanEditor, planRows } from "./PlanEditor.tsx";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
-import { importPlanningDays, importPlanningText, planHours, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
+import { importPlanningDays, importPlanningText, planHours, planningSavedText, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -98,18 +98,6 @@ const NOTES: Record<DayStatus, string> = {
   check: "À vérifier sur ta feuille",
   loading: "Chargement du calendrier TEC…",
 };
-
-/**
- * Pasting the planning link: on an iPhone, a link opened from a chat lands in
- * Safari, whose storage the home-screen app does not share.
- */
-const savedText = (r: PlanningImport) =>
-  r.saved > 0
-    ? `Planning enregistré : ${r.saved} jour${r.saved > 1 ? "s" : ""} sur ce téléphone. La semaine affichée est celle du dernier jour reçu ; les flèches en haut changent de semaine.`
-    : r.found > 0
-      ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
-      : "Je n'ai trouvé aucun jour, ou ils sont trop loin dans le passé.";
-
 
 type ShotStep =
   | { name: "idle" }
@@ -206,9 +194,7 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
       )}
       {step.name === "failed" && (
         <p role="status" className="alert-text">
-          {step.engine
-            ? failureMessage(step, "planning")
-            : "Je n'ai reconnu aucun jour. Vérifie que la capture montre bien la liste « Mon planning » (jours, numéros de service et heures), puis réessaie."}
+          {failureMessage(step, "week")}
         </p>
       )}
       {step.name === "review" && (
@@ -229,7 +215,7 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
       )}
       {step.name === "done" && (
         <p role="status" className={step.result.saved > 0 ? "" : "alert-text"}>
-          {savedText(step.result)}
+          {planningSavedText(step.result)}
         </p>
       )}
       <details className="paste-plan">
@@ -246,7 +232,7 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
         </button>
         {linkResult !== null && (
           <p role="status" className={linkResult !== "clipboard" && linkResult.saved > 0 ? "" : "alert-text"}>
-            {linkResult === "clipboard" ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case." : savedText(linkResult)}
+            {linkResult === "clipboard" ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case." : planningSavedText(linkResult)}
           </p>
         )}
       </details>

@@ -124,6 +124,8 @@ export {
   turnCall,
 } from "./guidance.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
+export { bendBetween, cleanManeuvers, turnSide, uTurnsOf, UTURN_TYPES } from "./maneuverClean.ts";
+export type { CleanResult } from "./maneuverClean.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";
 export {
   parseOmSheet,

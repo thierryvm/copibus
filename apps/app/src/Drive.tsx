@@ -1087,12 +1087,14 @@ export default function Drive({
     return [];
   }, [step, deadheads]);
   // At the depot the map shows where the bus goes next (or came from): the empty run beside the step.
-  const previewLine = useMemo((): readonly LatLon[] => {
+  const preview = useMemo((): { readonly line: readonly LatLon[]; readonly routed: boolean } => {
     const near = step?.kind === "depot" ? steps[idx + 1] : step?.kind === "end" ? steps[idx - 1] : undefined;
-    if (near?.kind !== "transfer") return [];
+    if (near?.kind !== "transfer") return { line: [], routed: false };
     const routed = deadheads.get(`${near.from.stop.id}>${near.to.stop.id}`)?.line;
-    return routed && routed.length > 1 ? routed : [[near.from.stop.lat, near.from.stop.lon], [near.to.stop.lat, near.to.stop.lon]];
+    if (routed && routed.length > 1) return { line: routed, routed: true };
+    return { line: [[near.from.stop.lat, near.from.stop.lon], [near.to.stop.lat, near.to.stop.lon]], routed: false };
   }, [step, steps, idx, deadheads]);
+  const previewLine = preview.line;
   const deadhead = step?.kind === "transfer" ? deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`) : undefined;
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
@@ -1224,7 +1226,7 @@ export default function Drive({
   useEffect(() => {
     const map = mapRef.current;
     // The empty run beside a depot may arrive after the step: frame again once it is there.
-    const frameKey = idx * 10 + (previewLine.length > 0 ? 1 : 0);
+    const frameKey = idx * 10 + (preview.routed ? 2 : previewLine.length > 0 ? 1 : 0);
     if (!mapReady || !map || framedRef.current === frameKey) return;
     // While the camera follows the bus, the step counts as framed: a later pan
     // by the driver must not be undone by a jump to the whole route.
@@ -1247,7 +1249,7 @@ export default function Drive({
     // them, or the whole route is framed from far away (zoomed out to the Netherlands).
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
-  }, [mapReady, idx, line, lineStops, following, previewLine]);
+  }, [mapReady, idx, line, lineStops, following, previewLine, preview.routed]);
 
   // The colleagues' buses of the connections near, where the live feed puts them.
   const connectionBuses = nearConnections.flatMap((n) => {

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pencil, TriangleAlert } from "lucide-react";
 import {
   connectionLabel,
   connectionRoleLabel,
@@ -489,8 +490,8 @@ export function DutySheet({
               </span>
             )}
             <span className="step-summary">{summary}</span>
-            {flags.length > 0 && <span className="step-alert">⚠ {flags.join(" · ")}</span>}
-            {fixes.has(i) && <span className="step-fixed">✎ Corrigé par toi</span>}
+            {flags.length > 0 && <span className="step-alert"><TriangleAlert className="ico" aria-hidden="true" /> {flags.join(" · ")}</span>}
+            {fixes.has(i) && <span className="step-fixed"><Pencil className="ico" aria-hidden="true" /> Corrigé par toi</span>}
           </span>
           <span className="step-chevron" aria-hidden="true" />
         </button>

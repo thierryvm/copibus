@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { dutyServices, feedCovers, isoWeekdayOfYmd, planDutyDay, versionDayMask, type WeekScreenDay } from "@copibus/core";
 import { REGION, savedVersionId, useDuties, useNetwork, type Duties, type Network } from "./data.ts";
 import { shiftYmd } from "./ServiceCard.tsx";
@@ -71,7 +72,7 @@ function VersionHint({ service, ymd, duties, network }: { service: string; ymd: 
   }
   const plan = planDutyDay(duties.versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), savedVersionId(ymd), network.packages);
   if (plan.status === "ready" || plan.status === "no-timetable") {
-    return <p className="small muted">✓ Feuille {plan.version.id.replace(/^\d+-?/, "") || plan.version.id} (masque {versionDayMask(plan.version)})</p>;
+    return <p className="small muted"><Check className="ico ico-ok" aria-hidden="true" /> Feuille {plan.version.id.replace(/^\d+-?/, "") || plan.version.id} (masque {versionDayMask(plan.version)})</p>;
   }
   if (plan.status === "out-of-range") return <p className="small muted">Horaires TEC pas encore publiés pour ce jour.</p>;
   return <p className="small alert-text">Aucune version du {service} pour ce type de jour : scanne la feuille de la farde.</p>;

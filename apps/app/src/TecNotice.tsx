@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import { alertLabel, alertsForCourse, type AlertFeed, type CourseAlert, type StopTime } from "@copibus/core";
 import { serviceMs } from "./alerts.ts";
 
@@ -37,7 +38,7 @@ export function TecNotices({ items, stops }: { items: readonly CourseAlert[]; st
         return (
           <div key={n.alert.id} className="note tec-notice" role="note">
             <p>
-              <strong>⚠ {alertLabel(n)}</strong>
+              <strong><TriangleAlert className="ico" aria-hidden="true" /> {alertLabel(n)}</strong>
             </p>
             {n.alert.description && <p className="small">{n.alert.description}</p>}
             {touched.length > 0 && <p className="small">Arrêt{touched.length > 1 ? "s" : ""} touché{touched.length > 1 ? "s" : ""} : {touched.join(", ")}</p>}

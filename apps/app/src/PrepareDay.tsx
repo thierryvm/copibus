@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import type { LatLon } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
 import { AUTO_PREPARE_KEY, readFlag } from "./settings.ts";
@@ -138,7 +139,7 @@ export function prepareLabel(state: PrepState): string {
   return state.status === "running"
     ? `Téléchargement… ${state.percent} %`
     : state.status === "done" && state.complete
-      ? "✓ Préparer ma journée : c'est prêt"
+      ? "Préparer ma journée : c'est prêt"
       : "Préparer ma journée";
 }
 
@@ -157,7 +158,9 @@ export function PrepareDay({ legs, ymd, slot }: { legs: readonly DriveLeg[]; ymd
         {state.status === "running" && (
           <span className="prep-bar" aria-hidden="true" style={{ width: `${state.percent}%` }} />
         )}
-        <span className="prep-label">{prepareLabel(state)}</span>
+        <span className="prep-label">
+          {state.status === "done" && state.complete && <Check className="ico" aria-hidden="true" />} {prepareLabel(state)}
+        </span>
       </button>
       <p className="muted small" role="status">
         {!online && state.status !== "done"

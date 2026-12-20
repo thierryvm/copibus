@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Pencil } from "lucide-react";
 import { FILMS, courseFront, findFilm, type DutyEntry } from "@copibus/core";
 import { type Correction, saveCorrection } from "./corrections.ts";
 
@@ -46,7 +47,7 @@ export function FixPanel({ versionId, index, sheet, fix }: { versionId: string; 
     <div className="fix">
       {fix && !editing && (
         <div className="fix-card" role="note">
-          <p className="fix-title">✎ Corrigé par toi</p>
+          <p className="fix-title"><Pencil className="ico" aria-hidden="true" /> Corrigé par toi</p>
           {fix.film !== undefined && (
             <p className="small">
               Girouette <strong>{fix.film}</strong>

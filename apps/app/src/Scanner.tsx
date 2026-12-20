@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, FileText, PenLine, Smartphone, X } from "lucide-react";
 import {
   DAY_CODES,
   dutyServices,
@@ -405,13 +406,13 @@ export default function Scanner() {
         <>
           <div className="scan-modes" role="tablist" aria-label="Que veux-tu scanner ?">
             <button type="button" role="tab" aria-selected={mode === "week"} className="scan-mode" onClick={() => setMode("week")}>
-              <span aria-hidden="true">🗓️</span> Ma semaine
+              <CalendarDays className="scan-mode-ico" aria-hidden="true" /> Ma semaine
             </button>
             <button type="button" role="tab" aria-selected={mode === "farde"} className="scan-mode" onClick={() => setMode("farde")}>
-              <span aria-hidden="true">📄</span> Feuille de farde
+              <FileText className="scan-mode-ico" aria-hidden="true" /> Feuille de farde
             </button>
             <button type="button" role="tab" aria-selected={mode === "planning"} className="scan-mode" onClick={() => setMode("planning")}>
-              <span aria-hidden="true">📱</span> Détail d'un jour
+              <Smartphone className="scan-mode-ico" aria-hidden="true" /> Détail d'un jour
             </button>
           </div>
           {mode === "week" ? (
@@ -427,7 +428,7 @@ export default function Scanner() {
                 <li>Copibus les lit sur ce téléphone (rien n'est envoyé) et te montre chaque jour : tu corriges si besoin, puis tu enregistres.</li>
               </ol>
               <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
-                ✍️ Ou saisir ma semaine à la main
+                <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
               </button>
             </div>
           ) : mode === "farde" ? (
@@ -471,16 +472,16 @@ export default function Scanner() {
                     <span className="scan-page-n">{i + 1}</span>
                     <span className="scan-page-actions">
                       <button type="button" className="btn btn-ghost" aria-label={`Monter la capture ${i + 1}`} disabled={i === 0} onClick={() => move(i, -1)}>
-                        ↑
+                        <ArrowUp className="ico" aria-hidden="true" />
                       </button>
                       <button type="button" className="btn btn-ghost" aria-label={`Descendre la capture ${i + 1}`} disabled={i === pages.length - 1} onClick={() => move(i, 1)}>
-                        ↓
+                        <ArrowDown className="ico" aria-hidden="true" />
                       </button>
                       <button type="button" className="btn btn-ghost" aria-label={`Retirer la capture ${i + 1}`} onClick={() => {
                           URL.revokeObjectURL(p.url);
                           setPages((cur) => cur.filter((x) => x.id !== p.id));
                         }}>
-                        ✕
+                        <X className="ico" aria-hidden="true" />
                       </button>
                     </span>
                   </li>
@@ -493,9 +494,11 @@ export default function Scanner() {
               </button>
             )}
             <p className="muted small" role="status">
-              {engine === "ready"
-                ? "✓ Moteur de lecture prêt sur ce téléphone."
-                : engine === "failed"
+              {engine === "ready" ? (
+                <>
+                  <Check className="ico ico-ok" aria-hidden="true" /> Moteur de lecture prêt sur ce téléphone.
+                </>
+              ) : engine === "failed"
                   ? "Moteur de lecture pas encore téléchargé : il le sera à la lecture (réseau nécessaire, mieux en wifi)."
                   : "Téléchargement du moteur de lecture en arrière-plan (environ 5 Mo, une seule fois)…"}
             </p>

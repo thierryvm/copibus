@@ -56,6 +56,8 @@ export function speechChunks(text: string): string[] {
 const MAX_QUEUED = 4;
 /** Nothing heard from the engine for this long while it claims to talk: it is stuck. */
 const STALL_MS = 30_000;
+/** A quiet engine for this long, with sentences still listed, has dropped their events. */
+const IDLE_GAP_MS = 1_500;
 /**
  * Utterances not yet finished. Kept referenced so the browser cannot collect
  * one mid-sentence (a known WebKit and Blink bug that silences the voice).
@@ -135,6 +137,9 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   };
   live.add(u);
   lastActivity = Date.now();
+  // After an interruption (a call, Siri) iOS can leave the engine paused:
+  // every later sentence then waited in silence.
+  if (synth.paused) synth.resume();
   synth.speak(u);
 }
 
@@ -222,7 +227,10 @@ export function sayNow(text: string, tone: Tone = "info"): void {
  */
 export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  if (synth && live.size > 0 && !synth.speaking && !synth.pending) {
+  // Between two sentences iOS briefly reports neither speaking nor pending:
+  // only a quiet engine for a moment means the sentences ended without events
+  // (otherwise the natural voice started over the phone's, which cut it).
+  if (synth && live.size > 0 && !synth.speaking && !synth.pending && now - lastActivity > IDLE_GAP_MS) {
     live.clear(); // ended without events
     setSpeaking(null);
   }

@@ -26,6 +26,8 @@ class FakeAudio {
   static hang = false;
   /** play() resolves, then the sound stops halfway without any event. */
   static stall = false;
+  /** play() resolves, then iOS pauses the element halfway (a call, Siri). */
+  static interrupt = false;
   src = "";
   duration = Number.NaN;
   currentTime = 0;
@@ -33,6 +35,8 @@ class FakeAudio {
   playbackRate = 1;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  onpause: (() => void) | null = null;
+  paused = 0;
   play(): Promise<void> {
     FakeAudio.played.push(this.src);
     if (FakeAudio.failPlay) return Promise.reject(new Error("blocked"));
@@ -43,11 +47,24 @@ class FakeAudio {
       setTimeout(() => this.onloadedmetadata?.(), 0);
       return Promise.resolve();
     }
-    // A real element ends well after play() has resolved.
-    setTimeout(() => this.onended?.(), 0);
+    if (FakeAudio.interrupt) {
+      this.duration = 2;
+      this.currentTime = 0.8;
+      setTimeout(() => this.onpause?.(), 0);
+      return Promise.resolve();
+    }
+    // A real element ends well after play() has resolved, and fires "pause" just before "ended".
+    setTimeout(() => {
+      this.duration = 1;
+      this.currentTime = 1;
+      this.onpause?.();
+      this.onended?.();
+    }, 0);
     return Promise.resolve();
   }
-  pause(): void {}
+  pause(): void {
+    this.paused++;
+  }
   removeAttribute(): void {
     this.src = "";
   }
@@ -66,6 +83,7 @@ beforeEach(() => {
   FakeAudio.failPlay = false;
   FakeAudio.hang = false;
   FakeAudio.stall = false;
+  FakeAudio.interrupt = false;
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("fetch", fetchMock);
@@ -249,5 +267,27 @@ describe("cloudSay", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("hands the line to the phone voice at once when iOS pauses the clip halfway", async () => {
+    FakeAudio.interrupt = true;
+    const a = line();
+    const b = line();
+    cloudSay("Un", a);
+    cloudSay("Deux", b);
+    await vi.waitFor(() => expect(a.fallback).toHaveBeenCalledTimes(1));
+    // No watchdog wait: the cut line and the next one are said by the phone's voice.
+    expect(b.fallback).toHaveBeenCalledTimes(1);
+    expect(cloudPending()).toBe(0);
+  });
+
+  it("takes the pause at the natural end of a clip as the end, not a cut", async () => {
+    const a = line();
+    const b = line();
+    cloudSay("Un", a);
+    cloudSay("Deux", b);
+    await vi.waitFor(() => expect(b.onDone).toHaveBeenCalledTimes(1));
+    expect(a.fallback).not.toHaveBeenCalled();
+    expect(b.fallback).not.toHaveBeenCalled();
   });
 });

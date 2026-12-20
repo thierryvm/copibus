@@ -92,6 +92,7 @@ import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
 import { warmVoice } from "./cloudVoice.ts";
+import { GPS_LOST_TIMING, OFF_ROUTE_TIMING, OPEN_LATCH, stepLatch, type Latch } from "./voiceLatch.ts";
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
@@ -830,16 +831,14 @@ export default function Drive({
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
   // Off the route, no stop is announced: the driver hears once that the bus left it.
-  const offRouteSaidRef = useRef(false);
+  // Said only once it lasts a few seconds, and again only after the bus was back
+  // on its route a while: a flickering fix cut Ève's sentences (2026-12-20).
+  const offRouteLatch = useRef<Latch>(OPEN_LATCH);
   useEffect(() => {
-    if (!offRoute) {
-      offRouteSaidRef.current = false;
-      return;
-    }
-    if (offRouteSaidRef.current || muteRef.current || inDetour) return;
-    offRouteSaidRef.current = true;
-    sayNow("Hors itinéraire.", "alerte");
-  }, [offRoute, inDetour]);
+    const r = stepLatch(offRouteLatch.current, offRoute && !inDetour, nowMs, OFF_ROUTE_TIMING);
+    offRouteLatch.current = r.latch;
+    if (r.announce && !muteRef.current) sayNow("Hors itinéraire.", "alerte");
+  }, [offRoute, inDetour, nowMs]);
   // On the way to the first stop: said once per course, after the step itself.
   const joinSaidRef = useRef(-1);
   useEffect(() => {
@@ -849,16 +848,17 @@ export default function Drive({
   // A GPS that turns vague or freezes after it had placed the bus: Ève says once
   // that she stops calling stops and turns, rather than call them wrong.
   const lost = !sim && !otherDay && manual === null && (step?.kind === "course" || step?.kind === "transfer") && fix !== null && fix.step === idx && (rough || stale);
-  const lostSaidRef = useRef(false);
+  // Queued, never cutting: a fix vague for a few seconds (trees, a valley, a long
+  // stop) used to cut whatever Ève was saying, again and again (2026-12-20).
+  const lostLatch = useRef<Latch>(OPEN_LATCH);
+  const lostPending = useRef(false);
   useEffect(() => {
-    if (!lost) {
-      lostSaidRef.current = false;
-      return;
-    }
-    if (lostSaidRef.current || muteRef.current || trackRef.current?.step !== idx) return;
-    lostSaidRef.current = true;
-    sayNow("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.");
-  }, [lost, idx]);
+    const r = stepLatch(lostLatch.current, lost && trackRef.current?.step === idx, nowMs, GPS_LOST_TIMING);
+    lostLatch.current = r.latch;
+    if (r.announce) lostPending.current = true;
+    if (!lost) lostPending.current = false;
+    if (lostPending.current && !muteRef.current && say("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.")) lostPending.current = false;
+  }, [lost, idx, nowMs]);
   // Off the route for a while (service changed, detour, day over): offer to switch course in one tap.
   const [offSince, setOffSince] = useState<number | null>(null);
   if (offRoute && offSince === null) setOffSince(nowMs);

@@ -62,3 +62,10 @@ Supposé, non vérifié :
   - tester le gabarit d'un bus TEC ;
   - chiffrer l'hébergement.
 - La 727 n'a pas été testée.
+
+## Suite du 20/12/2026 : gabarit du bus et tracé dessiné
+
+- Constat : les scripts demandaient `costing: "bus"` sans gabarit. D'après la [référence de l'API route de Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/), le bus prend alors la taille d'une voiture (1,9 m de haut, 1,6 m de large, 2,7 m de long, 0,8 t).
+- Décision : toute requête Valhalla passe le gabarit `BUS_DIMENSIONS` (`packages/core/src/busProfile.ts`) : 3,3 m, 2,55 m, 12 m, 19 t, à confirmer avec le modèle des bus du dépôt.
+- Effet mesuré sur les tuiles OpenStreetMap du PC (25/11) : aucune consigne de course ne change ; un seul trajet à vide change (Chênée Pont → Guillemins quai D, qui évite désormais le tunnel sous la Dérivation : à confirmer sur place).
+- La carte dessine désormais le tracé recalé sur les rues (`road.ts`), posé sur le tracé TEC : là où il s'écarte de plus de 25 m, le tracé TEC est dessiné à sa place. Le suivi GPS, les arrêts et les consignes restent sur le tracé TEC.

@@ -199,3 +199,6 @@ export { chatLine, chatMoment, PRESENCES, SMILE_CHANCES, QUIET_BEFORE_CHAT_S, LA
 export type { Presence, ChatMoment, ChatInput } from "./eveTalk.ts";
 export { routeRevisits, nextStretchEnd, splitRoute } from "./routeStretch.ts";
 export type { Revisit, RouteParts } from "./routeStretch.ts";
+export { blendRoad, simplifyRoad, splitRoad, roadSteps, roadFromFile, roadLength, encodePolyline, ROAD_MAX_OFF_M } from "./road.ts";
+export type { Road, RoadFile } from "./road.ts";
+export { BUS_DIMENSIONS, BUS_COSTING_OPTIONS } from "./busProfile.ts";

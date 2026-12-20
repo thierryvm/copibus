@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   busFollowing,
-  decodePolyline,
   displayStopName,
   feedCovers,
   formatClock,
@@ -15,7 +14,9 @@ import {
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { secondsSinceMidnight } from "./clock.ts";
-import { formatYmd, useNetwork } from "./data.ts";
+import { courseLeg } from "./courseLeg.ts";
+import { REGION, formatYmd, useDuties, useNetwork } from "./data.ts";
+import { normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
 import { useToday } from "./useToday.ts";
 
 const Drive = lazy(() => import("./Drive.tsx"));
@@ -62,19 +63,7 @@ function writeSaved(saved: Saved): void {
 
 /** A departure as a course of the driving screen: route, stops and times straight from the TEC timetable. */
 export function freeLeg(d: FreeDeparture): DriveLeg {
-  const first = d.trip.times[0];
-  const last = d.trip.times.at(-1);
-  const pattern = d.pkg.patterns[d.trip.pattern];
-  const course = freeCourseName(d);
-  return {
-    course,
-    title: `${first ? formatClock(first.departure) : ""} ${course} ${first ? displayStopName(first.stop.name) : ""} → ${last ? displayStopName(last.stop.name) : ""}`.trim(),
-    line: pattern ? decodePolyline(pattern.shape) : [],
-    stops: d.trip.times,
-    route: { shortName: d.pkg.route.short_name, color: d.pkg.route.color, textColor: d.pkg.route.text_color },
-    headsign: freeDestination(d),
-    turns: { routeId: d.pkg.route.id, pattern: d.trip.pattern },
-  };
+  return courseLeg(freeCourseName(d), d, { headsign: freeDestination(d) });
 }
 
 /** "13:10" from seconds; the time field wants HH:MM. */
@@ -167,6 +156,9 @@ export function FreeCourse() {
   const [time, setTime] = useState(() => hhmm(secondsSinceMidnight(ymd, Date.now())));
   const [driving, setDriving] = useState<{ legs: DriveLeg[]; name: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(ymd));
+  const { duties } = useDuties();
+  const [code, setCode] = useState("");
+  const [codeMiss, setCodeMiss] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -189,6 +181,26 @@ export function FreeCourse() {
     setDriving({ legs: list.map(freeLeg), name });
   };
 
+  // The PFE vehicle code: the depot's sheets say which courses it drives today.
+  const loadCode = () => {
+    const wanted = normalizeVehicleCode(code);
+    if (!wanted || network.state !== "ok" || duties.state !== "ok") return;
+    const all = vehicleCourses(duties.versions, wanted, ymd, network, REGION, feedCovers(network.source, ymd));
+    const left = vehicleCoursesFrom(all, secondsSinceMidnight(ymd, Date.now()));
+    if (left.length === 0) {
+      setCodeMiss(all.length === 0 ? wanted : `${wanted}-done`);
+      sayNow(vehicleSentence(wanted, undefined));
+      return;
+    }
+    setCodeMiss(null);
+    const record = { ymd, trips: left.map((c) => c.tripId) };
+    writeSaved(record);
+    setSaved(record);
+    // Speaking inside the tap unlocks speech on iOS for the whole drive.
+    sayNow(vehicleSentence(wanted, left[0]));
+    setDriving({ legs: left.map((c) => c.leg), name: `véhicule ${wanted}` });
+  };
+
   // The last free drive of the day, rebuilt from the timetable.
   const resume = useMemo(() => {
     if (!saved || packages.length === 0) return null;
@@ -204,8 +216,8 @@ export function FreeCourse() {
       </a>
       <h1 id="free-title">Rouler une autre course</h1>
       <p className="muted">
-        On t'a changé de service, ou donné une course à couvrir ? Choisis la ligne et l'heure, touche le départ : Ève te guide avec les
-        arrêts et l'horaire TEC du jour. Ton planning ne change pas.
+        On t'a changé de service ? Tape le code véhicule du PFE, ou choisis une ligne et une heure : Ève te guide avec l'horaire TEC du
+        jour. Ton planning ne change pas.
       </p>
 
       {network.state === "loading" && <p className="muted" role="status">Chargement des horaires TEC…</p>}
@@ -225,6 +237,32 @@ export function FreeCourse() {
 
       {network.state === "ok" && (
         <>
+          <form
+            className="card free-code"
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadCode();
+            }}
+          >
+            <label className="free-field">
+              <span>
+                <strong>Code véhicule</strong> <span className="muted small">(celui que tu tapes dans le PFE, ex. 505048)</span>
+              </span>
+              <input inputMode="numeric" autoComplete="off" value={code} placeholder="505048" onChange={(e) => setCode(e.target.value)} />
+            </label>
+            <button type="submit" className="btn btn-big btn-go" disabled={!normalizeVehicleCode(code) || duties.state !== "ok"}>
+              Guider ce véhicule à partir de maintenant
+            </button>
+            {codeMiss !== null && (
+              <p className="muted small" role="status">
+                {codeMiss.endsWith("-done")
+                  ? `Plus aucune course pour le véhicule ${codeMiss.replace("-done", "")} aujourd'hui.`
+                  : `Copibus ne connaît pas le véhicule ${codeMiss} aujourd'hui (aucune feuille de dépôt du jour ne l'a). Choisis la course ci-dessous.`}
+              </p>
+            )}
+            <p className="muted small">Pour aujourd'hui seulement : ton planning et ton service prévu ne changent pas.</p>
+          </form>
+          <h2 className="eyebrow eyebrow-plain">Ou une course au choix</h2>
           {resume && (
             <button type="button" className="btn btn-big free-resume" onClick={() => go(resume)}>
               Reprendre : {resume.map((d) => `${formatClock(d.departure)} ${freeCourseName(d)}`).join(", ")}

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import { ArrowRightLeft, Check } from "lucide-react";
+import { ArrowRightLeft, Check, Play } from "lucide-react";
 import {
   dutyServices,
   isoWeekdayOfYmd,
@@ -455,7 +455,7 @@ export function DiscoverLink() {
   return (
     <a className="discover-link" href="#/discover">
       <span className="discover-link-play" aria-hidden="true">
-        ▶
+        <Play className="ico" />
       </span>
       <span className="discover-link-text">
         <strong>Visionner un parcours</strong>

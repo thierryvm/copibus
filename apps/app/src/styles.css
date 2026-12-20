@@ -360,6 +360,7 @@ h2, h3 { font-family: var(--font-display); }
   display: grid; place-items: center; font-size: 1.7rem; font-weight: 800;
 }
 .drive-badge-empty { background: var(--surface-2); color: var(--muted); }
+.drive-badge-empty .ico { width: 30px; height: 30px; }
 .drive-head { flex: 1; min-width: 0; }
 .drive-head p { margin: 0; }
 .drive-mode { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -381,10 +382,21 @@ h2, h3 { font-family: var(--font-display); }
 .gps-sim { color: var(--warn); }
 .gps-rough { color: var(--warn); font-weight: 700; }
 
-.drive-map { position: relative; margin: 8px 12px 0; border-radius: var(--radius); overflow: hidden; background: var(--surface); min-height: 0; }
+.drive-map { position: relative; margin: 8px 12px 0; border-radius: var(--radius); overflow: hidden; background: var(--bg-drive); min-height: 0; isolation: isolate; }
+/* Until the style is drawn the canvas stays hidden: no light flash in a dark cabin. */
+.drive-map .drive-map-canvas.is-loading { visibility: hidden; }
+.drive-map-cover {
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center;
+  background: var(--bg-drive);
+}
+.drive-map-cover p { margin: 0; }
+.drive-map-cover-title .ico { width: 1.1em; height: 1.1em; vertical-align: -0.18em; margin-right: 6px; }
+.drive-map-cover-title { font-size: 1.3rem; line-height: 1.25; font-weight: 800; color: var(--text); }
+.drive-map-cover-help { color: var(--muted); font-size: 1rem; }
+.drive-map-retry { min-height: 56px; min-width: 160px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 /* Higher specificity than maplibre-gl.css (.maplibregl-map { position: relative }), which loads later with the lazy chunk. */
 .drive-map .drive-map-canvas { position: absolute; inset: 0; }
-.drive-map-msg { position: absolute; inset: auto 12px 12px; margin: 0; padding: 12px; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
 .drive-off {
   position: absolute; top: 12px; left: 12px; right: 12px; margin: 0; padding: 10px 14px;
   border-radius: 12px; background: var(--warn); color: #1a1200; font-weight: 800; font-size: 1.1rem; text-align: center;
@@ -414,7 +426,10 @@ h2, h3 { font-family: var(--font-display); }
 .drive-next p { margin: 0; }
 .drive-label { grid-column: 1 / -1; font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .drive-stop { font-size: 1.7rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-.drive-time { font-size: 1.7rem; color: var(--warn); }
+.drive-time { font-size: 1.7rem; color: var(--text); }
+/* Orange is kept for a bus off its time, with a clock icon so the colour is never the only sign. */
+.drive-time.is-off { color: var(--warn); }
+.drive-time-ico { width: 0.8em; height: 0.8em; margin-right: 6px; vertical-align: -0.05em; }
 .drive-dist { color: var(--text); font-variant-numeric: tabular-nums; }
 .drive-eve { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #1a2538; }
 .drive-eve-face {
@@ -463,8 +478,14 @@ h2, h3 { font-family: var(--font-display); }
   position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 112px);
   display: grid; gap: 10px; padding: 14px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+  z-index: 3; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 128px);
+  overflow-y: auto; overscroll-behavior: contain;
 }
 .drive-menu .btn { min-height: 60px; font-size: 1.1rem; }
+.drive-menu-group { display: grid; gap: 6px; }
+.drive-menu-label { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.drive-menu .seg { margin: 0; }
+.drive-menu .seg button { min-height: 60px; font-size: 1.1rem; }
 
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .btn-go { min-height: 72px; font-size: 1.4rem; font-weight: 800; }
@@ -701,6 +722,7 @@ h2, h3 { font-family: var(--font-display); }
 .me-voice-download { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
 .me-voice-progress { display: block; width: 100%; height: 10px; accent-color: var(--accent); }
 .me-voice-owner { flex: 1 1 100%; }
+.me-voice-owner summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .me-voice-owner form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .me-voice-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .me-voice .muted { flex: 1 1 100%; }
@@ -711,6 +733,7 @@ h2, h3 { font-family: var(--font-display); }
 .toggle-row:active .toggle-track { transform: scale(0.94); }
 @media (prefers-reduced-motion: reduce) { .toggle-row:active .toggle-track { transform: none; opacity: 0.7; } }
 .toggle-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.toggle-static { cursor: default; min-height: 0; padding-top: 12px; }
 .toggle-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .toggle-label { font-weight: 600; }
 .toggle-help { font-size: 0.85rem; color: var(--muted); line-height: 1.35; }
@@ -862,7 +885,7 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .scan-mode[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--badge); }
 .scan-row.is-check { border-color: var(--warn); }
 .farde-fix { margin-top: 6px; }
-.farde-fix summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.farde-fix summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .farde-fix .scan-fields { margin-top: 6px; }
 .farde-remove { margin-top: 8px; width: 100%; min-height: 44px; }
 .scan-review .me-card { display: grid; gap: 12px; }
@@ -916,7 +939,7 @@ a.btn-big { display: flex; }
 .fix-undo { width: 100%; }
 
 /* Account, vault and privacy screens (ADR 0014). */
-.back-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; font-weight: 600; margin-bottom: 4px; }
+.back-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding-right: 12px; color: var(--accent); text-decoration: none; font-weight: 600; margin-bottom: 4px; }
 .me-links { display: grid; gap: 8px; margin: 12px 0 4px; }
 .me-link { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--text); min-height: 56px; justify-content: center; position: relative; padding-right: 40px; }
 .me-link::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.5rem; }
@@ -934,6 +957,7 @@ a.btn-big { display: flex; }
 .or { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 2px 0 0; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .seg button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; }
+.seg-3 { grid-template-columns: 1fr 1fr 1fr; }
 .seg button.is-on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
 .strength-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 4px; }
 .strength-bar span { height: 6px; border-radius: 3px; background: var(--badge); }
@@ -960,7 +984,7 @@ a.btn-big { display: flex; }
 .chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 0.9rem; }
 .chip.is-on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
 .vault-input { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; }
-.vault-settings summary, .privacy-part summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.vault-settings summary, .privacy-part summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .vault-sync { margin-top: 12px; }
 .vault-sync.is-ok { color: var(--ok); }
 .vault-sync.is-muted { color: var(--muted); }
@@ -1087,14 +1111,15 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 /* Screens arrive softly; their blocks follow one after the other. */
 @keyframes cb-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes cb-fade { from { opacity: 0; } to { opacity: 1; } }
-.content > section > * { animation: cb-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+/* backwards, not both: a kept end transform would trap position: fixed children (the driving screen) inside the card. */
+.content > section > * { animation: cb-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 .content > section > :nth-child(2) { animation-delay: 40ms; }
 .content > section > :nth-child(3) { animation-delay: 80ms; }
 .content > section > :nth-child(4) { animation-delay: 120ms; }
 .content > section > :nth-child(5) { animation-delay: 160ms; }
 .content > section > :nth-child(n + 6) { animation-delay: 200ms; }
 .content > section > dialog, .content > section > .drive { animation: none; }
-.week > li, .me-links > *, .steps > li { animation: cb-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.week > li, .me-links > *, .steps > li { animation: cb-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 .week > li:nth-child(2), .me-links > :nth-child(2), .steps > li:nth-child(2) { animation-delay: 30ms; }
 .week > li:nth-child(3), .me-links > :nth-child(3), .steps > li:nth-child(3) { animation-delay: 60ms; }
 .week > li:nth-child(4), .me-links > :nth-child(4), .steps > li:nth-child(4) { animation-delay: 90ms; }
@@ -1103,7 +1128,7 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 
 /* A step opens like a drawer instead of jumping. */
 .step { transition: border-color 200ms ease-out, background-color 200ms ease-out; }
-.step.is-open .step-body { animation: cb-rise 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.step.is-open .step-body { animation: cb-rise 240ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 
 /* Bottom sheets slide up over a fading backdrop; the offline note slides in. */
 @keyframes cb-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }

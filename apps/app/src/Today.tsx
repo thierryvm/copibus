@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Pencil, TriangleAlert } from "lucide-react";
+import { Pencil, Play, TriangleAlert } from "lucide-react";
 import {
   connectionLabel,
   connectionRoleLabel,
@@ -600,7 +600,7 @@ export function DutySheet({
                 setDriving("sim");
               }}
             >
-              ▶ Visionner le parcours
+              <Play className="ico" aria-hidden="true" /> Visionner le parcours
             </button>
           )}
           {discover && (
@@ -629,7 +629,7 @@ export function DutySheet({
                 setDriving("sim");
               }}
             >
-              ▶ Visionner le parcours (simulation)
+              <Play className="ico" aria-hidden="true" /> Visionner le parcours (simulation)
             </button>
           )}
           {!discover && (

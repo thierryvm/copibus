@@ -9,7 +9,9 @@ import { planningIcs } from "./calendarExport.ts";
 import { HoursCard } from "./Hours.tsx";
 import { dayHours } from "./hours.ts";
 import { cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
-import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
+import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
+import { useMapTheme } from "./mapTheme.ts";
+import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import {
   DUTIES_KEY,
   MAX_FILE_BYTES,
@@ -441,7 +443,7 @@ export function Me() {
   useStorageChanges(PREPARED_PREFIX);
   const network = useNetwork();
   const [everyStop, setEveryStop] = useFlag(EVERY_STOP_KEY);
-  const [night, setNight] = useFlag(NIGHT_KEY);
+  const [mapTheme, setMapTheme] = useMapTheme();
   const [autoPrepare, setAutoPrepare] = useFlag(AUTO_PREPARE_KEY);
   const [fromSprimont, setFromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
   const [storageError, setStorageError] = useState(false);
@@ -500,7 +502,13 @@ export function Me() {
                 on={everyStop}
                 onChange={setEveryStop}
               />
-              <Toggle label="Carte de nuit" help="Carte plus sombre en mode conduite." on={night} onChange={setNight} />
+              <div className="toggle-row toggle-static">
+                <span className="toggle-text">
+                  <span className="toggle-label">Carte en conduite</span>
+                  <span className="toggle-help">Auto : sombre du coucher au lever du soleil, pour ne pas être ébloui.</span>
+                </span>
+              </div>
+              <MapThemeChoice value={mapTheme} onChange={setMapTheme} />
               {synth ? (
                 <VoiceCard />
               ) : (

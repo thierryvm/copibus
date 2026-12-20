@@ -11,7 +11,7 @@
  * rests a minute so a dead link costs no delay.
  */
 import { readOwnerCode, readVoiceChoice } from "./settings.ts";
-import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
+import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperLoaded, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
 
 export const CLOUD_PREFIX = "azure:";
 export const DEFAULT_CLOUD_VOICE = "fr-BE-CharlineNeural";
@@ -318,6 +318,14 @@ export function cloudSay(text: string, line: CloudLine, now: number = Date.now()
   const voice = naturalVoice(readVoiceChoice().voice);
   const said = text.trim();
   if (!voice || said === "" || said.length > CLOUD_MAX_TEXT || !canPlay(now, voice.kind === "azure")) return false;
+  if (voice.kind === "piper" && !piperLoaded(voice.voice)) {
+    // Not loaded yet (first line, or the voice was just changed): the phone's
+    // voice says this one at once, Piper takes the next ones. Waiting here
+    // made the deadline fail and the natural voice rest a whole minute, so a
+    // new choice was never heard (Thierry, 2026-12-20).
+    warmPiper(voice.voice);
+    return false;
+  }
   queue.push({ ...line, clip: fetchClip(said, voice, line.rate), paced: voice.kind === "piper" });
   if (!current) void playNext();
   return true;

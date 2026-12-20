@@ -87,6 +87,11 @@ self.onmessage = async (event: MessageEvent<PiperRequest>) => {
       post({ type: "ok", id: msg.id });
     } else if (msg.type === "model") {
       if (!sessions.has(msg.model)) {
+        // One model at a time: two would not fit in a phone's memory.
+        for (const [name, s] of sessions) {
+          sessions.delete(name);
+          void s.session.release().catch(() => {});
+        }
         const session = await ort.InferenceSession.create(new Uint8Array(msg.onnx), { executionProviders: ["wasm"] });
         sessions.set(msg.model, { session, config: JSON.parse(msg.config) as ModelConfig });
       }

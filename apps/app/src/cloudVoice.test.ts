@@ -121,6 +121,18 @@ describe("naturalVoice", () => {
 });
 
 describe("cloudSay", () => {
+  it("lets the phone voice speak at once while a chosen Piper voice is not loaded", () => {
+    storage.removeItem(OWNER_CODE_KEY);
+    storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
+    storage.setItem(VOICE_KEY, "piper:jessica");
+    const l = line();
+    // No waiting on a load of several seconds, and no minute of rest after it.
+    expect(cloudSay("Arrêt suivant", l)).toBe(false);
+    expect(cloudPending()).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(l.fallback).not.toHaveBeenCalled();
+  });
+
   it("fetches the line from /api/tts and plays it", async () => {
     const l = line();
     expect(cloudSay("Bonjour Thierry", l)).toBe(true);

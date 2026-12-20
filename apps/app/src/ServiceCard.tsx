@@ -260,7 +260,7 @@ export function optionHint(
   planned: string | null,
   special?: SpecialDaySheet,
 ): string {
-  const mine = planned === service ? "planning · " : "";
+  const mine = planned === service ? "ton planning · " : "";
   if (day === null || day.status !== "known") return `${mine}jour inconnu`;
   const onDay = versionsOnDay(versions, service, ymd, day, special);
   const only = onDay[0];

@@ -112,8 +112,10 @@ type ShotStep =
  * planning" list, read on the phone (nothing leaves it), checked by the
  * driver, then saved with its history. A link stays possible below.
  */
-function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly onSaved: (last: string) => void }) {
+function PlanningUpdate({ today, onSaved, startOpen }: { readonly today: string; readonly onSaved: (last: string) => void; readonly startOpen: boolean }) {
   const [step, setStep] = useState<ShotStep>({ name: "idle" });
+  // The how-to is for an empty week; once the planning is in, it waits behind one button.
+  const [open, setOpen] = useState(startOpen);
   const [text, setText] = useState("");
   const [linkResult, setLinkResult] = useState<PlanningImport | "clipboard" | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -166,6 +168,15 @@ function PlanningUpdate({ today, onSaved }: { readonly today: string; readonly o
       setLinkResult("clipboard");
     }
   };
+
+  if (!open) {
+    return (
+      <button type="button" className="card plan-update-open" onClick={() => setOpen(true)}>
+        <span className="plan-update-open-title">📷 Mettre à jour mon planning</span>
+        <span className="muted small">Une capture de « Mon planning » suffit</span>
+      </button>
+    );
+  }
 
   return (
     <section className="card plan-update" aria-label="Mettre à jour mon planning">
@@ -261,6 +272,7 @@ export function Week() {
   const days = weekDays(shiftYmd(today, offset * 7)).map((ymd) => describeDay(ymd, duties, network));
   const first = days[0]?.ymd ?? today;
   const last = days.at(-1)?.ymd ?? today;
+  const planned = days.some((d) => d.service !== null || d.offCode !== null);
 
   return (
     <section aria-labelledby="week-title">
@@ -287,10 +299,6 @@ export function Week() {
           Revenir à cette semaine
         </button>
       )}
-      <DiscoverLink />
-      <p className="muted small week-help">
-        Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
-      </p>
       {imported !== null && (
         <div className="card note" role="status">
           <p>
@@ -299,7 +307,6 @@ export function Week() {
           </p>
         </div>
       )}
-      <PlanningUpdate today={toServiceDate(now)} onSaved={(last) => setOffset(weeksBetween(today, last))} />
       {storageError && (
         <div className="card alert" role="alert">
           <p>
@@ -356,6 +363,11 @@ export function Week() {
           );
         })}
       </ul>
+      <p className="muted small week-help">
+        Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
+      </p>
+      <PlanningUpdate today={toServiceDate(now)} startOpen={!planned} onSaved={(last) => setOffset(weeksBetween(today, last))} />
+      <DiscoverLink />
       {network.state === "ok" && (
         <p className="muted week-source">
           Horaires TEC version {network.source.feed_version}, valables du {shortDate.format(ymdToDate(network.source.feed_start))} au{" "}

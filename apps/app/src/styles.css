@@ -981,6 +981,130 @@ details.me-card:not([open]) { gap: 0; }
 .free-lines .line-chip { flex: 0 0 auto; width: auto; min-width: 64px; min-height: 52px; justify-content: center; }
 .drive-switch { position: absolute; left: 12px; bottom: 12px; z-index: 1; min-height: 52px; max-width: calc(100% - 140px); text-decoration: none; display: inline-flex; align-items: center; }
 
+/* Short note that floats above the tab bar and leaves by itself (offline ready). */
+.toast {
+  position: fixed; z-index: 30; left: 20px; right: 20px; margin: 0 auto; width: fit-content;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 48px);
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 8px 10px 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font-size: 0.95rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+.toast-close {
+  min-width: 44px; min-height: 44px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--sub); font-size: 1.4rem; cursor: pointer;
+}
+
+/* Planning update folded behind one button once the week is filled. */
+.plan-update-open {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  margin: 16px 0 12px; padding: 16px 18px; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit;
+}
+.plan-update-open-title { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--accent); }
+
+/* Confirmation sheet (Confirm.tsx): Copibus's own, never the browser's grey window. */
+.confirm-sheet h2 { margin: 0; font-size: 1.3rem; }
+.confirm-sheet p { margin: 0; line-height: 1.5; }
+.confirm-actions { display: grid; gap: 10px; margin-top: 6px; }
+.btn-danger { background: var(--danger); color: var(--accent-ink); }
+
+/* Wordmark as on the validated banner: italic, light-to-deep blue. */
+.brand {
+  font-style: italic; font-size: 1.35rem; letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #b8f1ff 0%, #3fd8ff 45%, #2f7bff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+/* Step head: kind, then the line badge and course number. */
+.step-kind { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.step-course { display: inline-flex; align-items: center; gap: 6px; }
+.step-course .line-badge { min-width: 0; padding: 1px 7px; font-size: 0.8rem; }
+.step-course-num { font-family: var(--font-display); font-weight: 700; font-size: 0.85rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+
+/* ---------- Finish pass (audit, lot « rendu pro ») ---------- */
+
+/* One vertical rhythm for every screen: blocks never touch, never drift apart. */
+.content > section { display: flex; flex-direction: column; gap: 16px; }
+.content > section > * { margin-block: 0; }
+.content > section > .me-title { margin-top: 10px; margin-bottom: -6px; }
+.content > section > .back-link,
+.content > section > .link-btn { align-self: flex-start; }
+.content > section > h1 + p.muted { margin-top: -6px; }
+
+/* Cards: a hair of depth, a soft edge light, and a press that answers the finger. */
+.card { box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -16px rgb(0 0 0 / 0.8); }
+a.card, button.card, .discover-link, .wk-day, .me-link {
+  transition: transform 140ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, box-shadow 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+a.card:active, button.card:active, .discover-link:active, .wk-day:active { transform: scale(0.985); }
+@media (hover: hover) {
+  a.card:hover, button.card:hover, .me-link:hover, .wk-day:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .discover-link:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+}
+.discover-link { box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--accent) 70%, transparent); }
+.discover-link-play { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent); }
+
+/* Primary buttons: a light sheen and a glow, so the next action reads first. */
+.btn:not(.btn-ghost):not(.btn-danger) {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 55%);
+  box-shadow: 0 8px 22px -12px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+.btn-ghost:active { background: var(--surface-2); }
+
+/* Screens arrive softly; their blocks follow one after the other. */
+@keyframes cb-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cb-fade { from { opacity: 0; } to { opacity: 1; } }
+.content > section > * { animation: cb-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.content > section > :nth-child(2) { animation-delay: 40ms; }
+.content > section > :nth-child(3) { animation-delay: 80ms; }
+.content > section > :nth-child(4) { animation-delay: 120ms; }
+.content > section > :nth-child(5) { animation-delay: 160ms; }
+.content > section > :nth-child(n + 6) { animation-delay: 200ms; }
+.content > section > dialog, .content > section > .drive { animation: none; }
+.week > li, .me-links > *, .steps > li { animation: cb-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.week > li:nth-child(2), .me-links > :nth-child(2), .steps > li:nth-child(2) { animation-delay: 30ms; }
+.week > li:nth-child(3), .me-links > :nth-child(3), .steps > li:nth-child(3) { animation-delay: 60ms; }
+.week > li:nth-child(4), .me-links > :nth-child(4), .steps > li:nth-child(4) { animation-delay: 90ms; }
+.week > li:nth-child(5), .me-links > :nth-child(5), .steps > li:nth-child(5) { animation-delay: 120ms; }
+.week > li:nth-child(n + 6), .me-links > :nth-child(n + 6), .steps > li:nth-child(n + 6) { animation-delay: 150ms; }
+
+/* A step opens like a drawer instead of jumping. */
+.step { transition: border-color 200ms ease-out, background-color 200ms ease-out; }
+.step.is-open .step-body { animation: cb-rise 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Bottom sheets slide up over a fading backdrop; the offline note slides in. */
+@keyframes cb-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet[open] { animation: cb-sheet 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.sheet[open]::backdrop { animation: cb-fade 240ms ease-out both; }
+.toast { animation: cb-rise 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Tab bar: the current tab sits on a soft light, and the light moves with it. */
+.tab { position: relative; transition: color 180ms ease-out, transform 120ms ease-out; }
+.tab::before {
+  content: ""; position: absolute; top: 6px; left: 50%; width: 44px; height: 30px; translate: -50% 0;
+  border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: 0; scale: 0.6; transition: opacity 200ms ease-out, scale 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tab[aria-current="page"]::before { opacity: 1; scale: 1; }
+.tab svg { position: relative; }
+
+/* Today's day in the week list carries a soft accent glow. */
+.wk-day.is-today { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 10px 26px -16px color-mix(in srgb, var(--accent) 80%, transparent); }
+
+/* Header: a hairline appears once the page scrolls under it. */
+.topbar { border-bottom: 1px solid transparent; transition: border-color 200ms ease-out; }
+@supports (animation-timeline: scroll()) {
+  @keyframes cb-hair { to { border-bottom-color: var(--line); } }
+  .topbar { animation: cb-hair linear both; animation-timeline: scroll(); animation-range: 0 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content > section > *, .week > li, .me-links > *, .steps > li, .step.is-open .step-body, .sheet[open], .sheet[open]::backdrop, .toast { animation: none !important; }
+  a.card:active, button.card:active, .discover-link:active, .wk-day:active { transform: none; }
+}
+
 /* Moi: Ève's six moods, each alive, with when it shows. */
 .eve-moods { margin-bottom: 14px; }
 .eve-moods-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

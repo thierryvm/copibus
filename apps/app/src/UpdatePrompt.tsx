@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 import { browserUpdateWatchEnv, createUpdateWatcher } from "./updateWatch.ts";
+
+const OFFLINE_NOTE_MS = 5000;
 
 // One watch for the whole app: the registration callback can fire again.
 const updates = createUpdateWatcher(browserUpdateWatchEnv);
@@ -17,6 +20,13 @@ export function UpdatePrompt() {
     },
   });
 
+  // Good news, not a task: a small note that leaves by itself instead of a banner on top of the day.
+  useEffect(() => {
+    if (!offlineReady) return;
+    const timer = window.setTimeout(() => setOfflineReady(false), OFFLINE_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [offlineReady, setOfflineReady]);
+
   if (needRefresh) {
     return (
       <div className="banner" role="status">
@@ -32,10 +42,10 @@ export function UpdatePrompt() {
   }
   if (offlineReady) {
     return (
-      <div className="banner" role="status">
-        <span>Copibus fonctionne maintenant hors ligne.</span>
-        <button type="button" className="btn btn-ghost" onClick={() => setOfflineReady(false)}>
-          OK
+      <div className="toast" role="status">
+        <span>Prêt à marcher sans réseau.</span>
+        <button type="button" className="toast-close" aria-label="Fermer" onClick={() => setOfflineReady(false)}>
+          ×
         </button>
       </div>
     );

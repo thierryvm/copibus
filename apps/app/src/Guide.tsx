@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { useFlag } from "./settings.ts";
+import { Illustration } from "./Illustration.tsx";
 
 /**
  * Step-by-step guide in Moi, for drivers who open Copibus for the first time.
@@ -152,6 +153,7 @@ export function GuideCard() {
           <span className="step-chevron" />
         </span>
       </summary>
+      <Illustration name="guide" />
       <p className="muted small">Pas à pas, dans l'ordre. Touche une étape pour la voir ; coche-la quand c'est fait.</p>
       <ol className="guide-steps" role="list">
         {GUIDE.map((s, i) => (

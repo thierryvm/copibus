@@ -10,6 +10,7 @@ import {
 } from "@copibus/core";
 import { useMemo, useState } from "react";
 import { Camera } from "lucide-react";
+import { Illustration } from "./Illustration.tsx";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
@@ -237,7 +238,12 @@ export function Week() {
           <p>Copibus ne sait pas quel type de jour c'est (scolaire, congé, dimanche) ni vérifier les versions. Fie-toi à ta feuille papier, et rouvre l'app avec du réseau.</p>
         </div>
       )}
-      {duties.state !== "ok" && <p className="muted">Aucun service chargé. Importe tes services dans l'onglet Moi.</p>}
+      {duties.state !== "ok" && (
+        <div className="illus-empty">
+          <Illustration name="weekOff" />
+          <p className="muted">Aucun service chargé. Importe tes services dans l'onglet Moi.</p>
+        </div>
+      )}
       <ul className="week" role="list">
         {days.map((d) => {
           const isToday = d.ymd === today;

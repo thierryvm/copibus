@@ -37,6 +37,7 @@ import {
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
+import { Illustration } from "./Illustration.tsx";
 import { useAlerts } from "./alerts.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
@@ -661,7 +662,7 @@ export function DutySheet({
       <h2 className="eyebrow eyebrow-plain steps-title">{discover ? "La journée" : "Ma journée"}, étape par étape</h2>
       <ol className="steps">{steps}</ol>
       {driving && (
-        <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
+        <Suspense fallback={<div className="drive drive-loading"><Illustration name="mapLoading" /><span>Chargement de la carte…</span></div>}>
           <Drive legs={legs} entries={entries} ymd={driving === "road" ? (liveYmd ?? ymd) : ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
         </Suspense>
       )}

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { chatLine, rankVoices, voiceLabel, type EveMood, type Presence, type Tone } from "@copibus/core";
 import { CLOUD_VOICES, cloudVoiceLabel } from "./cloudVoice.ts";
 import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
-import { VOICE_KEY, VOICE_SPEED_KEY, readPresence, readVoiceChoice, writePresence, writeVoiceChoice } from "./settings.ts";
+import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperReady, piperSupported, piperVoiceOf, removePiper, warmPiper } from "./piperVoice.ts";
+import { VOICE_KEY, VOICE_SPEED_KEY, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
 
 /** What Ève says to let the driver judge a voice: a real announcement, with a pause and a place name. */
 export const VOICE_SAMPLE = "Bonjour, ici Ève. Dans 300 mètres, au rond-point, prends la deuxième sortie. Prochain arrêt : Louveigné, Tilleul.";
@@ -66,15 +67,110 @@ export function MoodsCard() {
   );
 }
 
+/**
+ * Download of a Piper voice (on-phone, offline): size, progress, and a sample
+ * once it is there. Shown while the voice Ève would use is not downloaded yet.
+ */
+function PiperDownload({ choice, onReady }: { choice: string | null; onReady: () => void }) {
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  if (!piperSupported()) return null;
+  const voice = piperVoiceOf(choice) ?? DEFAULT_PIPER;
+  if (piperReady(voice)) return null;
+  const start = () => {
+    setError(false);
+    setProgress(0);
+    downloadPiper(voice, setProgress)
+      .then(() => {
+        setProgress(null);
+        warmPiper(voice);
+        onReady();
+        sayNow(VOICE_SAMPLE);
+      })
+      .catch(() => {
+        setProgress(null);
+        setError(true);
+      });
+  };
+  return (
+    <div className="me-voice-download">
+      <p className="small">
+        Voix naturelle d'Ève sur ton téléphone : <strong>{voice.name}</strong>. Gratuite, elle marche même sans réseau une fois téléchargée.
+      </p>
+      {progress === null ? (
+        <button type="button" className="btn" onClick={start}>
+          Télécharger la voix ({piperDownloadMb(voice)} Mo, une seule fois)
+        </button>
+      ) : (
+        <p className="small" role="status">
+          Téléchargement… {Math.round(progress * 100)} %
+          <progress className="me-voice-progress" max={1} value={progress} />
+        </p>
+      )}
+      <p className="muted small">De préférence en wifi. En attendant, Ève parle avec la voix du téléphone.</p>
+      {error && <p className="small">Le téléchargement a échoué (réseau coupé ?). Réessaie un peu plus tard.</p>}
+    </div>
+  );
+}
+
+/** Discreet field for the owner's code: it unlocks Charline, whose quota is his alone. */
+function OwnerCode({ onChange }: { onChange: () => void }) {
+  const [code, setCode] = useState("");
+  const saved = readOwnerCode() !== null;
+  return (
+    <details className="me-voice-owner small">
+      <summary>Voix Charline (réservée)</summary>
+      {saved ? (
+        <p>
+          Code enregistré sur ce téléphone : Ève parle avec Charline quand il y a du réseau.{" "}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              writeOwnerCode("");
+              onChange();
+            }}
+          >
+            Retirer le code
+          </button>
+        </p>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            writeOwnerCode(code);
+            setCode("");
+            onChange();
+            sayNow(VOICE_SAMPLE);
+          }}
+        >
+          <label className="me-voice-field">
+            Code voix
+            <input type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          <button type="submit" className="btn btn-ghost" disabled={code.trim() === ""}>
+            Enregistrer
+          </button>
+        </form>
+      )}
+    </details>
+  );
+}
+
 /** Moi, « Ève et la voix »: pick the voice and the speed, and hear them at once. */
 export function VoiceCard() {
   const voices = useFrenchVoices();
   const [choice, setChoice] = useState(readVoiceChoice);
   const [presence, setPresence] = useState(readPresence);
+  // Bumped after a download or a code change: the labels below are read from the phone.
+  const [, setTick] = useState(0);
+  const refresh = () => setTick((n) => n + 1);
   // Read at each render: it follows the voice list (loaded late on Android) and the choice.
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   const local = voices.length > 0 && synth ? (pickFrenchVoice(synth)?.name ?? null) : null;
-  const cloud = cloudVoiceLabel(choice.voice);
+  const owner = readOwnerCode() !== null;
+  const cloud = cloudVoiceLabel(choice.voice, owner);
+  const anyPiper = PIPER_VOICES.some((v) => piperReady(v));
 
   const change = (key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY, value: string) => {
     writeVoiceChoice(key, value);
@@ -88,15 +184,24 @@ export function VoiceCard() {
       <MoodsCard />
       <p className="small">
         Voix utilisée : <strong>{cloud ?? local ?? "voix française du téléphone"}</strong>
-        {cloud !== null && <> (sans connexion : {local ?? "voix française du téléphone"})</>}
+        {cloud !== null && owner && <> (sans connexion : {anyPiper ? "voix téléchargée" : (local ?? "voix française du téléphone")})</>}
       </p>
       <label className="small me-voice-field">
         Voix d'Ève
         <select value={choice.voice ?? ""} onChange={(e) => change(VOICE_KEY, e.target.value)}>
-          <option value="">Automatique : Charline, voix belge naturelle (conseillé)</option>
-          {CLOUD_VOICES.slice(1).map((v) => (
+          <option value="">
+            {owner ? "Automatique : Charline, voix belge naturelle (conseillé)" : `Automatique : ${DEFAULT_PIPER.name}, voix naturelle sur le téléphone (conseillé)`}
+          </option>
+          {owner &&
+            CLOUD_VOICES.slice(1).map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label}
+              </option>
+            ))}
+          {PIPER_VOICES.map((v) => (
             <option key={v.id} value={v.id}>
               {v.label}
+              {piperReady(v) ? "" : " – à télécharger"}
             </option>
           ))}
           {voices.map((v) => (
@@ -106,6 +211,7 @@ export function VoiceCard() {
           ))}
         </select>
       </label>
+      {(piperVoiceOf(choice.voice) !== null || (!choice.voice && !owner)) && <PiperDownload choice={choice.voice} onReady={refresh} />}
       <label className="small me-voice-field">
         Débit
         <select value={choice.speed} onChange={(e) => change(VOICE_SPEED_KEY, e.target.value === "normal" ? "" : e.target.value)}>
@@ -134,9 +240,21 @@ export function VoiceCard() {
         Essayer la voix
       </button>
       <p className="muted small">
-        Avec une connexion, Ève parle avec une voix belge naturelle (Charline ou Gérard). Sans réseau, elle reprend la voix du téléphone : sur iPhone,
-        seulement les voix de base (Thomas, Amélie).
+        Siwis et Jessica sont des voix libres (Piper) calculées par ton téléphone : rien n'est envoyé, aucun compte. Si elles ne sont pas
+        téléchargées ou ont un souci, Ève reprend la voix du téléphone (sur iPhone, seulement les voix de base : Thomas, Amélie).
       </p>
+      {anyPiper && (
+        <button
+          type="button"
+          className="btn btn-ghost small"
+          onClick={() => {
+            void removePiper().then(refresh);
+          }}
+        >
+          Supprimer les voix téléchargées
+        </button>
+      )}
+      <OwnerCode onChange={refresh} />
       <p className="muted small">
         Présence : Ève ne plaisante jamais pendant une alerte, un virage, une correspondance ou à l'approche d'un arrêt. Bavarde, elle parle après environ
         7 minutes de calme ; normale, après 15 minutes ; discrète, jamais.

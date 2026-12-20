@@ -1,12 +1,18 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createRateLimiter } from "./rateLimit.ts";
-import { buildSsml, cleanText, createCharBudget, createTtsHandler, MAX_TEXT_LENGTH } from "./tts.ts";
+import { buildSsml, cleanText, createCharBudget, createTtsHandler, MAX_TEXT_LENGTH, OWNER_CODE_SHA256, OWNER_HEADER, sameCode, sha256Hex } from "./tts.ts";
 
-function setup(opts: { key?: string | undefined; region?: string; status?: number; limit?: number; budget?: number } = {}) {
+const CODE = "owner-code-123456";
+// sha256("owner-code-123456")
+const CODE_SHA = createHash("sha256").update(CODE).digest("hex");
+
+function setup(opts: { key?: string | undefined; ownerCodeSha256?: string | undefined; region?: string; status?: number; limit?: number; budget?: number } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   const logs: string[] = [];
   const handler = createTtsHandler({
     key: "key" in opts ? opts.key : "secret-key",
+    ownerCodeSha256: "ownerCodeSha256" in opts ? opts.ownerCodeSha256 : CODE_SHA,
     region: "region" in opts ? opts.region : "francecentral",
     fetch: async (url, init) => {
       calls.push({ url, init });
@@ -24,10 +30,40 @@ function setup(opts: { key?: string | undefined; region?: string; status?: numbe
 function post(body: unknown, headers: Record<string, string> = {}): Request {
   return new Request("https://x/api/tts", {
     method: "POST",
-    headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", ...headers },
+    headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", [OWNER_HEADER]: CODE, ...headers },
     body: JSON.stringify(body),
   });
 }
+
+describe("owner code", () => {
+  it("compares codes exactly", () => {
+    expect(sameCode(CODE, CODE)).toBe(true);
+    expect(sameCode(`${CODE}x`, CODE)).toBe(false);
+    expect(sameCode("", CODE)).toBe(false);
+    expect(sameCode("owner-code-123457", CODE)).toBe(false);
+  });
+
+  it("keeps Azure for the owner: no code or a wrong one never reaches Azure", async () => {
+    const { handler, calls } = setup();
+    expect((await handler(post({ text: "Salut" }, { [OWNER_HEADER]: "" }))).status).toBe(403);
+    expect((await handler(post({ text: "Salut" }, { [OWNER_HEADER]: "wrong-code-000000" }))).status).toBe(403);
+    expect(calls).toHaveLength(0);
+    expect((await handler(post({ text: "Salut" }))).status).toBe(200);
+  });
+
+  it("hashes like node and ships a well-formed owner hash", async () => {
+    expect(await sha256Hex(CODE)).toBe(CODE_SHA);
+    expect(OWNER_CODE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("is closed to everyone while no hash (or a malformed one) is configured", async () => {
+    for (const ownerCodeSha256 of [undefined, "", "short", CODE]) {
+      const { handler, calls } = setup({ ownerCodeSha256 });
+      expect((await handler(post({ text: "Salut" }))).status).toBe(503);
+      expect(calls).toHaveLength(0);
+    }
+  });
+});
 
 describe("tts handler", () => {
   it("returns Charline's mp3 by default", async () => {
@@ -61,7 +97,7 @@ describe("tts handler", () => {
     expect((await handler(post({ text: "   " }))).status).toBe(400);
     expect((await handler(post({ text: "a".repeat(MAX_TEXT_LENGTH + 1) }))).status).toBe(400);
     expect((await handler(post({ text: 42 }))).status).toBe(400);
-    expect((await handler(new Request("https://x/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: "{" }))).status).toBe(400);
+    expect((await handler(new Request("https://x/api/tts", { method: "POST", headers: { "content-type": "application/json", [OWNER_HEADER]: CODE }, body: "{" }))).status).toBe(400);
     expect((await handler(new Request("https://x/api/tts"))).status).toBe(405);
     expect(calls).toHaveLength(0);
   });

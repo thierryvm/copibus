@@ -695,6 +695,11 @@ h2, h3 { font-family: var(--font-display); }
 .me-voice p { margin: 0; }
 .me-voice-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; }
 .me-voice-field select { width: 100%; min-height: 48px; font: inherit; font-size: max(16px, 1em); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.me-voice-field input { width: 100%; min-height: 48px; font: inherit; font-size: max(16px, 1em); background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.me-voice-download { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
+.me-voice-progress { display: block; width: 100%; height: 10px; accent-color: var(--accent); }
+.me-voice-owner { flex: 1 1 100%; }
+.me-voice-owner form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .me-voice-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .me-voice .muted { flex: 1 1 100%; }
 .toggle-row {

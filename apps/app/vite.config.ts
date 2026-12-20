@@ -7,6 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 import pkg from "./package.json" with { type: "json" };
 import { deployedPolicy, ocrBase } from "./ocrBase.ts";
+import { ensureVoiceModels, phonemizerModule, voiceBase, voiceFiles } from "./voiceAssets.ts";
 
 const require = createRequire(import.meta.url);
 const pkgDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
@@ -58,11 +59,59 @@ function ocrAssets(): Plugin {
   };
 }
 
+const VOICE_BASE = voiceBase();
+const PHONEMIZER_ID = "virtual:piper-phonemize";
+
+/** The espeak-ng phonemizer as an ES module, bundled into the Piper worker. */
+function phonemizerSource(): Plugin {
+  return {
+    name: "copibus-piper-phonemize",
+    resolveId: (id) => (id === PHONEMIZER_ID ? `\0${PHONEMIZER_ID}` : null),
+    load: (id) => (id === `\0${PHONEMIZER_ID}` ? phonemizerModule() : null),
+  };
+}
+
+/**
+ * Piper's binaries (engine and French models) at /voix/<version>/: downloaded
+ * on the phone only when the driver asks for the voice (see piperVoice.ts).
+ * The models are fetched at build time, pinned by checksum (voiceAssets.ts).
+ */
+function voiceAssets(): Plugin {
+  return {
+    name: "copibus-voice-assets",
+    configureServer(server) {
+      let files: Record<string, Uint8Array> | null = null;
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? "").split("?")[0]?.replace(/^\//, "") ?? "";
+        if (!path.startsWith(`${VOICE_BASE}/`)) return next();
+        ensureVoiceModels()
+          .then(() => {
+            files ??= voiceFiles();
+            const body = files[path];
+            if (!body) return next();
+            res.setHeader("Content-Type", path.endsWith(".json") ? "application/json" : path.endsWith(".txt") ? "text/plain; charset=utf-8" : "application/octet-stream");
+            res.end(body);
+          })
+          .catch(next);
+      });
+    },
+    async generateBundle() {
+      await ensureVoiceModels((line) => this.info(line));
+      for (const [fileName, source] of Object.entries(voiceFiles())) {
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`), __VOICE_BASE__: JSON.stringify(VOICE_BASE) },
+  worker: { format: "es", plugins: () => [phonemizerSource()] },
   plugins: [
     react(),
     ocrAssets(),
+    phonemizerSource(),
+    voiceAssets(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
@@ -89,7 +138,8 @@ export default defineConfig({
         // The OCR files (12 MB) are fetched only when the scanner is used, then cached below.
         // The timetable data is not precached either: a precached copy outlived a data fix
         // (empty run to Remouchamps, 2026-12-13), so it goes through the network-first rule below.
-        globIgnores: ["ocr/**", "data/**"],
+        // Piper's engine and voices (about 80 MB a voice) are downloaded only by drivers who want them.
+        globIgnores: ["ocr/**", "data/**", "voix/**"],
         // The map library is large; precache it so driving mode opens without network.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
@@ -133,7 +183,7 @@ export default defineConfig({
           },
         ],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/data\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/data\//, /^\/voix\//],
         cleanupOutdatedCaches: true,
       },
     }),

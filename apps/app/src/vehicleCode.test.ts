@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseDutyFile, parseLinePackage, parseNetworkIndex, versionsForDepot } from "@copibus/core";
+import { freeDepartures, parseDutyFile, parseLinePackage, parseNetworkIndex, tripsOn, versionsForDepot } from "@copibus/core";
 import { REGION } from "./data.ts";
-import { knownVehicleCodes, normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
+import { depotTripServices, knownVehicleCodes, nextVehicleDay, normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
 
 const data = (path: string) => JSON.parse(readFileSync(new URL(`../public/data/${path}`, import.meta.url), "utf8")) as unknown;
 const packages = parseNetworkIndex(data("index.json")).lines.map((l) => parseLinePackage(data(l.file)));
@@ -27,7 +27,7 @@ describe("vehicle code (PFE)", () => {
     const afternoon = vehicleCoursesFrom(all, 15 * 3600);
     expect(afternoon.length).toBeGreaterThan(0);
     expect(afternoon.every((c) => c.arrival >= 15 * 3600)).toBe(true);
-    expect(vehicleSentence("505048", afternoon[0])).toMatch(/^Véhicule 505048\. Attention, maintenant tu fais la course /);
+    expect(vehicleSentence("505048", afternoon[0])).toMatch(/^Véhicule 505048, service 204\. Attention, maintenant tu fais la course /);
     expect(vehicleSentence("505048", undefined)).toMatch(/plus de course/);
   });
 
@@ -39,4 +39,32 @@ describe("vehicle code (PFE)", () => {
   it("gives nothing for a code the depot's sheets do not have", () => {
     expect(vehicleCourses(versions, "999999", "20261218", network, REGION, true)).toEqual([]);
   });
+});
+
+describe("courses of the depot's binders", () => {
+  it("names the service that drives each course of the day", () => {
+    const map = depotTripServices(versions, "20261218", network, REGION, true);
+    const line64 = packages.find((p) => p.route.short_name === "64");
+    const trip = line64 ? tripsOn(line64, "20261218").find((t) => t.shortName === "18") : undefined;
+    expect(trip && map.get(trip.id)).toEqual(["203"]);
+  });
+
+  it("finds the next day a code runs, to watch it in simulation", () => {
+    const next = nextVehicleDay(versions, "505048", "20261220", network, REGION, () => true, 60);
+    expect(next).not.toBeNull();
+    expect(next && next.ymd > "20261220").toBe(true);
+    expect(next?.courses.every((c) => c.service === "204")).toBe(true);
+  });
+});
+
+describe("every course of the binders is offered on the course screen", () => {
+  // Thierry (20/12): what the screen lists must match the scanned sheets, on every line, morning included.
+  for (const ymd of ["20261216", "20261218", "20261219", "20261220", "20261221"]) {
+    it(`lists every depot course of ${ymd}, whole day`, () => {
+      const map = depotTripServices(versions, ymd, network, REGION, true);
+      const listed = new Set(freeDepartures(packages, ymd).map((d) => d.trip.id));
+      const missing = [...map.keys()].filter((id) => !listed.has(id));
+      expect(missing).toEqual([]);
+    });
+  }
 });

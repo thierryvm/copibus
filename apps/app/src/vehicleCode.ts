@@ -85,7 +85,7 @@ export function vehicleSentence(code: string, next: VehicleCourse | undefined): 
   if (!next) return `Je ne trouve plus de course pour le véhicule ${code} aujourd'hui.`;
   const first = next.leg.stops[0];
   const line = next.leg.route ? `ligne ${next.leg.route.shortName}, ` : "";
-  return `Véhicule ${code}. Attention, maintenant tu fais la course ${next.leg.course}, ${line}direction ${next.leg.headsign}${
+  return `Véhicule ${code}, service ${next.service}. Attention, maintenant tu fais la course ${next.leg.course}, ${line}direction ${next.leg.headsign}${
     first ? `, départ à ${formatClock(first.departure)}` : ""
   }.`;
 }
@@ -93,4 +93,52 @@ export function vehicleSentence(code: string, next: VehicleCourse | undefined): 
 /** Sheet time "HH:MM" to seconds, for sorting entries without a found course. */
 export function entrySeconds(entry: DutyEntry): number {
   return parseServiceTime(entry.start);
+}
+
+/**
+ * For each TEC trip of `ymd` that a sheet of the depot drives, the services
+ * whose version of the day has it ("201", "203"…). The courses of the
+ * driver's own depot, as the scanned binders give them: what keeps the
+ * Florzé buses and the other depots' courses out of the list.
+ */
+export function depotTripServices(
+  versions: readonly DutyVersion[],
+  ymd: string,
+  network: { readonly services: readonly Service[]; readonly packages: readonly LinePackage[] },
+  region: string,
+  feedCovers: boolean,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const service of dutyServices(versions)) {
+    const plan = planDutyDay(versions, service, ymd, network.services, region, feedCovers, null, network.packages);
+    if (plan.status !== "ready") continue;
+    for (const match of cachedCourseMatches(plan.version, network.packages, plan.timetableYmd)) {
+      if (match?.status !== "found") continue;
+      const list = out.get(match.trip.id) ?? [];
+      if (!list.includes(service)) out.set(match.trip.id, [...list, service]);
+    }
+  }
+  return out;
+}
+
+/** The next day from `fromYmd` (included) on which the code drives a course, within `days`, or null. */
+export function nextVehicleDay(
+  versions: readonly DutyVersion[],
+  code: string,
+  fromYmd: string,
+  network: { readonly services: readonly Service[]; readonly packages: readonly LinePackage[] },
+  region: string,
+  covers: (ymd: string) => boolean,
+  days: number = 21,
+): { readonly ymd: string; readonly courses: VehicleCourse[] } | null {
+  const d = new Date(Date.UTC(+fromYmd.slice(0, 4), +fromYmd.slice(4, 6) - 1, +fromYmd.slice(6, 8)));
+  for (let i = 0; i < days; i++) {
+    const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+    if (covers(ymd)) {
+      const courses = vehicleCourses(versions, code, ymd, network, region, true);
+      if (courses.length > 0) return { ymd, courses };
+    }
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return null;
 }

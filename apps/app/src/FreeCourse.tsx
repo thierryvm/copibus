@@ -16,6 +16,7 @@ import { sayNow } from "./Mascot.tsx";
 import { secondsSinceMidnight } from "./clock.ts";
 import { courseLeg } from "./courseLeg.ts";
 import { REGION, formatYmd, useDuties, useNetwork, ymdToDate } from "./data.ts";
+import { SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import { depotTripServices, nextVehicleDay, normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
 import { useToday } from "./useToday.ts";
 
@@ -186,6 +187,9 @@ export function FreeCourse() {
   const [driving, setDriving] = useState<{ legs: DriveLeg[]; name: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(ymd));
   const { duties } = useDuties();
+  // The depot chosen in "Moi": its binders are the ones loaded here.
+  const [fromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
+  const depotName = fromSprimont ? "Sprimont" : "Banneux";
   const [code, setCode] = useState("");
   const [codeMiss, setCodeMiss] = useState<string | null>(null);
 
@@ -323,7 +327,7 @@ export function FreeCourse() {
           )}
           <div className="line-picker free-lines" role="group" aria-label="Quelles courses">
             <button type="button" className="line-chip" aria-pressed={onlyDepot} onClick={() => setOnlyDepot(true)}>
-              <span className="small">Mes fardes (dépôt)</span>
+              <span className="small">Mes fardes ({depotName})</span>
             </button>
             <button type="button" className="line-chip" aria-pressed={!onlyDepot} onClick={() => setOnlyDepot(false)}>
               <span className="small">Toutes les courses TEC</span>
@@ -369,7 +373,7 @@ export function FreeCourse() {
           )}
           {departures.length > SHOWN && <p className="muted small">Les {SHOWN} premiers départs : avance l'heure pour voir la suite.</p>}
           <p className="muted small">
-            « Mes fardes » : les courses des feuilles de ton dépôt valables aujourd'hui, avec le service qui les fait. « Toutes les courses
+            « Mes fardes » : les courses des feuilles du dépôt de {depotName} (choisi dans Moi) valables aujourd'hui, avec le service qui les fait. « Toutes les courses
             TEC » ajoute celles des autres dépôts (Florzé…). Seulement les lignes que Copibus connaît ({network.packages.map((p) => p.route.short_name).join(", ")}). Horaires et arrêts : données
             TEC officielles.
           </p>

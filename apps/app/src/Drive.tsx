@@ -143,6 +143,8 @@ function lineBadgeImage(line: string): ImageData | null {
 
 /** Off the route this long, the driver is offered another course. */
 const LONG_OFF_MS = 60_000;
+/** A course counts as joined late only this long after its departure (seconds). */
+const JOIN_GRACE_S = 120;
 
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
@@ -518,8 +520,15 @@ export default function Drive({
   const usable = !sim && fix !== null && !rough && !stale && fix.step === idx;
   // Off the line (a diversion, a wrong turn), the projection would drag the bus
   // to the nearest bit of route: it no longer drives progress or stop announcements.
-  const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
-  const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offRoute ? fix.along : null) : null;
+  const offLine = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
+  // Before a course leaves, a bus not yet on its line is on its way to the first
+  // stop (from home, the depot, another course): that is no "off route".
+  const [onLineSeen, setOnLineSeen] = useState(-1);
+  if (usable && leg !== null && fix.off !== null && fix.off <= OFF_ROUTE_M && onLineSeen !== idx) setOnLineSeen(idx);
+  const firstStopOfLeg = leg?.stops[0];
+  const joining = offLine && onLineSeen !== idx && firstStopOfLeg !== undefined && nowSec < firstStopOfLeg.departure + JOIN_GRACE_S;
+  const offRoute = offLine && !joining;
+  const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offLine ? fix.along : null) : null;
   // Started by hand from a stop: that stop is the next one until the bus passes it.
   const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
   const fromAlong = fromHere !== null ? alongs[fromHere] : undefined;
@@ -550,8 +559,8 @@ export default function Drive({
   const [zoneMem, setZoneMem] = useState<{ idx: number; zone: DetourZone } | null>(null);
   const zoneHere = detourZoneAt(zones, along);
   if (zoneHere && (zoneMem?.idx !== idx || zoneMem.zone !== zoneHere)) setZoneMem({ idx, zone: zoneHere });
-  else if (!zoneHere && zoneMem && (zoneMem.idx !== idx || (along !== null && !offRoute))) setZoneMem(null);
-  const inDetour = zoneHere ?? (zoneMem?.idx === idx && offRoute ? zoneMem.zone : null);
+  else if (!zoneHere && zoneMem && (zoneMem.idx !== idx || (along !== null && !offLine))) setZoneMem(null);
+  const inDetour = zoneHere ?? (zoneMem?.idx === idx && offLine ? zoneMem.zone : null);
   const voiceMode = sim ? "sim" : "road";
   // Inside a diversion zone the stops it names are not called: they may be moved or skipped.
   const nextInDetour = nextIdx !== null && zones.some((z) => nextIdx >= z.firstStop && nextIdx <= z.lastStop);
@@ -817,6 +826,12 @@ export default function Drive({
     offRouteSaidRef.current = true;
     sayNow("Hors itinéraire.", "alerte");
   }, [offRoute, inDetour]);
+  // On the way to the first stop: said once per course, after the step itself.
+  const joinSaidRef = useRef(-1);
+  useEffect(() => {
+    if (!joining || !firstStopOfLeg || muteRef.current || joinSaidRef.current === idx) return;
+    if (say(`Rejoins le départ : ${displayStopName(firstStopOfLeg.stop.name)}, à ${spokenClock(firstStopOfLeg.departure)}. Je te guide dès que tu es sur la ligne.`)) joinSaidRef.current = idx;
+  }, [joining, firstStopOfLeg, idx]);
   // A GPS that turns vague or freezes after it had placed the bus: Ève says once
   // that she stops calling stops and turns, rather than call them wrong.
   const lost = !sim && !otherDay && manual === null && (step?.kind === "course" || step?.kind === "transfer") && fix !== null && fix.step === idx && (rough || stale);
@@ -837,7 +852,7 @@ export default function Drive({
   const longOff = !inDetour && offSince !== null && nowMs - offSince >= LONG_OFF_MS;
   // On the road a stop is announced only from a GPS position on the line, never
   // from the timetable: a late or early bus would hear a stop it already passed.
-  const approaching = !offRoute && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  const approaching = !offLine && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current || nextInDetour) return;
     const key = `${idx}:${nextIdx}`;
@@ -883,7 +898,7 @@ export default function Drive({
   const connectionsSaidRef = useRef(new Set<string>());
   const connectionsSeenRef = useRef(new Map<string, number>());
   useEffect(() => {
-    if (offRoute || otherDay || muted || along === null) return;
+    if (offLine || otherDay || muted || along === null) return;
     for (const n of nearConnections) {
       const said = `${sim ? "sim" : "road"}:${n.key}`;
       const first = connectionsSeenRef.current.get(said) ?? nowMs;
@@ -903,7 +918,7 @@ export default function Drive({
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nearConnections.map((n) => n.key).join("|"), offRoute, otherDay, muted, along === null, sim !== null, nowMs]);
+  }, [nearConnections.map((n) => n.key).join("|"), offLine, otherDay, muted, along === null, sim !== null, nowMs]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.
   const mapBox = useRef<HTMLDivElement>(null);
@@ -1347,6 +1362,11 @@ export default function Drive({
         <div ref={mapBox} className="drive-map-canvas" />
         {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
         {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {joining && firstStopOfLeg && (
+          <p className="drive-off drive-joining">
+            Rejoins le départ : {stopLabel(firstStopOfLeg.stop)} à {formatClock(firstStopOfLeg.departure)}
+          </p>
+        )}
         {!sim && (longOff || step?.kind === "end") && (
           <a
             className="btn drive-switch"

@@ -213,8 +213,8 @@ describe("cloudSay", () => {
       const b = line();
       cloudSay("Un", a);
       cloudSay("Deux", b);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(a.onStart).toHaveBeenCalledTimes(1);
+      // The clip comes from a real (fake) fetch: wait for it, however slow the machine.
+      await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
       // 2 s of clip plus the margin: the watchdog finds it was never heard out.
       await vi.advanceTimersByTimeAsync(7_000);
       expect(a.fallback).toHaveBeenCalledTimes(1);

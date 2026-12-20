@@ -207,7 +207,7 @@ var LEXICON_TOWNS = {
   "SPIXHE": "Spihe",
   "SPRIMONT": "Sprimon",
   "THEUX": "Teu",
-  "TROOZ": "Tr\xF4",
+  "TROOZ": "Tr\xF4ze",
   "TROU DE BRA": "Trou de Bra",
   "VAUX-SOUS-OLNE": "V\xF4-sous-Olne",
   "VERLEUMONT": "Verleumon",
@@ -422,19 +422,6 @@ function parseLinesQuery(q) {
   if (lines.length === 0 || lines.length > 6 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
   return lines;
 }
-
-// ../core/src/alerts.ts
-var OLD_LINE_NOTICE_MS = 90 * 24 * 36e5;
-
-// ../core/src/turnaround.ts
-var TURNAROUND_SPOTS = Object.freeze({
-  "PRAYON Fours \xE0 Chaux": "fais demi-tour au niveau de la carri\xE8re",
-  "PRAYON La Brouck \xE9glise": "fais demi-tour au carrefour de la rue de la Vesdre",
-  "FRAIPONT Ecole d'Havegn\xE9e": "fais le tour du rond-point devant l'\xE9cole d'Havegn\xE9e"
-});
-
-// ../core/src/eveTalk.ts
-var QUIET_BEFORE_CHAT_S = { discrete: null, normale: 15 * 60, bavarde: 7 * 60 };
 
 // src/realtime.ts
 var BMC_VM_URL = "https://api-management-opendata-production.azure-api.net/api/siri/feed/tec/vehicle-monitoring?format=json";

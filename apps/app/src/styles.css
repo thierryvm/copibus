@@ -1196,3 +1196,38 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 .illus-empty { text-align: center; padding: 8px 0 4px; }
 .drive-loading .illus-mapLoading { width: min(200px, 50vw); margin: 0 auto 12px; }
 .drive-loading > span { display: block; text-align: center; }
+
+/* Free GPS ("Aller à une adresse"): search, places, and the road screen. */
+.goto-search { display: grid; gap: 12px; }
+.goto-search .btn .ico, .goto-plan .btn .ico { vertical-align: -0.18em; margin-right: 6px; }
+.goto-plan { display: grid; gap: 8px; margin-top: 12px; }
+.goto-plan p { margin: 0; }
+.goto-summary { font-size: 1.3rem; font-weight: 800; }
+.goto-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.goto-place {
+  width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.goto-place:active { background: var(--surface-2); }
+.goto-place > .ico { flex: none; width: 22px; height: 22px; color: var(--accent); }
+.goto-place-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: break-word; }
+.alert-text { color: var(--danger); }
+.drive.nav { grid-template-rows: auto 1fr auto; }
+.nav-turn { background: var(--accent); color: var(--accent-ink); }
+.nav-turn .ico { width: 34px; height: 34px; }
+.nav .drive-mode { font-size: 1.5rem; color: var(--text); text-transform: none; letter-spacing: 0; }
+.nav-foot { display: flex; align-items: center; gap: 12px; margin: 8px 12px; padding: 12px 14px; border-radius: 24px; background: var(--surface); border: 1px solid var(--line); }
+.nav-eta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-eta .clock { font-size: 1.6rem; }
+.nav-mute { flex: none; min-height: 56px; min-width: 88px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.goto-stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.goto-stop { display: flex; align-items: center; gap: 10px; }
+.goto-stop .goto-place-text { flex: 1; }
+.goto-stop-n { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+.goto-icon { flex: none; min-width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
+.goto-plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.goto-plan-tools .btn .ico, .goto-save .btn .ico { vertical-align: -0.18em; margin-right: 6px; }
+.goto-save { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.goto-trip { display: flex; align-items: center; gap: 8px; }
+.goto-trip .goto-place { flex: 1; }
+.nav-stop { color: #f59e0b; font-weight: 700; }

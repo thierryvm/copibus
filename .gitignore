@@ -43,3 +43,4 @@ dev-dist/
 .vercel/
 api/_eve.mjs
 api/_tts.mjs
+api/_nav.mjs

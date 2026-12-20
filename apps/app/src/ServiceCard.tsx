@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import { ArrowRightLeft, Check, Play } from "lucide-react";
+import { ArrowRightLeft, Check, Navigation, Play } from "lucide-react";
 import {
   dutyServices,
   isoWeekdayOfYmd,
@@ -446,6 +446,21 @@ export function FreeCourseLink() {
       <span className="discover-link-text">
         <strong>On t'a changé de service ?</strong>
         <span className="muted small">Rouler une autre course : une ligne, une heure, et Ève te guide</span>
+      </span>
+    </a>
+  );
+}
+
+/** The free GPS: any address, a road a bus can take, Ève's turn-by-turn. */
+export function GoToLink() {
+  return (
+    <a className="discover-link free-link" href="#/gps">
+      <span className="discover-link-play" aria-hidden="true">
+        <Navigation className="ico" aria-hidden="true" />
+      </span>
+      <span className="discover-link-text">
+        <strong>Aller à une adresse</strong>
+        <span className="muted small">GPS pour bus : tape une rue ou un lieu, Ève te guide</span>
       </span>
     </a>
   );

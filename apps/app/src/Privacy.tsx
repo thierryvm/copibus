@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * The controller's name and contact address are personal data: they come from
  * Vercel environment variables, never from this public repository.
  */
-export const PRIVACY_VERSION = "2026-12-15";
+export const PRIVACY_VERSION = "2026-12-20";
 
 const CONTROLLER = (import.meta.env.VITE_PRIVACY_CONTROLLER as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_CONTACT as string | undefined)?.trim();
@@ -115,6 +115,11 @@ export function Privacy() {
         <p className="small">
           <strong>Cartes :</strong> les fonds de carte viennent d'OpenFreeMap, qui reçoit l'adresse IP du téléphone, comme tout site visité.{" "}
           <strong>Temps réel des bus :</strong> passe par notre serveur, qui ne transmet que le numéro de l'arrêt à Belgian Mobility, jamais qui tu es.
+        </p>
+        <p className="small">
+          <strong>Voix belge Charline :</strong> réservée au téléphone qui a reçu le code voix. Quand elle parle, la phrase d'Ève (par exemple une ligne, un
+          arrêt ou une heure) passe par notre serveur jusqu'au service de synthèse vocale de <strong>Microsoft</strong> (Azure, région France), qui renvoie
+          le son. Ni ton nom ni ton compte ne sont envoyés. Les autres voix sont fabriquées sur le téléphone et n'envoient rien.
         </p>
         <p className="small">
           <strong>Mot de passe déjà fuité ? :</strong> à la création, Copibus vérifie que ton mot de passe ne circule pas déjà sur Internet, auprès du service

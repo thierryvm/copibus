@@ -53,6 +53,7 @@ import {
   spokenDistance,
   routeRevisits,
   nextStretchEnd,
+  splitRoad,
   splitRoute,
   streetViewUrl,
   type DayLeg,
@@ -81,6 +82,7 @@ import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
+import { useRoads } from "./roads.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
@@ -458,6 +460,7 @@ export default function Drive({
   }, [legs, entries, depot]);
   const deadheads = useDeadheads();
   const maneuvers = useManeuvers();
+  const roads = useRoads();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1173,7 +1176,13 @@ export default function Drive({
   // for every small GPS move.
   const cutAt = step?.kind === "course" && along !== null ? Math.round(along / 10) * 10 : null;
   const revisits = useMemo(() => routeRevisits(line), [line]);
-  const parts = useMemo(() => splitRoute(line, cutAt, nextStretchEnd(revisits, cutAt)), [line, cutAt, revisits]);
+  // A course is drawn on its matched road (real streets) when there is one;
+  // the cut points stay distances along the TEC shape, as everywhere else.
+  const road = step?.kind === "course" && step.leg.turns ? roads.get(`${step.leg.turns.routeId}:${step.leg.turns.pattern}`) : undefined;
+  const parts = useMemo(() => {
+    const end = nextStretchEnd(revisits, cutAt);
+    return road ? splitRoad(road, cutAt, end) : splitRoute(line, cutAt, end);
+  }, [line, road, cutAt, revisits]);
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;

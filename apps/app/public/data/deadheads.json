@@ -1,6 +1,6 @@
 {
  "format": "copibus-deadheads/1",
- "source": "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing",
+ "source": "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing with bus dimensions",
  "deadheads": {
   "depot:banneux>gs:tec:LAYgare1": {
    "from": "depot:banneux",
@@ -1944,8 +1944,8 @@
    "to": "gs:tec:LlgguilD",
    "status": "computed",
    "note": null,
-   "polyline": "wecp_BmwruImIxQmv@f`AgWx_@gNnUgNtUm\\po@oGhOwEbQiCxOmAvMo@hUi@r]cHxrDyAn{@KhGk@j\\yBtfAaBtZi@hIgGzd@M~@aAlHeCzNaBjMuJ|p@wGf]oK~s@wDpKmYpk@yLhVkFzJgF~IyBjDwBpCmCbDsB|BgHzGeH|Fiq@bf@uSvOiLfGeO`Iw\\lKmpA`YkQlHgHfEgJrKgUha@c@x@wAjDcGtMyArCsI~Oi@bAoF~JaNnU_KdN{a@he@oe@xh@aX`XmRvPoLfH}XlQgLnIse@n`@iAbAc@b@ir@hq@cMfM_UnTQPgQrQoFdIaExHuBrFgBfGuApGgArGcAfHu@hJYtGE`IExJE|DKjCU~Cc@tDm@nD{@jEcAfEiC`LuNfk@aBhHuCnNoEbU_J|d@}BnMkIre@kBdLaDvWkF`^uC~R{Ep\\kBzLwApJ_CfLmKva@aFtK}Sxe@mLbWqBnDwArBkCrCoDtBsXbGwKtBwHhBoDpBmE~DkCtCaD~EyAjDyAvEgAbF{@tGc@jHOfDFlHPhFJjCRjDZdDh@nErBtN|CbSfDbSt@nEl@bFz@pJr@nFG|A}HdhB{Ah]EhAEfA[|GYxHYtHjFv@bI|@rEd@dN~@xDRjFRxBD~BDhGAdBQvA_@pB{@nMP~JY~EMpCO~Fe@lFi@tCYtGu@~HgA~F}@|E_AlGqAnKoCvJqCfJyCv@YbG}Bt@zDd@tAtEdNvDjLx@fC`AlCb@nApBzFjBmEjCaEnZce@`QeWdAuAx@c@hABjA\\lD`Eh[t^tO~QxMxO|MtOdBtBjD`ExB~CfHfNfEtI`AnCtApEfBxHnA`I~BbPdAjJjDhGzDtEXxElEzX|BxJlHni@f@zERvFA~Eo@|G{@xE_BtEoCrGwDnFkCtD",
-   "length_m": 5283,
+   "polyline": "wecp_BmwruImIxQmv@f`AgWx_@gNnUgNtUm\\po@oGhOwEbQiCxOmAvMo@hUi@r]cHxrDyAn{@KhGk@j\\yBtfAaBtZi@hIgGzd@M~@aAlHeCzNaBjMuJ|p@wGf]oK~s@wDpKmYpk@k@lFKtDNpCl@tBp@pA|@fApDlBdEyBfFkF~CoGfC}ILm@hHaj@|OqsA~Ku|@|@uEtAqD~AkCjCmCtDsBvHeBfe@kOrW{IfHgCnW_J|Ei@jEX^pBj@dBv@tAd@pJiHt~@uAhQgA~I_A~@q@zA]lBG|C^xC~@xBqAtMkb@xkFkCfe@U`XaOdgByBd[{K|gAAHyC`YqMvqAsApRwBna@c@jToAdrAwA``@_AzS{A`SkCtYoDnb@uDrb@oFrk@kFvo@kDlc@{Ctc@y@~MeFxx@eD|i@yOriCyB`^}@~MwHflAkK`kAkFlj@kDh^_Fne@uG`t@}Eng@qDn_@{Eza@{Ff`@cF`XqFlWqLvd@qHdWgGpPeFfNcH~PkJrSgO`YmOlV_Uh[kOvPoQ~QkOdMwO`LoXfPkUtKuQdGsYlHcXrEeVvBqWj@oVg@mXyBee@aHqDi@cYkKgIsDwBq@yA_@yA[iBWoAA}ACuBLoBJ_C^wA`@qAf@iAh@iAj@mChByBzAiKnGqAp@_BfA_ClAiAp@qN~F}HtAuKtCiKnD{ClAyCrAaJbEkBfBi@t@gAvA}AdDwA~CqAAmA`@cAbAu@`B_@tBIhCaCBk@BmALgARwCt@sCx@oAf@oAj@sB`AoBlAcBfA_BpAgAbAoBjBeBvAsBfAo@Z_Bf@kBd@w@DaA?gAIsAe@yDqBgAaBwEaHgAyDk@wBa@mBg@qBy@yDg@gCZeBJeCM}B_@gBhCoEzC}FdDqFj@aAZm@z@{AvHeF~CwBzc@cYda@mWz@k@jCeBzI{Fte@}ZlFmDr]iUrMqIdKoG|Bk@NI|@zA~@j@dAFfEv@tAKpB{@hBgBvGwMpJ}M",
+   "length_m": 6368,
    "maneuvers": [
     {
      "type": 2,
@@ -1955,63 +1955,98 @@
     },
     {
      "type": 23,
-     "instruction": "Gardez la droite pour prendre N30.",
-     "street": "N30",
+     "instruction": "Gardez la droite pour prendre Rue des Vennes/N30.",
+     "street": "Rue des Vennes",
      "along": 1099
     },
     {
-     "type": 24,
-     "instruction": "Gardez la gauche pour prendre Boulevard de Douai/N30.",
-     "street": "Boulevard de Douai",
-     "along": 1832
+     "type": 14,
+     "instruction": "Tournez tout de suite à gauche pour rester sur Rue des Vennes/N30.",
+     "street": "Rue des Vennes",
+     "along": 1286
     },
     {
      "type": 24,
-     "instruction": "Gardez la gauche pour prendre Boulevard Raymond Poincaré.",
-     "street": "Boulevard Raymond Poincaré",
-     "along": 2980
+     "instruction": "Gardez la gauche vers Angleur/Luxembourg.",
+     "street": "N633",
+     "along": 1387
     },
     {
-     "type": 24,
-     "instruction": "Gardez la gauche pour prendre N30z.",
-     "street": "N30z",
-     "along": 3224
-    },
-    {
-     "type": 9,
-     "instruction": "Serrez à droite dans Pont du Roi Albert/N30.",
-     "street": "Pont du Roi Albert",
-     "along": 3927
-    },
-    {
-     "type": 15,
-     "instruction": "Tournez à gauche vers Huy/Pont de Fragnée.",
-     "street": "Boulevard Frère-Orban",
-     "along": 4123
-    },
-    {
-     "type": 10,
-     "instruction": "Tournez à droite vers Liège-Guillemins.",
-     "street": "Avenue Blonden",
-     "along": 4526
-    },
-    {
-     "type": 15,
-     "instruction": "Tournez à gauche vers Liège-Guillemins.",
-     "street": "N617c",
-     "along": 4602
-    },
-    {
-     "type": 16,
-     "instruction": "Serrez à gauche.",
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 1er sortie dans N633a.",
      "street": null,
-     "along": 5063
+     "exit": 1,
+     "along": 1876
     },
     {
-     "type": 6,
-     "instruction": "Votre destination est sur la gauche.",
+     "type": 27,
+     "instruction": "Quittez le rond-point dans N633a.",
+     "street": "N633a",
+     "along": 1889
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans A602.",
      "street": null,
-     "along": 5283
+     "exit": 2,
+     "along": 2010
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans E25/E 25.",
+     "street": "E25",
+     "along": 2040
+    },
+    {
+     "type": 20,
+     "instruction": "Prenez la sortie 36 vers Avroy/Laveu/Guillemins/Gare T.G.V..",
+     "street": "A602",
+     "along": 5216
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Avenue de l'Observatoire et prenez la 1er sortie dans Avenue de l'Observatoire/N607a.",
+     "street": "Avenue de l'Observatoire",
+     "exit": 1,
+     "along": 5581
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Avenue de l'Observatoire/N607a. Continuez sur N607a.",
+     "street": "N607a",
+     "along": 5609
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 1er sortie dans Rue du Plan Incliné.",
+     "street": null,
+     "exit": 1,
+     "along": 5801
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue du Plan Incliné.",
+     "street": "Rue du Plan Incliné",
+     "along": 5818
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Place des Guillemins et prenez la 1er sortie.",
+     "street": "Place des Guillemins",
+     "exit": 1,
+     "along": 6276
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point.",
+     "street": null,
+     "along": 6289
+    },
+    {
+     "type": 5,
+     "instruction": "Votre destination est sur la droite.",
+     "street": null,
+     "along": 6368
     }
    ]
   },

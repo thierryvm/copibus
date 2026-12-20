@@ -16,7 +16,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  BUS_COSTING_OPTIONS,
+  blendRoad,
+  simplifyRoad,
   cleanManeuvers,
+  encodePolyline,
+  roadSteps,
   decodePolyline,
   findCourseTrip,
   haversine,
@@ -130,6 +135,7 @@ async function rings(line: readonly LatLon[]): Promise<Ring[]> {
   const body = {
     shape: line.map(([lat, lon]) => ({ lat, lon })),
     costing: "bus",
+    costing_options: BUS_COSTING_OPTIONS,
     shape_match: "map_snap",
     filters: {
       attributes: [
@@ -163,6 +169,7 @@ async function trace(line: readonly LatLon[]): Promise<Traced> {
   const body = {
     shape: line.map(([lat, lon]) => ({ lat, lon })),
     costing: "bus",
+    costing_options: BUS_COSTING_OPTIONS,
     shape_match: "map_snap",
     directions_options: { units: "kilometers", language: "fr-FR" },
   };
@@ -217,7 +224,9 @@ function distanceTo(pts: readonly LatLon[], p: LatLon): number {
   return projectOnLine(pts, p)?.off ?? Infinity;
 }
 
-const lines: Record<string, Record<string, { maneuvers: Maneuver[] }>> = {};
+const lines: Record<string, Record<string, { maneuvers: Maneuver[]; road?: { polyline: string; steps: number[] } }>> = {};
+/** Share of the drawn road that falls back on the GTFS shape, per pattern (a high share deserves a look). */
+const roadFallback: string[] = [];
 /** Roundabout audit: one line per distinct ring position and exit change. */
 const audit = new Map<string, string>();
 let rejected = 0;
@@ -311,7 +320,16 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
     // contradicts, and says U-turns as such (see maneuverClean.ts).
     const cleaned = cleanManeuvers(line, maneuvers);
     for (const c of cleaned.changes) console.log(`  ~ ${label}: ${c}`);
-    (lines[routeId] ??= {})[String(p)] = { maneuvers: cleaned.maneuvers };
+    // The road the map draws: the matched streets, laid on the GTFS shape
+    // (see road.ts). Where the match strays, the GTFS shape is drawn instead.
+    const road = simplifyRoad(blendRoad(line, matched.pts));
+    const fromGtfs = road.pts.filter((pt) => line.some((g) => g[0] === pt[0] && g[1] === pt[1])).length;
+    const share = road.pts.length > 0 ? fromGtfs / road.pts.length : 1;
+    if (share > 0.2) roadFallback.push(`${label}: ${(share * 100).toFixed(0)} % of the drawn road from GTFS`);
+    (lines[routeId] ??= {})[String(p)] = {
+      maneuvers: cleaned.maneuvers,
+      road: { polyline: encodePolyline(road.pts, 6), steps: roadSteps(road.along) },
+    };
     total += cleaned.maneuvers.length;
     console.log(
       `${label}: ${Math.round(gtfsLen)} m, match ${(gap * 100).toFixed(1)} %, ${maneuvers.length} maneuvers` +
@@ -322,8 +340,10 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
 
 writeFileSync(
   join(dataDir, "maneuvers.json"),
-  `${JSON.stringify({ format: "copibus-maneuvers/1", source: "OpenStreetMap contributors (ODbL), map-matched with Valhalla, bus costing", lines })}\n`,
+  `${JSON.stringify({ format: "copibus-maneuvers/1", source: "OpenStreetMap contributors (ODbL), map-matched with Valhalla, bus costing with bus dimensions", lines })}\n`,
 );
 console.log(`\nRoundabout audit (${audit.size} positions):`);
 for (const [key, text] of [...audit].sort(([a], [b]) => a.localeCompare(b))) console.log(`  ${key}  ${text}`);
+console.log(`\nRoads drawn mostly from GTFS (${roadFallback.length}):`);
+for (const r of roadFallback) console.log(`  ${r}`);
 console.log(`${Object.keys(lines).length} lines, ${total} maneuvers written; ${rejected} patterns rejected, ${unresolved} courses unresolved`);

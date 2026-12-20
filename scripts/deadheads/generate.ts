@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   BANNEUX_DEPOT,
+  BUS_COSTING_OPTIONS,
   cleanManeuvers,
   depotVisits,
   driveSteps,
@@ -202,7 +203,7 @@ async function route(from: StopTime, to: StopTime, via: readonly Via[]): Promise
     ...via.map(({ at: [lat, lon], uturn }) => ({ lat, lon, type: uturn ? "via" : "through" })),
     { lat: to.stop.lat, lon: to.stop.lon, type: "break", search_filter: offMotorway },
   ];
-  const body = { locations, costing: "bus", directions_options: { units: "kilometers", language: "fr-FR" } };
+  const body = { locations, costing: "bus", costing_options: BUS_COSTING_OPTIONS, directions_options: { units: "kilometers", language: "fr-FR" } };
   const res = await fetch(`${valhalla}/route`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`Valhalla HTTP ${res.status} for ${from.stop.id}>${to.stop.id}`);
   const json = (await res.json()) as { trip: { legs: { shape: string; maneuvers: ValhallaManeuver[] }[] } };
@@ -229,6 +230,7 @@ async function rings(shape: string): Promise<Ring[]> {
   const body = {
     encoded_polyline: shape,
     costing: "bus",
+    costing_options: BUS_COSTING_OPTIONS,
     shape_match: "map_snap",
     filters: {
       attributes: [
@@ -320,7 +322,7 @@ for (const [key, { from, to }] of [...pairs].sort(([a], [b]) => a.localeCompare(
 
 writeFileSync(
   join(dataDir, "deadheads.json"),
-  `${JSON.stringify({ format: "copibus-deadheads/1", source: "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing", deadheads: out }, null, 1)}\n`,
+  `${JSON.stringify({ format: "copibus-deadheads/1", source: "OpenStreetMap contributors (ODbL), routed with Valhalla, bus costing with bus dimensions", deadheads: out }, null, 1)}\n`,
 );
 console.log(`${Object.keys(out).length} deadheads written`);
 if (unmatched.length > 0) {

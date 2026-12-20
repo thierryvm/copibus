@@ -58,7 +58,7 @@ import {
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
-import { EveAvatar, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
+import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
@@ -584,12 +584,12 @@ export default function Drive({
   const lastStopSaidRef = useRef("");
   useEffect(() => {
     muteRef.current = muted;
-    if (muted) window.speechSynthesis?.cancel();
+    if (muted) hushEve();
   }, [muted]);
   useEffect(() => writeFlag(EVERY_STOP_KEY, everyStop), [everyStop]);
   useEffect(() => writeFlag(NIGHT_KEY, night), [night]);
   // Leaving the driving screen silences the voice.
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => hushEve(), []);
   // Each step is announced once: the key, not the object, says whether it is new,
   // so a re-render with an equal step never repeats the sentence.
   const lastStepSaidRef = useRef("");

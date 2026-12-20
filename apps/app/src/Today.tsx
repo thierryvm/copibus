@@ -36,6 +36,8 @@ import {
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
+import { useAlerts } from "./alerts.ts";
+import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
 import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
@@ -379,10 +381,18 @@ export function DutySheet({
             front: entries[i] ? courseFront(entries[i]) : null,
             connections: entries[i]?.connections,
             turns: { routeId: pkg.route.id, pattern: trip.pattern },
+            tripId: trip.id,
           },
         ];
       }),
     [matches, entries],
+  );
+  // TEC notices (diversions, works, cancellations) of the day's lines, per course.
+  const routeIds = useMemo(() => [...new Set(matches.flatMap((m) => (m?.status === "found" ? [m.pkg.route.id] : [])))], [matches]);
+  const tecFeed = useAlerts(routeIds);
+  const notices = useMemo(
+    () => matches.map((m) => (m?.status === "found" ? courseNotices(tecFeed, { routeId: m.pkg.route.id, tripId: m.trip.id, stops: m.trip.times }, ymd) : [])),
+    [matches, tecFeed, ymd],
   );
   const courseCount = entries.filter((e) => e.kind === "COM" && e.course).length;
   // A track needs two points: a course without a usable shape keeps only its stops.
@@ -434,7 +444,12 @@ export function DutySheet({
             : next
               ? `${entry.place} → ${next.place}`
               : entry.place;
-    const flags = [change ? (change.previous === null ? "Carte verte" : "Changement de bus") : null, otherPole ? "Autre quai pour charger" : null].filter(
+    const stepNotices = notices[i] ?? [];
+    const flags = [
+      change ? (change.previous === null ? "Carte verte" : "Changement de bus") : null,
+      otherPole ? "Autre quai pour charger" : null,
+      noticeFlag(stepNotices),
+    ].filter(
       (f): f is string => f !== null,
     );
     return (
@@ -534,6 +549,7 @@ export function DutySheet({
               Télécharger l'arrivée à vide (GPX)
             </button>
           )}
+          {match?.status === "found" && <TecNotices items={stepNotices} stops={match.trip.times} />}
           {entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
             <CourseDetail course={entry.course} match={match} start={entry.start} />
           ) : (

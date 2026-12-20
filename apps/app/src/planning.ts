@@ -195,6 +195,16 @@ export function takeImportedLast(): string | null {
   }
 }
 
+/** Opens the week screen, once, on the week of `last` (a planning just saved elsewhere, e.g. from the Scanner). */
+export function rememberImportedLast(last: string | null): void {
+  if (!last) return;
+  try {
+    window.sessionStorage.setItem(IMPORTED_LAST_KEY, last);
+  } catch {
+    // The week screen then opens on the current week.
+  }
+}
+
 /**
  * Takes a planning out of the address (…#/week?planning=…), saves it and
  * leaves a clean address. Called once before the app renders.
@@ -205,10 +215,10 @@ export function importPlanningFromUrl(today: string): void {
   const { saved, last } = importPlanningText(hash, today);
   try {
     window.sessionStorage.setItem(IMPORTED_KEY, String(saved));
-    if (last) window.sessionStorage.setItem(IMPORTED_LAST_KEY, last);
   } catch {
     // Only the confirmation is lost.
   }
+  rememberImportedLast(last);
   // Keep the link in the address when nothing could be saved, so a reload can try again.
   if (saved > 0) window.history.replaceState(null, "", `${window.location.pathname}#/week`);
 }
@@ -218,6 +228,15 @@ export interface PlanningImport {
   readonly found: number;
   readonly saved: number;
   readonly last: string | null;
+}
+
+/** What the driver reads once a planning was saved (from a screenshot, by hand or from a link). */
+export function planningSavedText(r: PlanningImport): string {
+  return r.saved > 0
+    ? `Planning enregistré : ${r.saved} jour${r.saved > 1 ? "s" : ""} sur ce téléphone. La semaine affichée est celle du dernier jour reçu ; les flèches en haut changent de semaine.`
+    : r.found > 0
+      ? "Le téléphone refuse d'enregistrer (navigation privée ou mémoire pleine ?). Rien n'a été gardé."
+      : "Je n'ai trouvé aucun jour, ou ils sont trop loin dans le passé.";
 }
 
 /**

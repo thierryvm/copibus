@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "tsc -p tsconfig.json && pnpm run bundle",
-    "bundle": "esbuild src/vercel.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_eve.mjs && esbuild src/vercelRealtime.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_realtime.mjs && esbuild src/vercelAlerts.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_alerts.mjs"
+    "bundle": "esbuild src/vercel.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_eve.mjs && esbuild src/vercelRealtime.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_realtime.mjs && esbuild src/vercelTts.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_tts.mjs && esbuild src/vercelAlerts.ts --bundle --platform=node --format=esm --target=node22 --outfile=../../api/_alerts.mjs"
   },
   "dependencies": {
     "@copibus/core": "workspace:*"

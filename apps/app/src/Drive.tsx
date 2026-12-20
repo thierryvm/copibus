@@ -66,7 +66,7 @@ import {
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
-import { EveAvatar, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
+import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
@@ -616,12 +616,12 @@ export default function Drive({
   const lastStopSaidRef = useRef("");
   useEffect(() => {
     muteRef.current = muted;
-    if (muted) window.speechSynthesis?.cancel();
+    if (muted) hushEve();
   }, [muted]);
   useEffect(() => writeFlag(EVERY_STOP_KEY, everyStop), [everyStop]);
   useEffect(() => writeFlag(NIGHT_KEY, night), [night]);
   // Leaving the driving screen silences the voice.
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => hushEve(), []);
   // Each step is announced once: the key, not the object, says whether it is new,
   // so a re-render with an equal step never repeats the sentence.
   const lastStepSaidRef = useRef("");
@@ -898,7 +898,9 @@ export default function Drive({
   // driver chose (Moi). Never near a stop, a turn or a connection, off route,
   // while she talks, or just before leaving again (see chatMoment).
   const chatRef = useRef<{ at: number; recent: string[] }>({ at: 0, recent: [] });
-  const turnAhead = turnAlong !== null && (turns ?? []).some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600);
+  // Where the bus is unknown (no GPS, a vague fix), a turn may be near: Ève keeps quiet.
+  const turnAhead =
+    turnAlong === null ? (turns?.length ?? 0) > 0 || step?.kind === "course" : turns?.some((m) => m.along - turnAlong > -30 && m.along - turnAlong < 600) === true;
   const chatStep = before ? "before" : (step?.kind ?? "end");
   const nextDeparture = step?.kind === "transfer" ? step.to.departure : step?.kind === "depot" ? step.end : null;
   useEffect(() => {
@@ -1206,6 +1208,7 @@ export default function Drive({
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
           <EveAvatar
             className="drive-eve-face"
+            talking={!muted && eveSpeaking !== null}
             mood={driveMood({
               speaking: muted ? null : eveSpeaking,
               offRoute,

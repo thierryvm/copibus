@@ -53,7 +53,7 @@ par Thierry le 15/12/2026 ; le reste est à valider par écoute, par lots.
 | SPIXHE | Spihe | à valider |
 | SPRIMONT | Spri-mon | à valider |
 | THEUX | Teu | à valider |
-| TROOZ | Trôze | à valider |
+| TROOZ | Trô, comme « trop » (voix : « Trô » ; jamais « trousse ») | **validé** (Thierry, 19/12) |
 | TROU DE BRA | Trou de Bra | à valider |
 | VAUX-SOUS-OLNE | Vô-sous-Olne | à valider |
 | VERLEUMONT | Verleu-mon | à valider |

@@ -56,6 +56,25 @@ describe("planning as a calendar file", () => {
     expect(ics).toContain("DTEND;TZID=Europe/Brussels:20270101T011000\r\n");
   });
 
+  it("finds the planning without listing the storage", () => {
+    applyPlanning(parsePlanning("20261221.202.0623.1935"));
+    expect(planningIcs([], "20261219", now).events).toBe(1);
+  });
+
+  it("adds a service chosen in Copibus without a planning, as an all-day event", () => {
+    store.set("copibus.service.20261224", "203");
+    const { ics, events } = planningIcs([], "20261219", now);
+    expect(events).toBe(1);
+    expect(ics).toContain("SUMMARY:Service 203\r\n");
+    expect(ics).toContain("DTSTART;VALUE=DATE:20261224\r\n");
+  });
+
+  it("lets a day without service in the planning win over an older choice", () => {
+    applyPlanning(parsePlanning("20261225.RH"));
+    store.set("copibus.service.20261225", "201");
+    expect(planningIcs([], "20261219", now).events).toBe(0);
+  });
+
   it("says when there is nothing to add", () => {
     expect(planningIcs([], "20261219", now).events).toBe(0);
   });

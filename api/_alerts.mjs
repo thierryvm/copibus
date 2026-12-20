@@ -207,7 +207,7 @@ var LEXICON_TOWNS = {
   "SPIXHE": "Spihe",
   "SPRIMONT": "Sprimon",
   "THEUX": "Teu",
-  "TROOZ": "Tr\xF4ze",
+  "TROOZ": "Tr\xF4",
   "TROU DE BRA": "Trou de Bra",
   "VAUX-SOUS-OLNE": "V\xF4-sous-Olne",
   "VERLEUMONT": "Verleumon",
@@ -445,6 +445,9 @@ function parseRoutesQuery(q) {
   return ids;
 }
 var OLD_LINE_NOTICE_MS = 90 * 24 * 36e5;
+
+// ../core/src/eveTalk.ts
+var QUIET_BEFORE_CHAT_S = { discrete: null, normale: 15 * 60, bavarde: 7 * 60 };
 
 // src/alerts.ts
 var BMC_ALERT_URL = "https://api-management-opendata-production.azure-api.net/api/gtfs/feed/tec/rt/alert";

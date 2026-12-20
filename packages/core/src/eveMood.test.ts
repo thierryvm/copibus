@@ -18,7 +18,11 @@ describe("driveMood", () => {
 
   it("talks while the voice talks", () => {
     expect(driveMood({ ...calm, speaking: "info" })).toBe("parle");
-    expect(driveMood({ ...calm, speaking: "detente", step: "transfer" })).toBe("parle");
+  });
+
+  it("is happy while joking or saying something pleasant", () => {
+    expect(driveMood({ ...calm, speaking: "detente", step: "transfer" })).toBe("encourage");
+    expect(driveMood({ ...calm, speaking: "detente", offRoute: true })).toBe("alerte");
   });
 
   it("thinks while preparing the day", () => {
@@ -50,5 +54,6 @@ describe("idleMood", () => {
     expect(idleMood(null)).toBe("repos");
     expect(idleMood("info")).toBe("parle");
     expect(idleMood("alerte")).toBe("alerte");
+    expect(idleMood("detente")).toBe("encourage");
   });
 });

@@ -1,6 +1,7 @@
 import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
 import { readPresence, readVoiceChoice } from "./settings.ts";
+import { cloudPending, cloudSay, hushCloud, unlockCloudAudio } from "./cloudVoice.ts";
 
 export type MascotState = EveMood;
 
@@ -137,13 +138,47 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   synth.speak(u);
 }
 
+/**
+ * Tries the online neural voice first; it falls back on its own to the phone voice
+ * when the clip cannot be fetched or played. Returns false when it did not take the line.
+ */
+function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined, now: number): boolean {
+  return cloudSay(
+    naturalPhrasing(spokenText(text)),
+    {
+      rate: voiceSettings(tone).rate,
+      onStart: () => {
+        lastActivity = Date.now();
+        setSpeaking(tone);
+      },
+      onDone: () => {
+        lastActivity = Date.now();
+        if (cloudPending() === 0 && live.size === 0) setSpeaking(null);
+      },
+      fallback: () => {
+        if (synth) for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
+      },
+    },
+    now,
+  );
+}
+
+/** Silences Ève at once, whichever voice is speaking. */
+export function hushEve(): void {
+  hushCloud();
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  synth?.cancel();
+  live.clear();
+  setSpeaking(null);
+}
+
 /** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
 export function sayNow(text: string, tone: Tone = "info"): void {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  hushEve();
+  unlockCloudAudio();
+  if (sayInCloud(text, tone, synth, Date.now())) return;
   if (!synth) return;
-  synth.cancel();
-  live.clear();
-  setSpeaking(null);
   for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
 }
 
@@ -155,17 +190,24 @@ export function sayNow(text: string, tone: Tone = "info"): void {
  */
 export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  if (!synth) return false;
-  if (live.size > 0 && !synth.speaking && !synth.pending) {
+  if (synth && live.size > 0 && !synth.speaking && !synth.pending) {
     live.clear(); // ended without events
     setSpeaking(null);
   }
-  if (live.size > 0 && now - lastActivity > STALL_MS) {
+  if (synth && live.size > 0 && now - lastActivity > STALL_MS) {
     // The engine claims to talk but has said nothing for a long while: restart it.
     synth.cancel();
     live.clear();
     setSpeaking(null);
   }
+  if (live.size === 0) {
+    // The phone voice is quiet, so the online voice may take the line.
+    // A cloud line counts as one queued sentence.
+    if (cloudPending() + 1 > MAX_QUEUED) return false;
+    if (sayInCloud(text, tone, synth, now)) return true;
+  }
+  // Never talk over a cloud clip with the phone voice: let the caller retry.
+  if (!synth || cloudPending() > 0) return false;
   const chunks = speechChunks(text);
   if (live.size + chunks.length > MAX_QUEUED) return false;
   for (const chunk of chunks) utter(synth, chunk, tone);
@@ -219,6 +261,11 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
           <g className="eve-eyes">
             {eye("l", 168)}
             {eye("r", 243)}
+          </g>
+          {/* Rosy cheeks: joy only. */}
+          <g className="eve-blush" fill="#ff8fb1" stroke="none" filter="none">
+            <ellipse cx="150" cy="200" rx="11" ry="6" />
+            <ellipse cx="262" cy="200" rx="11" ry="6" />
           </g>
           {/* Brows only show for worry (alert) and doubt (thinking). */}
           <path className="eve-bw" d="M151 157 l26 -7 M234 150 l26 7" strokeWidth="5" fill="none" />
@@ -282,12 +329,15 @@ function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | n
  * (the drive screen): the expression is `mood`, the mouth talks with the voice.
  * Decorative: never a control while driving.
  */
-export function EveAvatar({ mood, className = "" }: { mood: EveMood; className?: string }) {
-  const { mouthRef } = useBabble(mood === "parle");
+export function EveAvatar({ mood, talking = mood === "parle", className = "" }: { mood: EveMood; talking?: boolean; className?: string }) {
+  const { mouthRef } = useBabble(talking);
   return (
-    <span className={`eve-avatar s-${mood} ${className}`.trim()} aria-hidden="true">
+    <span className={`eve-avatar s-${mood}${talking ? " eve-talking" : ""} ${className}`.trim()} aria-hidden="true">
       <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-      <EveFace mouthRef={mouthRef} />
+      {/* Keyed on the mood: each change of expression gets a small pop. */}
+      <span key={mood} className="eve-swap">
+        <EveFace mouthRef={mouthRef} />
+      </span>
     </span>
   );
 }
@@ -307,11 +357,14 @@ export function Mascot() {
   const [status, setStatus] = useState("");
   const voice = useEveSpeaking();
   const shown: MascotState = state === "repos" ? idleMood(voice) : state;
-  const { mouthRef, nudge } = useBabble(shown === "parle");
+  // The greeting is said in her happy face; the mouth moves whenever she speaks.
+  const [greeting, setGreeting] = useState(false);
+  const talking = shown === "parle" || greeting || (state === "repos" && voice !== null);
+  const { mouthRef, nudge } = useBabble(talking);
   const alertRef = useRef<number | undefined>(undefined);
   const watchdogRef = useRef<number | undefined>(undefined);
   // The utterance in flight: handlers of an older one must not touch the state.
-  const currentRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const currentRef = useRef<object | null>(null);
 
   const showAlert = (message: string) => {
     setStatus(message);
@@ -323,6 +376,7 @@ export function Mascot() {
   /** Ends the utterance in flight, if any; `failed` reports it as an error. */
   const finish = (failed: boolean) => {
     currentRef.current = null;
+    setGreeting(false);
     window.clearTimeout(watchdogRef.current);
     if (failed) showAlert(`${NAME} n'a pas pu parler sur cet appareil.`);
     else setState("repos");
@@ -333,7 +387,7 @@ export function Mascot() {
       window.clearTimeout(alertRef.current);
       window.clearTimeout(watchdogRef.current);
       currentRef.current = null;
-      (window.speechSynthesis as SpeechSynthesis | undefined)?.cancel();
+      hushEve();
     },
     [],
   );
@@ -353,65 +407,108 @@ export function Mascot() {
   const onClick = () => {
     // Older browsers lack the Web Speech API: the type says otherwise, so widen it.
     const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-    if (!synth) {
-      showAlert(`La voix de ${NAME} n'est pas disponible sur cet appareil.`);
-      return;
-    }
     // Queued or speaking: a second press stops it (synth.speaking is still false while queued).
     if (currentRef.current) {
-      synth.cancel();
+      hushEve();
       finish(false);
       return;
     }
     window.clearTimeout(alertRef.current);
     setStatus("");
-    const utterance = new SpeechSynthesisUtterance(naturalPhrasing(spokenText(smile("bonjour", GREETING))));
-    utterance.lang = "fr-BE";
-    const voice = pickFrenchVoice(synth);
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    }
+    const text = naturalPhrasing(spokenText(smile("bonjour", GREETING)));
     const { rate, pitch } = voiceSettings("detente");
-    utterance.rate = rate;
-    utterance.pitch = pitch;
-    const mine = () => currentRef.current === utterance;
-    utterance.onstart = () => {
-      if (mine()) setState("parle");
-    };
-    utterance.onboundary = () => {
-      if (mine()) nudge();
-    };
-    utterance.onend = () => {
-      if (mine()) finish(false);
-    };
-    utterance.onerror = (event) => {
-      if (!mine()) return;
-      // A cancel we asked for is not a failure.
-      finish(event.error !== "canceled" && event.error !== "interrupted");
-    };
-    currentRef.current = utterance;
-    watchdogRef.current = window.setTimeout(() => {
-      if (!mine()) return;
-      synth.cancel();
-      finish(true);
-    }, SPEECH_TIMEOUT_MS);
-    setState("reflechit");
-    synth.speak(utterance);
+    hushEve();
+    unlockCloudAudio();
+    // The cloud voice first; the phone's voice when it cannot or when it fails.
+    const token = {};
+    const mineCloud = () => currentRef.current === token;
+    const inCloud = cloudSay(
+      text,
+      {
+        rate,
+        onStart: () => {
+          if (!mineCloud()) return;
+          setState("encourage");
+          setGreeting(true);
+        },
+        onDone: () => {
+          if (mineCloud()) finish(false);
+        },
+        fallback: () => {
+          if (synth && currentRef.current === null) speakLocally(synth);
+        },
+      },
+      Date.now(),
+    );
+    if (inCloud) {
+      currentRef.current = token;
+      watchdogRef.current = window.setTimeout(() => {
+        if (!mineCloud()) return;
+        hushEve();
+        finish(true);
+      }, SPEECH_TIMEOUT_MS);
+      setState("reflechit");
+      return;
+    }
+    if (!synth) {
+      showAlert(`La voix de ${NAME} n'est pas disponible sur cet appareil.`);
+      return;
+    }
+    speakLocally(synth);
+
+    function speakLocally(synth: SpeechSynthesis) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "fr-BE";
+      const voice = pickFrenchVoice(synth);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      }
+      utterance.rate = rate;
+      utterance.pitch = pitch;
+      const mine = () => currentRef.current === utterance;
+      utterance.onstart = () => {
+        if (!mine()) return;
+        setState("encourage");
+        setGreeting(true);
+      };
+      utterance.onboundary = () => {
+        if (mine()) nudge();
+      };
+      utterance.onend = () => {
+        if (mine()) finish(false);
+      };
+      utterance.onerror = (event) => {
+        if (!mine()) return;
+        // A cancel we asked for is not a failure.
+        finish(event.error !== "canceled" && event.error !== "interrupted");
+      };
+      currentRef.current = utterance;
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = window.setTimeout(() => {
+        if (!mine()) return;
+        synth.cancel();
+        finish(true);
+      }, SPEECH_TIMEOUT_MS);
+      setState("reflechit");
+      synth.speak(utterance);
+    }
   };
 
   return (
     <>
       <button
         type="button"
-        className={`mascot s-${shown}`}
+        className={`mascot s-${shown}${talking ? " eve-talking" : ""}`}
         aria-label={`${NAME}, assistante vocale`}
-        aria-pressed={state === "parle"}
+        aria-pressed={greeting}
         onClick={onClick}
       >
         <span className="frame">
           <img src="/mascotte/repos.jpg" alt="" draggable={false} />
-          <EveFace mouthRef={mouthRef} />
+          <span key={shown} className="eve-swap">
+            <EveFace mouthRef={mouthRef} />
+          </span>
         </span>
       </button>
       <span className="sr-only" role="status" aria-live="polite">

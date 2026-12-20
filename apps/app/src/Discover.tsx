@@ -6,6 +6,7 @@ import { DutyMask, versionBreaks, versionHours, versionKind } from "./ServiceCar
 import { DutySheet } from "./Today.tsx";
 import { REGION, formatYmd, useDuties, useNetwork, ymdToDate } from "./data.ts";
 import { useToday } from "./useToday.ts";
+import { Illustration } from "./Illustration.tsx";
 
 const longDate = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 
@@ -59,6 +60,7 @@ export function Discover() {
   if (version === null) {
     return (
       <section aria-labelledby="discover-title" className="discover">
+        <Illustration name="hero" />
         <h1 id="discover-title">
           Découvrir un service
         </h1>

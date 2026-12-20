@@ -1188,3 +1188,11 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 /* Vault settings: one action per line, with room between them (they touched, 2026-12-20). */
 .vault-settings-actions { display: grid; gap: 10px; margin-top: 12px; }
 .vault-settings-actions .btn { width: 100%; margin: 0; }
+
+/* Ève illustrations (decorative WebP, precached for offline use). */
+.illus { display: block; max-width: 100%; height: auto; border-radius: 18px; user-select: none; }
+.illus-hero { width: 100%; margin: 0 0 14px; aspect-ratio: 16 / 9; object-fit: cover; }
+.illus-weekOff, .illus-guide { width: min(220px, 60%); margin: 4px auto 10px; }
+.illus-empty { text-align: center; padding: 8px 0 4px; }
+.drive-loading .illus-mapLoading { width: min(200px, 50vw); margin: 0 auto 12px; }
+.drive-loading > span { display: block; text-align: center; }

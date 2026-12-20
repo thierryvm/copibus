@@ -24,7 +24,12 @@ class FakeAudio {
   static failPlay = false;
   /** iOS sometimes neither ends nor fails: the element just stays silent. */
   static hang = false;
+  /** play() resolves, then the sound stops halfway without any event. */
+  static stall = false;
   src = "";
+  duration = Number.NaN;
+  currentTime = 0;
+  onloadedmetadata: (() => void) | null = null;
   playbackRate = 1;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -32,6 +37,12 @@ class FakeAudio {
     FakeAudio.played.push(this.src);
     if (FakeAudio.failPlay) return Promise.reject(new Error("blocked"));
     if (FakeAudio.hang) return new Promise(() => {});
+    if (FakeAudio.stall) {
+      this.duration = 2;
+      this.currentTime = 1;
+      setTimeout(() => this.onloadedmetadata?.(), 0);
+      return Promise.resolve();
+    }
     // A real element ends well after play() has resolved.
     setTimeout(() => this.onended?.(), 0);
     return Promise.resolve();
@@ -54,6 +65,7 @@ beforeEach(() => {
   FakeAudio.played = [];
   FakeAudio.failPlay = false;
   FakeAudio.hang = false;
+  FakeAudio.stall = false;
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("fetch", fetchMock);
@@ -185,6 +197,26 @@ describe("cloudSay", () => {
       expect(cloudPending()).toBe(2);
       await vi.advanceTimersByTimeAsync(31_000);
       // Stuck before it ever started: both lines are said by the phone's voice.
+      expect(a.fallback).toHaveBeenCalledTimes(1);
+      expect(b.fallback).toHaveBeenCalledTimes(1);
+      expect(cloudPending()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a clip again with the phone voice when it stalls halfway", async () => {
+    vi.useFakeTimers();
+    try {
+      FakeAudio.stall = true;
+      const a = line();
+      const b = line();
+      cloudSay("Un", a);
+      cloudSay("Deux", b);
+      // The clip comes from a real (fake) fetch: wait for it, however slow the machine.
+      await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
+      // 2 s of clip plus the margin: the watchdog finds it was never heard out.
+      await vi.advanceTimersByTimeAsync(7_000);
       expect(a.fallback).toHaveBeenCalledTimes(1);
       expect(b.fallback).toHaveBeenCalledTimes(1);
       expect(cloudPending()).toBe(0);

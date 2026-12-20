@@ -34,6 +34,8 @@ const REST_AFTER_FAILURE_MS = 60_000;
 export const CLIP_DEADLINE_MS = 6_000;
 /** Margin past a clip's length before a silent audio element counts as stuck. */
 const STUCK_MARGIN_MS = 4_000;
+/** How close to its end a stalled clip counts as heard, in seconds. */
+const END_SLACK_S = 0.3;
 /** Longest wait when the element never even reports a length. */
 const STUCK_MAX_MS = 30_000;
 const CACHE_SIZE = 30;
@@ -264,7 +266,15 @@ async function playNext(): Promise<void> {
   // and Ève would fall mute (simulation x8, 2026-12-20). A watchdog ends it.
   const watch = (ms: number) => {
     clearTimeout(stuck);
-    stuck = setTimeout(() => finish(started), ms);
+    stuck = setTimeout(() => finish(started && playedToEnd()), ms);
+  };
+  // A clip that started then stalled was not heard to the end: the phone's
+  // voice says it again rather than drop it (and a broken element would
+  // otherwise drop every later line in silence).
+  const playedToEnd = () => {
+    const seconds = Number(el.duration);
+    const at = Number(el.currentTime);
+    return Number.isFinite(seconds) && seconds > 0 && Number.isFinite(at) && at >= seconds - END_SLACK_S;
   };
   const finish = (ok: boolean) => {
     if (settled || gen !== generation) return;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatDuration, isSundayOrHoliday, totalHours, weeksOfMonth, type DayHours, type DutyVersion, type HoursTotal } from "@copibus/core";
-import { allDayHours, readTypedHours, saveTypedHours } from "./hours.ts";
+import { allDayHours, normalizeDuration, readTypedHours, saveTypedHours } from "./hours.ts";
 import { formatYmd, useStorageChanges } from "./data.ts";
 import { PLAN_KEY_PREFIX } from "./planning.ts";
 
@@ -80,7 +80,7 @@ function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
       setError(null);
       setEditing(false);
       onSaved();
-    } else setError("Écris les heures comme sur Mon planning, par exemple 07:13. TD ne peut pas être plus petit que TTE.");
+    } else setError(work.trim() === "" ? "Mets au moins le TTE de la Synthèse." : "TD ne peut pas être plus petit que TTE : vérifie les deux heures de la Synthèse.");
   };
   const clear = () => {
     saveTypedHours(d.ymd, null);
@@ -110,15 +110,16 @@ function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
       {d.source && <p className="muted small hours-source">Source : {SOURCE_LABEL[d.source]}</p>}
       {editing && (
         <div className="hours-edit">
-          <p className="small">Dans Mon planning, touche ce jour puis « Synthèse », et recopie :</p>
+          <p className="small">Dans Mon planning, touche ce jour puis « Synthèse », et recopie (touche une case pour tourner les heures et les minutes) :</p>
           <div className="hours-fields">
             <label>
               TTE
-              <input inputMode="numeric" placeholder="07:13" value={work} onChange={(e) => setWork(e.target.value)} />
+              {/* A time field: the phone's own wheel (iPhone) or clock (Android), no colon to type. */}
+              <input type="time" step={60} value={normalizeDuration(work) ?? ""} onChange={(e) => setWork(e.target.value)} />
             </label>
             <label>
               TD
-              <input inputMode="numeric" placeholder="07:53" value={duty} onChange={(e) => setDuty(e.target.value)} />
+              <input type="time" step={60} value={normalizeDuration(duty) ?? ""} onChange={(e) => setDuty(e.target.value)} />
             </label>
           </div>
           {error && (

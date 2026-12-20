@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 /** onnxruntime-web exports no package.json: find its folder from one of its files. */
@@ -42,7 +43,8 @@ export function voiceBase(): string {
   return `voix/${h.digest("hex").slice(0, 10)}`;
 }
 
-const CACHE = join(dirname(new URL(import.meta.url).pathname), "node_modules", ".cache", "copibus-voix");
+// fileURLToPath, not URL.pathname: on Windows the latter gives "/C:/…", which join() turns into "C:\C:\…".
+const CACHE = join(dirname(fileURLToPath(import.meta.url)), "node_modules", ".cache", "copibus-voix");
 
 /** Reads a (GNU/ustar) tar archive into its regular files. */
 export function untar(buf: Uint8Array): Map<string, Uint8Array> {

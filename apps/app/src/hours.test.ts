@@ -59,3 +59,19 @@ describe("hours worked", () => {
     expect(lines.find((l) => l.startsWith("16/01/2027"))).toMatch(/;D;.*;actuel;;;$/);
   });
 });
+
+describe("typed durations", () => {
+  it("reads what a normal keyboard gives", async () => {
+    const { normalizeDuration } = await import("./hours.ts");
+    expect(normalizeDuration("07:53")).toBe("07:53");
+    expect(normalizeDuration("7:53")).toBe("07:53");
+    expect(normalizeDuration("7h53")).toBe("07:53");
+    expect(normalizeDuration("7 H 53")).toBe("07:53");
+    expect(normalizeDuration("753")).toBe("07:53");
+    expect(normalizeDuration("0753")).toBe("07:53");
+    expect(normalizeDuration("10.12")).toBe("10:12");
+    expect(normalizeDuration("07")).toBeNull();
+    expect(normalizeDuration("7:75")).toBeNull();
+    expect(normalizeDuration("")).toBeNull();
+  });
+});

@@ -421,7 +421,9 @@ function useVaultSync(blob: VaultBlob | null, setBlob: (b: VaultBlob | null) => 
   }, [userId, sync]);
 
   const shown: SyncNote | null =
-    auth.status === "off" || auth.status === "out"
+    auth.status === "off"
+      ? { tone: "muted", text: "Sur ce téléphone seulement." }
+      : auth.status === "out"
       ? { tone: "muted", text: "Sur ce téléphone seulement. Avec un compte, une copie chiffrée te suit sur un autre téléphone." }
       : auth.status === "in" && auth.needsSecondStep
         ? { tone: "warn", text: "Termine la double authentification (Mon compte) pour retrouver la copie de ton compte." }
@@ -650,15 +652,17 @@ function VaultSettings({
     return (
       <details className="card me-card vault-settings">
         <summary>Réglages du coffre</summary>
-        <button type="button" className="btn btn-ghost" onClick={() => reset("pass")}>
-          Changer la phrase du coffre
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => reset("code")}>
-          Nouveau code de secours
-        </button>
-        <button type="button" className="btn btn-ghost danger" onClick={() => reset("delete")}>
-          Effacer le coffre
-        </button>
+        <div className="vault-settings-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => reset("pass")}>
+            Changer la phrase du coffre
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => reset("code")}>
+            Nouveau code de secours
+          </button>
+          <button type="button" className="btn btn-ghost danger" onClick={() => reset("delete")}>
+            Effacer le coffre
+          </button>
+        </div>
       </details>
     );
 

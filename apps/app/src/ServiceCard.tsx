@@ -91,7 +91,7 @@ function Chevron({ dir }: { dir: "left" | "right" }) {
 const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
 
 /** The day mask drawn as on the sheet: the version's days filled, the date's weekday outlined. */
-export function MaskCells({ days, weekday }: { days: readonly IsoWeekday[]; weekday: IsoWeekday }) {
+export function MaskCells({ days, weekday }: { days: readonly IsoWeekday[]; weekday?: IsoWeekday | undefined }) {
   return (
     <span className="mask-cells" aria-hidden="true">
       {LETTERS.map((l, i) => {
@@ -104,6 +104,25 @@ export function MaskCells({ days, weekday }: { days: readonly IsoWeekday[]; week
       })}
     </span>
   );
+}
+
+/**
+ * The sheet's day mask (12*45, **3**…) next to the drawn days, so the stars
+ * read as the sheet's code and not as stray formatting.
+ */
+export function DutyMask({ version, weekday }: { version: DutyVersion; weekday?: IsoWeekday | undefined }) {
+  const mask = versionDayMask(version);
+  return (
+    <span className="duty-mask" aria-label={`Jours : ${readableDays(version.days)}, masque de la feuille ${mask}`}>
+      <MaskCells days={version.days} weekday={weekday} />
+      <span className="mask-text" aria-hidden="true">{mask}</span>
+    </span>
+  );
+}
+
+/** "Jour scolaire", "Dimanche"…: the version's kind of day, without its days (the mask shows them). */
+export function versionKind(version: DutyVersion): string {
+  return capitalize(DAY_CODE_LABELS[version.dayCode]);
 }
 
 /** "Dimanche · dimanche" reads badly: the day code alone when it already names the days. */

@@ -114,8 +114,9 @@ export function FixPanel({ versionId, index, sheet, fix }: { versionId: string; 
           )}
         </form>
       ) : (
-        <button type="button" className="btn btn-ghost fix-open" onClick={open}>
-          {fix ? "Modifier ma correction" : "Corriger"}
+        // A quiet link, not a button on every step: it is the exception, not the day's action.
+        <button type="button" className="link-btn fix-open" onClick={open}>
+          {fix ? "Modifier ma correction" : "Une erreur ? Corriger cette étape"}
         </button>
       )}
       {failed && !editing && <p className="danger small">Ce téléphone n'a pas pu enregistrer.</p>}

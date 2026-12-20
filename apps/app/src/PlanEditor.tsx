@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { dutyServices, feedCovers, isoWeekdayOfYmd, planDutyDay, versionDayMask, type WeekScreenDay } from "@copibus/core";
 import { REGION, savedVersionId, useDuties, useNetwork, type Duties, type Network } from "./data.ts";
@@ -99,18 +99,34 @@ export function PlanEditor({
   const empty = rows.filter((r) => r.kind === "empty").length;
   const filled = rows.length - empty;
 
+  const listRef = useRef<HTMLUListElement>(null);
+  const wrong = problems.filter((p) => p !== null).length;
+
+  /**
+   * A refused save must never look like a dead button (test of 2026-12-20:
+   * the error sat on a row far above, off screen): say it next to the button
+   * and bring the first wrong day into view.
+   */
   function save() {
     setTried(true);
-    if (problems.some((p) => p !== null) || filled === 0) return;
+    const first = problems.findIndex((p) => p !== null);
+    if (first >= 0) {
+      const row = listRef.current?.children[first] as HTMLElement | undefined;
+      row?.scrollIntoView({ block: "center", behavior: "smooth" });
+      row?.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
+      return;
+    }
+    if (filled === 0) return;
     onSave(rowsToDays(rows));
   }
 
   return (
     <div className="plan-editor">
       <p>{intro}</p>
-      <ul className="plan-review" role="list">
+      {empty > 0 && <p className="small muted">« À compléter » : jour pas lu ou vide. Choisis Service ou Repos / congé, ou laisse-le tel quel.</p>}
+      <ul className="plan-review" role="list" ref={listRef}>
         {rows.map((r, i) => (
-          <li key={r.ymd} className="plan-edit-row">
+          <li key={r.ymd} className={`plan-edit-row${tried && problems[i] ? " is-wrong" : ""}`}>
             <div className="plan-edit-line">
               <span className="plan-review-day">{dayLabel(r.ymd)}</span>
               <select aria-label={`Type du ${dayLabel(r.ymd)}`} value={r.kind} onChange={(e) => set(i, { kind: e.target.value as RowKind })}>
@@ -145,7 +161,6 @@ export function PlanEditor({
                 />
               </div>
             )}
-            {r.kind === "empty" && <p className="small alert-text">Pas lu sur la capture : choisis Service ou Repos / congé, ou laisse vide.</p>}
             {r.kind === "service" && <VersionHint service={r.service} ymd={r.ymd} duties={duties} network={network} />}
             {tried && problems[i] && <p className="small alert-text">{problems[i]}</p>}
           </li>
@@ -156,7 +171,16 @@ export function PlanEditor({
           {empty} jour{empty > 1 ? "s" : ""} « À compléter » ne {empty > 1 ? "seront" : "sera"} pas enregistré{empty > 1 ? "s" : ""}.
         </p>
       )}
-      {tried && filled === 0 && <p className="small alert-text">Remplis au moins un jour.</p>}
+      {tried && wrong > 0 && (
+        <p className="small alert-text" role="alert">
+          Pas encore enregistré : {wrong === 1 ? "un jour est à corriger" : `${wrong} jours sont à corriger`} (en orange plus haut).
+        </p>
+      )}
+      {tried && wrong === 0 && filled === 0 && (
+        <p className="small alert-text" role="alert">
+          Pas encore enregistré : remplis au moins un jour.
+        </p>
+      )}
       <div className="plan-actions">
         <button type="button" className="btn" onClick={save}>
           C'est bon, enregistrer

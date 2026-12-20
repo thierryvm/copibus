@@ -48,6 +48,25 @@ export function parseSavedFree(raw: string | null, ymd: string): Saved | null {
   }
 }
 
+
+/**
+ * One choice, one big button: "Guider" (real GPS) is the action; the simulation
+ * stays one tap away as a plain link (test of 2026-12-20: four big buttons per
+ * course were too many to read between two stops).
+ */
+function GoPair({ onGo, primary }: { onGo: (simulate: boolean) => void; primary: boolean }) {
+  return (
+    <div className="free-pair">
+      <button type="button" className={`btn btn-big ${primary ? "btn-go" : "btn-ghost"}`} onClick={() => onGo(false)}>
+        Guider
+      </button>
+      <button type="button" className="link-btn free-sim" onClick={() => onGo(true)}>
+        ou simuler à l'arrêt
+      </button>
+    </div>
+  );
+}
+
 function readSaved(ymd: string): Saved | null {
   try {
     return parseSavedFree(window.localStorage.getItem(LAST_KEY), ymd);
@@ -137,7 +156,7 @@ function DepartureRow({
             </span>
             <span className="muted small">
               arrivée {formatClock(d.arrival)} · course {freeCourseName(d)}
-              {services && services.length > 0 && <> · dans ton {services.join(", ")}</>}
+              {services && services.length > 0 && <> · farde du {services.join(", ")}</>}
             </span>
             {d.through.length > 0 && <span className="muted small">passe par {d.through.join(" · ")}</span>}
           </span>
@@ -145,27 +164,13 @@ function DepartureRow({
         {open && (
           <div className="free-actions">
             <p className="free-actions-title">Cette course</p>
-            <div className="free-pair">
-              <button type="button" className="btn btn-big btn-go" onClick={() => onGo([d], false)}>
-                Guider pour de vrai
-              </button>
-              <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d], true)}>
-                ▶ Simuler (à l'arrêt)
-              </button>
-            </div>
+            <GoPair onGo={(sim) => onGo([d], sim)} primary={true} />
             {fromSheets.map(({ service, rest }) => (
               <div key={service} className="free-actions">
                 <p className="free-actions-title">
                   Avec la suite de ton {service} ({rest.length} course{rest.length > 1 ? "s" : ""} de plus)
                 </p>
-                <div className="free-pair">
-                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...rest], false)}>
-                    Guider pour de vrai
-                  </button>
-                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...rest], true)}>
-                    ▶ Simuler (à l'arrêt)
-                  </button>
-                </div>
+                <GoPair onGo={(sim) => onGo([d, ...rest], sim)} primary={false} />
                 <p className="muted small">D'après ta farde du {service} : {rest.map((n) => `${formatClock(n.departure)} ${freeCourseName(n)}`).join(", ")}.</p>
               </div>
             ))}
@@ -174,14 +179,7 @@ function DepartureRow({
                 <p className="free-actions-title">
                   Avec la suite de ce bus ({next.length} course{next.length > 1 ? "s" : ""} de plus)
                 </p>
-                <div className="free-pair">
-                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...next], false)}>
-                    Guider pour de vrai
-                  </button>
-                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...next], true)}>
-                    ▶ Simuler (à l'arrêt)
-                  </button>
-                </div>
+                <GoPair onGo={(sim) => onGo([d, ...next], sim)} primary={false} />
                 <p className="muted small">
                   Suite d'après le roulement TEC de ce bus :{" "}
                   {next.map((n) => `${formatClock(n.departure)} ${freeCourseName(n)}`).join(", ")}. Un roulement suit le bus, pas le chauffeur :
@@ -190,7 +188,7 @@ function DepartureRow({
               </>
             )}
             <p className="muted small">
-              « Pour de vrai » suit ton GPS : en attendant d'être sur la ligne, Ève te dit de rejoindre le départ. « Simuler » fait rouler le bus
+              « Guider » suit ton GPS : en attendant d'être sur la ligne, Ève te dit de rejoindre le départ. « Simuler » fait rouler le bus
               tout seul depuis le départ, pour voir et entendre le parcours.
             </p>
             <ol className="stops">

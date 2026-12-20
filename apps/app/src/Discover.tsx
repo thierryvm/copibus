@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { dutyServices, feedCovers, planDutyDay, toServiceDate, versionDayMask, type DutyVersion } from "@copibus/core";
+import { dutyServices, feedCovers, planDutyDay, toServiceDate, type DutyVersion } from "@copibus/core";
 import { DAY_STATUS_LABELS, cachedCourseMatches } from "./dayStatus.ts";
 import { versionStatus } from "./Me.tsx";
-import { versionBreaks, versionHours, versionLabel } from "./ServiceCard.tsx";
+import { DutyMask, versionBreaks, versionHours, versionKind } from "./ServiceCard.tsx";
 import { DutySheet } from "./Today.tsx";
 import { REGION, formatYmd, useDuties, useNetwork, ymdToDate } from "./data.ts";
 import { useToday } from "./useToday.ts";
@@ -83,11 +83,11 @@ export function Discover() {
                     <a className="me-row discover-row" href={discoverHref(v.id)}>
                       <span className="wk-svc">{v.service}</span>
                       <span className="me-row-text">
-                        <span>{v.date ? `Le ${formatYmd(v.date)}` : versionLabel(v)}</span>
-                        <span className="muted small">
-                          <span className="mask-text">{versionDayMask(v)}</span>
-                          {hours ? ` · ${hours}` : ""}
+                        <span>
+                          {v.date ? `Le ${formatYmd(v.date)}` : versionKind(v)}
+                          {hours ? <span className="muted small"> · {hours}</span> : null}
                         </span>
+                        <DutyMask version={v} />
                       </span>
                       <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
                     </a>
@@ -149,8 +149,8 @@ export function Discover() {
         <h1 id="discover-title" className="discover-title">
           Service {version.service}
         </h1>
-        <p>
-          {versionLabel(version)} · <span className="mask-text">{versionDayMask(version)}</span>
+        <p className="discover-kind">
+          {versionKind(version)} <DutyMask version={version} />
         </p>
         {(hours || breaks.length > 0) && (
           <p>

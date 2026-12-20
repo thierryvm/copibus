@@ -850,8 +850,8 @@ export function Today() {
               onStorageError={setStorageError}
             />
           )}
+          {/* A day with its duty already offers its own simulation: no second "Visionner" card (test of 2026-12-20). */}
           {status !== "missing" && body}
-          {status !== "missing" && chosen !== null && <DiscoverLink />}
         </>
       )}
 

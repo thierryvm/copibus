@@ -205,9 +205,15 @@ export function rememberImportedLast(last: string | null): void {
   }
 }
 
+/** Today's calendar date on this phone, as a planning link reads it. */
+export function todayForImport(now: Date = new Date()): string {
+  return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+}
+
 /**
  * Takes a planning out of the address (…#/week?planning=…), saves it and
- * leaves a clean address. Called once before the app renders.
+ * leaves a clean address. Called before the app renders, and again when a
+ * link is opened while the app runs.
  */
 export function importPlanningFromUrl(today: string): void {
   const hash = window.location.hash;

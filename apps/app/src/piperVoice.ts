@@ -35,8 +35,8 @@ export const ENGINE_MB = 16;
 
 const CACHE_NAME = "copibus-voix";
 const READY_PREFIX = "copibus.voice.piper.";
-/** A long announcement on an old phone takes a few seconds; past this, the phone's voice says it. */
-const SPEAK_TIMEOUT_MS = 20_000;
+/** Past this the worker is presumed stuck and is restarted (the line itself already went to the phone's voice after CLIP_DEADLINE_MS). */
+const SPEAK_TIMEOUT_MS = 10_000;
 
 const base = (): string => (typeof __VOICE_BASE__ === "string" ? `/${__VOICE_BASE__}` : "/voix/test");
 const url = (name: string): string => `${base()}/${name}`;
@@ -235,28 +235,31 @@ function loadModel(model: string): Promise<void> {
  */
 export async function piperClip(text: string, voice: PiperVoice, rate = 1): Promise<Blob | null> {
   if (!piperSupported() || !piperReady(voice)) return null;
+  try {
+    // Loading the model may take a while on a phone: never cut short, the
+    // line itself goes to the phone's voice meanwhile (cloudVoice's deadline).
+    await loadModel(voice.model);
+  } catch (error) {
+    if (error instanceof Error && error.message === "missing") {
+      // The phone emptied the cache: offer the download again.
+      setReady(voice.model, false);
+    }
+    resetPiperWorker();
+    return null;
+  }
+  const lengthScale = 1 / Math.min(1.5, Math.max(0.75, rate));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), SPEAK_TIMEOUT_MS);
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), SPEAK_TIMEOUT_MS);
   });
-  const work = (async (): Promise<Blob | null> => {
-    try {
-      await loadModel(voice.model);
-      const lengthScale = 1 / Math.min(1.5, Math.max(0.75, rate));
-      const r = await call({ type: "speak", model: voice.model, text, speaker: voice.speaker, lengthScale });
-      if (r.type !== "audio") return null;
-      return pcmToWav(r.pcm, r.sampleRate);
-    } catch (error) {
-      if (error instanceof Error && error.message === "missing") {
-        // The phone emptied the cache: offer the download again.
-        setReady(voice.model, false);
-      }
+  try {
+    const r = await Promise.race([call({ type: "speak", model: voice.model, text, speaker: voice.speaker, lengthScale }), timeout]);
+    if (r === "timeout") {
+      // A worker that stopped answering would hold every later line: start afresh.
       resetPiperWorker();
       return null;
     }
-  })();
-  try {
-    return await Promise.race([work, timeout]);
+    return r.type === "audio" ? pcmToWav(r.pcm, r.sampleRate) : null;
   } finally {
     clearTimeout(timer);
   }

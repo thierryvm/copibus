@@ -78,7 +78,7 @@ import {
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
-import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
+import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
@@ -1288,6 +1288,8 @@ export default function Drive({
     const now = Date.now();
     if (!sim) return;
     if (sim.speed === 0) {
+      // The tap gives Ève her voice back (iOS needs it after a cut).
+      wakeEve();
       setSim(withSpeed(sim, pausedSpeed ?? SIM_SPEED, now));
       setPausedSpeed(null);
     } else {
@@ -1534,7 +1536,22 @@ export default function Drive({
         <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
           Suivant
         </button>
-        <button type="button" className="drive-btn" aria-pressed={muted} onClick={() => setMuted((m) => !m)}>
+        <button
+          type="button"
+          className="drive-btn"
+          aria-pressed={muted}
+          onClick={() => {
+            if (!muted) {
+              setMuted(true);
+              return;
+            }
+            // Back from silence: wake both voices inside this tap, and say so.
+            setMuted(false);
+            wakeEve();
+            // Queued, not sayNow: that would cancel the unlocking utterance just spoken.
+            say("Je reprends.");
+          }}
+        >
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
           {muted ? "Voix coupée" : "Silence"}
         </button>

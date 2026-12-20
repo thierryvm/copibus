@@ -298,6 +298,11 @@ export const OPPOSITE_HEADING_DEG = 100;
 /** Cost, in metres of distance to the line, of matching a fix to a segment driven the other way. */
 export const OPPOSITE_HEADING_PENALTY_M = 500;
 
+/** Ahead of the last known position, this much is free of penalty (a few GPS fixes)... */
+const AHEAD_FREE_M = 150;
+/** ...then each metre further costs this many metres of distance to the line. */
+const AHEAD_COST = 0.05;
+
 /** Extra hints that keep a fix on the right pass of a street the line drives twice. */
 export interface ProjectOptions {
   /** Compass heading of the bus (GPS, while moving), degrees from north; null when unknown. */
@@ -332,7 +337,10 @@ function angleGap(a: number, b: number): number {
  * known position, keeps it close: going back more than 50 m costs, and so does
  * going further ahead than `options.maxAheadM`. With `options.heading`, a
  * segment driven the other way costs OPPOSITE_HEADING_PENALTY_M, so the return
- * pass of a street is never taken for the way out.
+ * pass of a street is never taken for the way out. Ahead, the nearest pass
+ * wins: on a school spur (line 389) the way back lies a few hundred metres
+ * further along, on the very same road, and a GPS fix a metre closer to it
+ * must not skip the spur.
  */
 export function projectOnLine(
   line: readonly LatLon[],
@@ -371,7 +379,10 @@ export function projectOnLine(
     let penalty = 0;
     if (hintAlong !== undefined) {
       if (along < hintAlong - 50) penalty = hintAlong - 50 - along;
-      else if (along > hintAlong + maxAhead) penalty = along - hintAlong - maxAhead;
+      else {
+        if (along > hintAlong + AHEAD_FREE_M) penalty = (along - hintAlong - AHEAD_FREE_M) * AHEAD_COST;
+        if (along > hintAlong + maxAhead) penalty += along - hintAlong - maxAhead;
+      }
     }
     if (useHeading && seg > 1) {
       const segHeading = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;

@@ -116,3 +116,26 @@ export function departureNudge(stopName: string, secondsLeft: number): string {
   if (secondsLeft > 2 * 60) return `Départ ${when} de ${stopName}. On termine le café et on se prépare tranquillement.`;
   return `Eh oh ! Départ ${when} de ${stopName}. C'est l'heure de te mettre en place pour charger les voyageurs.`;
 }
+
+/** After an empty run, the bus counts as arrived this close to the next first stop (a waiting spot nearby counts). */
+export const EMPTY_ARRIVED_M = 600;
+/** Closer than this, the bus counts as arrived even while still rolling. */
+const EMPTY_ARRIVED_NEAR_M = 150;
+/** Slower than this (m/s), the bus is parked or about to be. */
+const PARKED_SPEED = 1.5;
+
+/**
+ * At the end of an empty run, the pause the driver really has before the next
+ * course leaves: from the clock, once the bus is near the first stop and stopped
+ * (or very close). Null while it is still on its way, so nothing is said early.
+ */
+export function emptyRunArrival(
+  distanceM: number,
+  speed: number | null,
+  secondsLeft: number,
+): { readonly kind: LayoverKind; readonly minutes: number; readonly sentence: string } | null {
+  if (distanceM > EMPTY_ARRIVED_M) return null;
+  const parked = speed !== null && speed < PARKED_SPEED;
+  if (!parked && distanceM > EMPTY_ARRIVED_NEAR_M) return null;
+  return layover(secondsLeft);
+}

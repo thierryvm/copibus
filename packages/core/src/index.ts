@@ -97,6 +97,8 @@ export {
   departureNudge,
   punctuality,
   punctualityLabel,
+  emptyRunArrival,
+  EMPTY_ARRIVED_M,
   spokenPunctuality,
   layover,
 } from "./punctuality.ts";
@@ -128,7 +130,10 @@ export {
   turnCall,
   lineBend,
   dropContradictedTurns,
+  TURNAROUND,
 } from "./guidance.ts";
+export { findTurnarounds, courseTurnarounds, withTurnarounds, TURNAROUND_ARTEFACT_M, TURNAROUND_SPOTS } from "./turnaround.ts";
+export type { Turnaround } from "./turnaround.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
 export { bendBetween, cleanManeuvers, turnSide, uTurnsOf, UTURN_TYPES } from "./maneuverClean.ts";
 export type { CleanResult } from "./maneuverClean.ts";

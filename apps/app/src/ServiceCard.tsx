@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
+import { ArrowRightLeft, Check } from "lucide-react";
 import {
   dutyServices,
   isoWeekdayOfYmd,
@@ -250,8 +251,16 @@ export function pickResult(
 
 /**
  * The line under a service number in the sheet: does Copibus have its sheet
- * for this very day? "✓ 08:24 → 20:20", "pas pour ce jour", "plusieurs".
+ * for this very day? "08:24 → 20:20" (shown with a check icon), "pas pour ce jour", "plusieurs".
  */
+function OptionHint({ hint }: { hint: { text: string; known: boolean } }) {
+  return (
+    <span className="sheet-opt-sub">
+      {hint.known && <Check className="ico ico-ok" aria-hidden="true" />} {hint.text}
+    </span>
+  );
+}
+
 export function optionHint(
   versions: readonly DutyVersion[],
   service: string,
@@ -259,14 +268,14 @@ export function optionHint(
   day: DayCodeResult | null,
   planned: string | null,
   special?: SpecialDaySheet,
-): string {
+): { text: string; known: boolean } {
   const mine = planned === service ? "ton planning · " : "";
-  if (day === null || day.status !== "known") return `${mine}jour inconnu`;
+  if (day === null || day.status !== "known") return { text: `${mine}jour inconnu`, known: false };
   const onDay = versionsOnDay(versions, service, ymd, day, special);
   const only = onDay[0];
-  if (onDay.length === 1 && only) return `${mine}✓ ${versionHours(only) ?? "connu"}`;
-  if (onDay.length > 1) return `${mine}plusieurs versions`;
-  return versions.some((v) => v.service === service) ? `${mine}pas pour ce jour` : `${mine}inconnu`;
+  if (onDay.length === 1 && only) return { text: `${mine}${versionHours(only) ?? "connu"}`, known: true };
+  if (onDay.length > 1) return { text: `${mine}plusieurs versions`, known: false };
+  return { text: versions.some((v) => v.service === service) ? `${mine}pas pour ce jour` : `${mine}inconnu`, known: false };
 }
 
 /** The mask of the one version that runs this day ("12*45"), as on the paper sheet. */
@@ -346,7 +355,7 @@ export function ServiceSheet({
               onClick={() => onStorageError(!saveDayService(ymd, s))}
             >
               <span>{s}</span>
-              <span className="sheet-opt-sub">{optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null, special)}</span>
+              <OptionHint hint={optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null, special)} />
               {optionMask(versions, s, ymd, day, special) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day, special)}</span>}
             </button>
           ))}
@@ -413,7 +422,7 @@ export function FreeCourseLink() {
   return (
     <a className="discover-link free-link" href="#/course">
       <span className="discover-link-play" aria-hidden="true">
-        ⇄
+        <ArrowRightLeft className="ico" aria-hidden="true" />
       </span>
       <span className="discover-link-text">
         <strong>On t'a changé de service ?</strong>

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { DutyVersion } from "@copibus/core";
 import { useDuties } from "./data.ts";
 import { scanImpact, type ScanImpact } from "./scanSave.ts";
@@ -73,7 +74,7 @@ export function ScanImpactCards({ impact }: { impact: ScanImpact | null }) {
         c.differences.length === 0 ? (
           <div key={`c-${c.version.id}`} className="card me-card" role="status">
             <p>
-              <strong>✓ Identique au catalogue de Copibus</strong>
+              <strong><Check className="ico ico-ok" aria-hidden="true" /> Identique au catalogue de Copibus</strong>
             </p>
             <p className="small">Le service {c.label} est déjà connu, tâche par tâche. Rien à faire.</p>
           </div>

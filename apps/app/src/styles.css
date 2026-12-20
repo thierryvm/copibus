@@ -52,7 +52,7 @@ input, textarea, select { font-size: max(16px, 1em); }
 .brand { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.02em; color: var(--accent); }
 .badge { font-size: 0.85rem; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
 
-.content { flex: 1; padding: 8px 20px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 48px); }
+.content { flex: 1; padding: 20px 20px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 48px); }
 h1 { font-family: var(--font-display); font-size: 1.75rem; letter-spacing: -0.01em; margin: 0 0 16px; }
 h2, h3 { font-family: var(--font-display); }
 .eyebrow { margin: 0 0 4px; color: var(--muted); }
@@ -852,7 +852,9 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
   background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; text-align: center; line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.scan-mode span { display: block; }
+.scan-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.scan-mode-ico { width: 24px; height: 24px; flex: none; }
+.scan-mode[aria-selected="true"] .scan-mode-ico { color: var(--accent); }
 .scan-mode[aria-selected="true"] { color: var(--text); border-color: var(--accent); background: var(--badge); }
 .scan-row.is-check { border-color: var(--warn); }
 .farde-fix { margin-top: 6px; }
@@ -1147,3 +1149,8 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 .eve-mood-text { display: flex; flex-direction: column; gap: 2px; }
 .free-code { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 18px; }
 .free-now { align-self: flex-end; min-height: 48px; }
+
+/* Line icons (Lucide, ISC licence) in place of emojis: same stroke as the tab bar, sized to the text. */
+.ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; stroke-width: 2.2; }
+.ico-ok { color: var(--ok, var(--accent)); }
+.btn .ico, .drive-exit .ico { vertical-align: -0.2em; }

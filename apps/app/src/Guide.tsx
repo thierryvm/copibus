@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { useFlag } from "./settings.ts";
 
 /**
@@ -110,7 +111,7 @@ function Step({ step, n }: { step: GuideStep; n: number }) {
       <details>
         <summary>
           <span className="guide-num" aria-hidden="true">
-            {done ? "✓" : n}
+            {done ? <Check className="ico" aria-hidden="true" /> : n}
           </span>
           <span className="guide-step-title">{step.title}</span>
           <span className="step-chevron" aria-hidden="true" />

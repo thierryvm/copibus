@@ -9,6 +9,7 @@ import {
   type DutyVersion,
 } from "@copibus/core";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Camera, PenLine } from "lucide-react";
 import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
 import { OcrEngineError, readPictures, type OcrProgress } from "./ocr.ts";
 import { failureMessage } from "./ocrMessages.ts";
@@ -172,7 +173,7 @@ function PlanningUpdate({ today, onSaved, startOpen }: { readonly today: string;
   if (!open) {
     return (
       <button type="button" className="card plan-update-open" onClick={() => setOpen(true)}>
-        <span className="plan-update-open-title">📷 Mettre à jour mon planning</span>
+        <span className="plan-update-open-title"><Camera className="ico" aria-hidden="true" /> Mettre à jour mon planning</span>
         <span className="muted small">Une capture de « Mon planning » suffit</span>
       </button>
     );
@@ -189,12 +190,12 @@ function PlanningUpdate({ today, onSaved, startOpen }: { readonly today: string;
             <li>Appuie ci-dessous et choisis la ou les captures.</li>
           </ol>
           <label className="btn btn-big btn-file plan-pick">
-            📷 Choisir la capture de Mon planning
+            <Camera className="ico" aria-hidden="true" /> Choisir la capture de Mon planning
             <input type="file" accept="image/*" multiple onChange={(e) => void pick(e)} />
           </label>
           <p className="muted small">La capture est lue sur ce téléphone : rien n'est envoyé. Tu pourras corriger chaque jour avant d'enregistrer.</p>
           <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "manual" })}>
-            ✍️ Ou saisir ma semaine à la main
+            <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
           </button>
         </>
       )}

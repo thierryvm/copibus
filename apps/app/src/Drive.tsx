@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, TriangleAlert, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -1331,7 +1332,7 @@ export default function Drive({
     <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
       <header className={`drive-top tone-${mode.tone}`}>
         <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le mode conduite et revenir à l'accueil">
-          <span aria-hidden="true">←</span>
+          <ArrowLeft className="ico" aria-hidden="true" />
           <span className="drive-exit-text">Retour</span>
         </button>
         {badge ? (
@@ -1388,7 +1389,7 @@ export default function Drive({
                 {stopLabel(pickedStop.stop)} <span className="muted clock">{formatClock(pickedStop.departure)}</span>
               </p>
               <button type="button" className="btn btn-ghost drive-stopcard-close" aria-label="Fermer" onClick={() => setPicked(null)}>
-                ✕
+                <X className="ico" aria-hidden="true" />
               </button>
             </div>
             <a className="btn btn-big" href={streetViewUrl(pickedStop.stop.lat, pickedStop.stop.lon, pickedHeading)} target="_blank" rel="noopener noreferrer">
@@ -1454,10 +1455,10 @@ export default function Drive({
             })}
             {inDetour ? (
               <p className="drive-detour" role="alert">
-                ⚠ Déviation TEC : suis les panneaux
+                <TriangleAlert className="ico" aria-hidden="true" /> Déviation TEC : suis les panneaux
               </p>
             ) : (
-              notices[0] && <p className="drive-detour">⚠ {alertLabel(notices[0])}</p>
+              notices[0] && <p className="drive-detour"><TriangleAlert className="ico" aria-hidden="true" /> {alertLabel(notices[0])}</p>
             )}
           </>
         ) : step.kind === "course" ? (
@@ -1587,7 +1588,7 @@ export default function Drive({
             {prep.state.status === "running"
               ? prepareLabel(prep.state)
               : prep.state.status === "done" && prep.state.complete
-                ? "Préparer ma journée (✓ prête, refaire)"
+                ? "Préparer ma journée (prête, refaire)"
                 : !prep.online
                   ? "Préparer ma journée (pas de réseau)"
                   : "Préparer ma journée"}

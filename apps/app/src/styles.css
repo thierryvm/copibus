@@ -964,6 +964,20 @@ details.me-card:not([open]) { gap: 0; }
 .day-gpx > .btn + .btn { margin-top: 10px; }
 .week-head + .discover-link, .week-back + .discover-link { margin-top: 12px; }
 
+/* Rouler une autre course */
+.free-link .discover-link-play { padding-left: 0; font-size: 1.3rem; }
+.free-link + .discover-link { margin-top: 10px; }
+.free-filters { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.free-field { display: flex; flex-direction: column; gap: 4px; }
+.free-field-wide { flex: 1 1 180px; }
+.free-field input { font: inherit; font-size: max(16px, 1em); min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); box-sizing: border-box; width: 100%; }
+.free-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.free-actions { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; }
+.free-resume { width: 100%; margin: 10px 0; }
+.free-lines { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.free-lines .line-chip { flex: 0 0 auto; width: auto; min-width: 64px; min-height: 52px; justify-content: center; }
+.drive-switch { position: absolute; left: 12px; bottom: 12px; z-index: 1; min-height: 52px; max-width: calc(100% - 140px); text-decoration: none; display: inline-flex; align-items: center; }
+
 /* Moi: Ève's six moods, each alive, with when it shows. */
 .eve-moods { margin-bottom: 14px; }
 .eve-moods-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -980,3 +994,4 @@ details.me-card:not([open]) { gap: 0; }
 }
 .eve-mood-face.s-alerte { border-color: var(--warn); }
 .eve-mood-text { display: flex; flex-direction: column; gap: 2px; }
+.free-code { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 18px; }

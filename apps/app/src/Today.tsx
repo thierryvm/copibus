@@ -38,7 +38,7 @@ import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -323,10 +323,17 @@ export function DutySheet({
   matches,
   ymd,
   discover = false,
+  liveYmd,
 }: {
   version: DutyVersion;
   matches: readonly (CourseMatch | null)[];
   ymd: string;
+  /**
+   * Discovery opened on a typical day of the version (ymd): guided for real,
+   * the clock is today's, so the drive opens on the step under way now
+   * instead of the first one of the day.
+   */
+  liveYmd?: string | undefined;
   /** Discovery: the route is watched in simulation first, nothing of the driver's day changes. */
   discover?: boolean;
 }) {
@@ -616,7 +623,7 @@ export function DutySheet({
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={driving === "road" ? (liveYmd ?? ymd) : ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">
@@ -791,6 +798,7 @@ export function Today() {
               </p>
             </div>
           )}
+          {ymd === todayYmd && <FreeCourseLink />}
           <DiscoverLink />
           {sheetOpen && (
             <ServiceSheet

@@ -604,8 +604,8 @@ export function DutySheet({
           )}
           {discover && (
             <p className="muted small">
-              Le bus roule tout seul sur la carte, course après course, à vide compris, et Ève annonce tout comme en vrai. Touche la
-              vitesse en haut à droite pour accélérer ; « Suivant » saute à l'étape suivante.
+              Le bus roule tout seul sur la carte, course après course, à vide compris, et Ève annonce tout comme en vrai. En bas,
+              « Pause » fige tout, la vitesse accélère et « Arrêter » coupe la voix et revient ici ; « Suivant » saute à l'étape suivante.
             </p>
           )}
           <button

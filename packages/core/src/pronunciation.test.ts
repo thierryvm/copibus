@@ -17,8 +17,16 @@ describe("pronunciation", () => {
 
   it("rewrites whole sentences, times included, and leaves plain French alone", () => {
     expect(spokenText("Prochain arrêt : SPRIMONT Fond Leval, dans 300 mètres.")).toBe("Prochain arrêt : Sprimon, Fond Leval, dans 300 mètres.");
-    expect(spokenText("Départ à 06:51 de BANNEUX Home.")).toBe("Départ à 6 h 51 de Baneu, Home.");
+    expect(spokenText("Départ à 06:51 de BANNEUX Home.")).toBe("Départ à 6 heures 51 de Baneu, Home.");
     expect(spokenText("Fin à 17:00.")).toBe("Fin à 17 heures.");
+    // Never "zéro six heures zéro zéro": whole hours alone, minutes without their zero.
+    expect(spokenText("Départ à 06:00.")).toBe("Départ à 6 heures.");
+    expect(spokenText("Départ à 06:05.")).toBe("Départ à 6 heures 5.");
+    expect(spokenText("Départ à 6h00, puis 6h05, 6 h 05, 17h et 06 heures 00.")).toBe(
+      "Départ à 6 heures, puis 6 heures 5, 6 heures 5, 17 heures et 6 heures.",
+    );
+    expect(spokenText("À 01:30 et 00:10.")).toBe("À 1 heure 30 et minuit 10.");
+    expect(spokenText(spokenText("Départ à 06:05."))).toBe("Départ à 6 heures 5.");
     expect(spokenText("Correspondance à Aywaille gare : ligne 165, voyage 217.")).toBe("Correspondance à Èwaille gare : ligne 165, voyage 217.");
     expect(spokenText("Pense à ta carte verte, quai C.")).toBe("Pense à ta carte verte, quai C.");
   });

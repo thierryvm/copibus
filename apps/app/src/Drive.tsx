@@ -206,7 +206,8 @@ const localYmd = (ms: number) => {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 };
 
-const spokenClock = (sec: number): string => formatClock(sec).replace(":", " heures ");
+// Times stay written "06:51" on screen; spokenText says them "6 heures 51".
+const spokenClock = (sec: number): string => formatClock(sec);
 
 /** Position along the line the timetable puts the bus at, for the simulation. */
 function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], nowSec: number): number | null {
@@ -741,10 +742,18 @@ export default function Drive({
   // Each step is announced once: the key, not the object, says whether it is new,
   // so a re-render with an equal step never repeats the sentence.
   const lastStepSaidRef = useRef("");
+  // Set when a simulation is stopped: the step shown next is taken as said, so
+  // stopping is silence, not the real step read out at once.
+  const quietNextStepRef = useRef(false);
   useEffect(() => {
     if (!step || muteRef.current) return;
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
+    if (quietNextStepRef.current) {
+      quietNextStepRef.current = false;
+      lastStepSaidRef.current = stepKey;
+      return;
+    }
     // Marked as said only once queued: a full queue retries on the next render.
     if (say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined))) lastStepSaidRef.current = stepKey;
   }, [step, idx, steps, nowSec, liveLayover]);
@@ -1245,6 +1254,7 @@ export default function Drive({
           : `Service ${service} terminé`;
 
   const startSim = (at: number) => {
+    hushEve();
     setManual(null);
     setFix(null);
     setFollow(true);
@@ -1263,9 +1273,24 @@ export default function Drive({
       setSim(withSpeed(sim, pausedSpeed ?? SIM_SPEED, now));
       setPausedSpeed(null);
     } else {
+      // Paused means still: the bus and Ève both stop, mid-sentence if need be.
+      hushEve();
       setPausedSpeed(sim.speed);
       setSim(withSpeed(sim, 0, now));
     }
+  };
+  // Stopping really stops: the voice is cut at once. A simulation opened on its
+  // own (discovery, "Simuler") closes; one started from the real drive gives it
+  // back, without reading out the real step.
+  const stopSim = () => {
+    hushEve();
+    setPausedSpeed(null);
+    if (simulate) {
+      onClose();
+      return;
+    }
+    quietNextStepRef.current = true;
+    setSim(null);
   };
   const goTo = (target: number) => {
     const t = steps[Math.max(0, Math.min(steps.length - 1, target))];
@@ -1455,6 +1480,30 @@ export default function Drive({
       </section>
 
       <nav className="drive-actions">
+        {sim && (
+          <div className="drive-simbar" role="group" aria-label="Commandes de la simulation">
+            <button type="button" className="drive-simbtn" aria-pressed={sim.speed === 0} onClick={togglePause}>
+              {sim.speed === 0 ? (
+                <>
+                  <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+                  Reprendre
+                </>
+              ) : (
+                <>
+                  <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+                  Pause
+                </>
+              )}
+            </button>
+            <button type="button" className="drive-simbtn" onClick={changeSpeed} aria-label={`Vitesse ×${sim.speed || pausedSpeed || SIM_SPEED}. Toucher pour changer`}>
+              ×{sim.speed || pausedSpeed || SIM_SPEED}
+            </button>
+            <button type="button" className="drive-simbtn drive-simbtn-stop" onClick={stopSim}>
+              <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg>
+              Arrêter
+            </button>
+          </div>
+        )}
         <button type="button" className="drive-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
@@ -1470,7 +1519,7 @@ export default function Drive({
 
       {menu && (
         <div className="drive-menu" role="menu">
-          <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) setSim(null); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
+          <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) stopSim(); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
             {sim ? "Arrêter la simulation" : "Simuler cette étape (à l'arrêt)"}
           </button>
           {sim && (

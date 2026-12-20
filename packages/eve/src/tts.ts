@@ -16,11 +16,13 @@ export const OWNER_HEADER = "x-copibus-voice-code";
 export interface TtsDeps {
   key: string | undefined;
   /**
-   * The code that unlocks the Azure voices (env TTS_OWNER_CODE). The free quota
+   * SHA-256 (hex) of the code that unlocks the Azure voices. The free quota
    * belongs to one driver: everyone else speaks with Piper on their own phone.
-   * Unset means nobody may use it.
+   * Only the hash is known here (the repository is public); the code itself
+   * has about 124 random bits, so the hash cannot be reversed. Unset or
+   * malformed means nobody may use it.
    */
-  ownerCode: string | undefined;
+  ownerCodeSha256: string | undefined;
   region: string | undefined;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   nowMs: () => number;
@@ -61,6 +63,19 @@ export function cleanText(raw: unknown): string | null {
   const text = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
   if (text.length === 0 || text.length > MAX_TEXT_LENGTH) return null;
   return text;
+}
+
+/**
+ * SHA-256 of the owner's voice code (25 random characters, given to Thierry in
+ * the project thread on 2026-12-20; his phone keeps it in Moi). To change the
+ * code, set TTS_OWNER_CODE_SHA256 on Vercel: it takes precedence.
+ */
+export const OWNER_CODE_SHA256 = "f014e0c6b1d9d4a442f10fdcfa5544f1cd56eaabc4a50e4fd017386b48d2d78f";
+
+/** Hex SHA-256 of a UTF-8 string. */
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Equal strings, in a time that does not depend on where they differ. */
@@ -133,9 +148,10 @@ export function createTtsHandler(deps: TtsDeps): (request: Request) => Promise<R
     const site = request.headers.get("sec-fetch-site");
     if (site !== null && site !== "same-origin") return json(403, { error: "forbidden" });
     // The owner's code, checked before anything is read or spent.
-    const owner = deps.ownerCode?.trim() ?? "";
-    if (owner.length < 12) return json(503, { error: "not-configured" });
-    if (!sameCode(request.headers.get(OWNER_HEADER) ?? "", owner)) return json(403, { error: "owner-only" });
+    const expected = deps.ownerCodeSha256?.trim().toLowerCase() ?? "";
+    if (!/^[0-9a-f]{64}$/.test(expected)) return json(503, { error: "not-configured" });
+    const given = (request.headers.get(OWNER_HEADER) ?? "").trim().slice(0, 200);
+    if (given === "" || !sameCode(await sha256Hex(given), expected)) return json(403, { error: "owner-only" });
 
     const type = request.headers.get("content-type") ?? "";
     if (!type.toLowerCase().startsWith("application/json")) return json(415, { error: "content-type" });

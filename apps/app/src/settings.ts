@@ -99,7 +99,8 @@ export function readOwnerCode(): string | null {
 export function writeOwnerCode(code: string): void {
   try {
     if (code.trim() === "") localStorage.removeItem(OWNER_CODE_KEY);
-    else localStorage.setItem(OWNER_CODE_KEY, code.trim());
+    // The code is upper-case letters, digits and dashes: a pasted or typed one is normalised.
+    else localStorage.setItem(OWNER_CODE_KEY, code.trim().toUpperCase().replace(/\s+/g, ""));
   } catch {
     // Not remembered: Ève speaks with Piper or the phone's voice.
   }

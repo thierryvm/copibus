@@ -1,15 +1,18 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createRateLimiter } from "./rateLimit.ts";
-import { buildSsml, cleanText, createCharBudget, createTtsHandler, MAX_TEXT_LENGTH, OWNER_HEADER, sameCode } from "./tts.ts";
+import { buildSsml, cleanText, createCharBudget, createTtsHandler, MAX_TEXT_LENGTH, OWNER_CODE_SHA256, OWNER_HEADER, sameCode, sha256Hex } from "./tts.ts";
 
 const CODE = "owner-code-123456";
+// sha256("owner-code-123456")
+const CODE_SHA = createHash("sha256").update(CODE).digest("hex");
 
-function setup(opts: { key?: string | undefined; ownerCode?: string | undefined; region?: string; status?: number; limit?: number; budget?: number } = {}) {
+function setup(opts: { key?: string | undefined; ownerCodeSha256?: string | undefined; region?: string; status?: number; limit?: number; budget?: number } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   const logs: string[] = [];
   const handler = createTtsHandler({
     key: "key" in opts ? opts.key : "secret-key",
-    ownerCode: "ownerCode" in opts ? opts.ownerCode : CODE,
+    ownerCodeSha256: "ownerCodeSha256" in opts ? opts.ownerCodeSha256 : CODE_SHA,
     region: "region" in opts ? opts.region : "francecentral",
     fetch: async (url, init) => {
       calls.push({ url, init });
@@ -48,9 +51,14 @@ describe("owner code", () => {
     expect((await handler(post({ text: "Salut" }))).status).toBe(200);
   });
 
-  it("is closed to everyone while no code (or a short one) is configured", async () => {
-    for (const ownerCode of [undefined, "", "short"]) {
-      const { handler, calls } = setup({ ownerCode });
+  it("hashes like node and ships a well-formed owner hash", async () => {
+    expect(await sha256Hex(CODE)).toBe(CODE_SHA);
+    expect(OWNER_CODE_SHA256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("is closed to everyone while no hash (or a malformed one) is configured", async () => {
+    for (const ownerCodeSha256 of [undefined, "", "short", CODE]) {
+      const { handler, calls } = setup({ ownerCodeSha256 });
       expect((await handler(post({ text: "Salut" }))).status).toBe(503);
       expect(calls).toHaveLength(0);
     }

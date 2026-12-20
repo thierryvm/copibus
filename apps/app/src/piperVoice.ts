@@ -159,6 +159,8 @@ let nextId = 1;
 const waiting = new Map<number, (r: PiperResponse) => void>();
 let engineLoaded: Promise<void> | null = null;
 const modelsLoaded = new Map<string, Promise<void>>();
+/** The model the worker holds, ready to speak at once (one at a time: a phone has little memory). */
+let modelInWorker: string | null = null;
 
 function getWorker(): Worker {
   if (worker) return worker;
@@ -179,6 +181,7 @@ export function resetPiperWorker(): void {
   worker = null;
   engineLoaded = null;
   modelsLoaded.clear();
+  modelInWorker = null;
   for (const done of waiting.values()) done({ type: "error", id: 0, reason: "reset" });
   waiting.clear();
 }
@@ -216,12 +219,15 @@ function loadModel(model: string): Promise<void> {
   })();
   let loaded = modelsLoaded.get(model);
   if (!loaded) {
+    // The worker keeps only this model: the other one is loaded again when chosen.
+    modelsLoaded.clear();
     loaded = engineLoaded.then(async () => {
       const cache = await caches.open(CACHE_NAME);
       const onnx = await cached(cache, `${model}.onnx`);
       const config = await (await cache.match(url(`${model}.onnx.json`)))?.text();
       if (!config) throw new Error("missing");
       await ok(call({ type: "model", model, onnx, config }, [onnx]));
+      if (modelsLoaded.get(model) === loaded) modelInWorker = model;
     });
     modelsLoaded.set(model, loaded);
   }
@@ -262,6 +268,28 @@ export async function piperClip(text: string, voice: PiperVoice, rate = 1): Prom
     return r.type === "audio" ? pcmToWav(r.pcm, r.sampleRate) : null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * Whether this voice can speak at once: its model is loaded in the worker.
+ * Until then Ève uses the phone's voice, so no line waits on a load that can
+ * take several seconds on a phone (and every voice change is a new load).
+ */
+export function piperLoaded(voice: PiperVoice): boolean {
+  return modelInWorker === voice.model && piperReady(voice);
+}
+
+/** Loads this voice and says whether it is ready: for the settings, which wait for it. */
+export async function preparePiper(voice: PiperVoice): Promise<boolean> {
+  if (!piperSupported() || !piperReady(voice)) return false;
+  try {
+    await loadModel(voice.model);
+    return piperLoaded(voice);
+  } catch (error) {
+    if (error instanceof Error && error.message === "missing") setReady(voice.model, false);
+    resetPiperWorker();
+    return false;
   }
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { chatLine, rankVoices, voiceLabel, type EveMood, type Presence, type Tone } from "@copibus/core";
-import { CLOUD_VOICES, cloudVoiceLabel } from "./cloudVoice.ts";
+import { CLOUD_VOICES, cloudVoiceLabel, naturalVoice, unlockCloudAudio } from "./cloudVoice.ts";
 import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
-import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperReady, piperSupported, piperVoiceOf, removePiper, warmPiper } from "./piperVoice.ts";
+import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperLoaded, piperReady, piperSupported, piperVoiceOf, preparePiper, removePiper } from "./piperVoice.ts";
 import { VOICE_KEY, VOICE_SPEED_KEY, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
 
 /** What Ève says to let the driver judge a voice: a real announcement, with a pause and a place name. */
@@ -83,9 +83,7 @@ function PiperDownload({ choice, onReady }: { choice: string | null; onReady: ()
     downloadPiper(voice, setProgress)
       .then(() => {
         setProgress(null);
-        warmPiper(voice);
         onReady();
-        sayNow(VOICE_SAMPLE);
       })
       .catch(() => {
         setProgress(null);
@@ -119,7 +117,7 @@ function OwnerCode({ onChange }: { onChange: () => void }) {
   const saved = readOwnerCode() !== null;
   return (
     <details className="me-voice-owner small">
-      <summary>Voix Charline (réservée)</summary>
+      <summary>Charline, voix belge (réservée) : entrer le code</summary>
       {saved ? (
         <p>
           Code enregistré sur ce téléphone : Ève parle avec Charline quand il y a du réseau.{" "}
@@ -172,11 +170,32 @@ export function VoiceCard() {
   const cloud = cloudVoiceLabel(choice.voice, owner);
   const anyPiper = PIPER_VOICES.some((v) => piperReady(v));
 
+  const [loading, setLoading] = useState<string | null>(null);
+  /**
+   * Says the sample with the voice now chosen. A Piper voice not loaded yet
+   * is loaded first (a few seconds on a phone), so the driver hears the voice
+   * he picked and not the phone's voice standing in for it.
+   */
+  const trySample = () => {
+    // In the tap: lets the audio element play once the voice is ready.
+    unlockCloudAudio(true);
+    const nv = naturalVoice(readVoiceChoice().voice);
+    if (nv?.kind !== "piper" || piperLoaded(nv.voice)) {
+      sayNow(VOICE_SAMPLE);
+      return;
+    }
+    setLoading(nv.voice.name);
+    void preparePiper(nv.voice).then(() => {
+      setLoading(null);
+      sayNow(VOICE_SAMPLE);
+    });
+  };
+
   const change = (key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY, value: string) => {
     writeVoiceChoice(key, value);
     setChoice(readVoiceChoice());
     // Heard at once: the change is judged by ear, and the tap unlocks speech on iOS.
-    sayNow(VOICE_SAMPLE);
+    trySample();
   };
 
   return (
@@ -192,12 +211,8 @@ export function VoiceCard() {
           <option value="">
             {owner ? "Automatique : Charline, voix belge naturelle (conseillé)" : `Automatique : ${DEFAULT_PIPER.name}, voix naturelle sur le téléphone (conseillé)`}
           </option>
-          {owner &&
-            CLOUD_VOICES.slice(1).map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.label}
-              </option>
-            ))}
+          {/* Charline only: Ève is a woman (Thierry, 2026-12-20), so no Gérard here. */}
+          {owner && CLOUD_VOICES[0] && <option value={CLOUD_VOICES[0].id}>{CLOUD_VOICES[0].label}</option>}
           {PIPER_VOICES.map((v) => (
             <option key={v.id} value={v.id}>
               {v.label}
@@ -211,7 +226,19 @@ export function VoiceCard() {
           ))}
         </select>
       </label>
-      {(piperVoiceOf(choice.voice) !== null || (!choice.voice && !owner)) && <PiperDownload choice={choice.voice} onReady={refresh} />}
+      {!owner && <OwnerCode onChange={refresh} />}
+      {loading !== null && (
+        <p className="small" role="status">
+          Ève charge la voix de {loading}… (quelques secondes, une fois)
+        </p>
+      )}
+      {(piperVoiceOf(choice.voice) !== null || (!choice.voice && !owner)) && <PiperDownload
+          choice={choice.voice}
+          onReady={() => {
+            refresh();
+            trySample();
+          }}
+        />}
       <label className="small me-voice-field">
         Débit
         <select value={choice.speed} onChange={(e) => change(VOICE_SPEED_KEY, e.target.value === "normal" ? "" : e.target.value)}>
@@ -236,7 +263,7 @@ export function VoiceCard() {
           <option value="bavarde">Bavarde : elle te tient compagnie</option>
         </select>
       </label>
-      <button type="button" className="btn btn-ghost" onClick={() => sayNow(VOICE_SAMPLE)}>
+      <button type="button" className="btn btn-ghost" onClick={trySample} disabled={loading !== null}>
         Essayer la voix
       </button>
       <p className="muted small">
@@ -254,7 +281,7 @@ export function VoiceCard() {
           Supprimer les voix téléchargées
         </button>
       )}
-      <OwnerCode onChange={refresh} />
+      {owner && <OwnerCode onChange={refresh} />}
       <p className="muted small">
         Présence : Ève ne plaisante jamais pendant une alerte, un virage, une correspondance ou à l'approche d'un arrêt. Bavarde, elle parle après environ
         7 minutes de calme ; normale, après 15 minutes ; discrète, jamais.

@@ -289,12 +289,57 @@ export interface LineProjection {
   readonly off: number;
 }
 
+/** Fastest a bus is taken to drive (m/s, about 90 km/h): how far it can be since the last fix. */
+export const MAX_BUS_SPEED_MS = 25;
+/** Default reach ahead of the hint when the time since the last fix is unknown. */
+export const DEFAULT_AHEAD_M = 2000;
+/** A segment running against the GPS heading by more than this is the other pass of the street. */
+export const OPPOSITE_HEADING_DEG = 100;
+/** Cost, in metres of distance to the line, of matching a fix to a segment driven the other way. */
+export const OPPOSITE_HEADING_PENALTY_M = 500;
+
+/** Extra hints that keep a fix on the right pass of a street the line drives twice. */
+export interface ProjectOptions {
+  /** Compass heading of the bus (GPS, while moving), degrees from north; null when unknown. */
+  readonly heading?: number | null;
+  /**
+   * How far ahead of the hint the bus can plausibly be (see {@link reachAhead}).
+   * Beyond it, each metre costs a metre of distance to the line.
+   */
+  readonly maxAheadM?: number;
+}
+
+/**
+ * How far the bus can have moved along its line since the last fix:
+ * `elapsedS` seconds at MAX_BUS_SPEED_MS, plus the GPS error and a margin,
+ * capped at DEFAULT_AHEAD_M. A fix one second later cannot be 800 m further.
+ */
+export function reachAhead(elapsedS: number, accuracyM = 0): number {
+  const s = Number.isFinite(elapsedS) && elapsedS > 0 ? elapsedS : 0;
+  return Math.min(DEFAULT_AHEAD_M, 60 + Math.max(0, accuracyM) + s * MAX_BUS_SPEED_MS);
+}
+
+/** Smallest angle between two bearings, in degrees [0, 180]. */
+function angleGap(a: number, b: number): number {
+  const d = Math.abs((((a - b) % 360) + 360) % 360);
+  return d > 180 ? 360 - d : d;
+}
+
 /**
  * Closest point of the polyline to `point`. A line can pass the same street
- * twice (loops, out and back): `hintAlong`, the last known position, keeps the
- * match close to it so the bus does not jump to the other pass.
+ * twice (loops, out and back, the Banneux Esplanade and Place du Village): the
+ * match must stay on the pass the bus is really driving. `hintAlong`, the last
+ * known position, keeps it close: going back more than 50 m costs, and so does
+ * going further ahead than `options.maxAheadM`. With `options.heading`, a
+ * segment driven the other way costs OPPOSITE_HEADING_PENALTY_M, so the return
+ * pass of a street is never taken for the way out.
  */
-export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?: number): LineProjection | null {
+export function projectOnLine(
+  line: readonly LatLon[],
+  point: LatLon,
+  hintAlong?: number,
+  options: ProjectOptions = {},
+): LineProjection | null {
   const first = line[0];
   if (!first) return null;
   const kx = Math.cos((point[0] * Math.PI) / 180) * 111_320;
@@ -304,6 +349,9 @@ export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?
     const [x, y] = xy(first);
     return { along: 0, off: Math.hypot(x, y) };
   }
+  const heading = options.heading ?? null;
+  const useHeading = heading !== null && Number.isFinite(heading);
+  const maxAhead = options.maxAheadM ?? DEFAULT_AHEAD_M;
   let best: LineProjection | null = null;
   let bestScore = Infinity;
   let walked = 0;
@@ -323,7 +371,11 @@ export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?
     let penalty = 0;
     if (hintAlong !== undefined) {
       if (along < hintAlong - 50) penalty = hintAlong - 50 - along;
-      else if (along > hintAlong + 2000) penalty = along - hintAlong - 2000;
+      else if (along > hintAlong + maxAhead) penalty = along - hintAlong - maxAhead;
+    }
+    if (useHeading && seg > 1) {
+      const segHeading = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+      if (angleGap(segHeading, heading) > OPPOSITE_HEADING_DEG) penalty += OPPOSITE_HEADING_PENALTY_M;
     }
     if (off + penalty < bestScore) {
       bestScore = off + penalty;
@@ -332,6 +384,33 @@ export function projectOnLine(line: readonly LatLon[], point: LatLon, hintAlong?
     walked += seg;
   }
   return best;
+}
+
+/** The last good fix on a line: where along it, and when (ms). */
+export interface LineTrack {
+  readonly along: number;
+  readonly time: number;
+}
+
+/**
+ * Matches a GPS fix to the line the way driving mode does: near the last good
+ * fix (`track`), no further ahead than the bus can have driven since, and on
+ * the pass that runs the way the bus is heading. Without a track (first fix of
+ * a step) only the heading guides it.
+ */
+export function matchFix(
+  line: readonly LatLon[],
+  pos: LatLon,
+  track: LineTrack | null,
+  heading: number | null,
+  accuracyM: number,
+  nowMs: number,
+): LineProjection | null {
+  if (line.length < 2) return null;
+  return projectOnLine(line, pos, track?.along, {
+    heading,
+    ...(track ? { maxAheadM: reachAhead((nowMs - track.time) / 1000, accuracyM) } : {}),
+  });
 }
 
 /** Each stop's position along the line, in order (each searched after the previous one). */
@@ -364,6 +443,17 @@ export function nextStopIndex(
   }
   const i = stops.findIndex((s) => s.departure >= nowSec);
   return i < 0 ? null : i;
+}
+
+/**
+ * The next stop, never going back: once the bus has been seen past a stop
+ * (`reached`, the furthest next stop so far on this course), GPS noise that
+ * drags the position back cannot bring that stop up again. Null (last stop
+ * behind) stays null.
+ */
+export function forwardNextStop(reached: number | null, computed: number | null): number | null {
+  if (computed === null || reached === null) return computed;
+  return Math.max(reached, computed);
 }
 
 /** Total length of a polyline in metres. */

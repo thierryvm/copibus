@@ -1,4 +1,5 @@
-import { spokenDistance } from "./drive.ts";
+import { lineLength, spokenDistance } from "./drive.ts";
+import { headingAlong, type LatLon } from "./geo.ts";
 
 /**
  * Turn-by-turn guidance: precomputed maneuvers (Valhalla, map-matched on the
@@ -37,6 +38,9 @@ const TURNS: Record<number, string> = {
 };
 
 const OTHERS: Record<number, string> = {
+  // A U-turn the line really makes (maneuverClean keeps type 13 only where the
+  // bus comes back on its own way; 12, Valhalla's "U-turn right", stays silent).
+  13: "fais demi-tour",
   18: "prends la bretelle à droite",
   19: "prends la bretelle à gauche",
   20: "prends la sortie à droite",
@@ -141,4 +145,42 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
     return { key, text: `Dans ${spokenDistance(d)}, ${phrase}.`, covers: [] };
   }
   return null;
+}
+
+const LEFT_TYPES = new Set([14, 15, 16, 19, 21, 24]);
+const RIGHT_TYPES = new Set([9, 10, 11, 18, 20, 23]);
+/** Below this bend the line goes straight on: no side to check. */
+const SIDE_MIN_DEG = 30;
+/** Beyond this the line turns back on itself (a U-turn, a coarse shape): no side to trust. */
+const SIDE_MAX_DEG = 150;
+
+/**
+ * Which way the line itself bends at `along`: "right", "left", or null when it
+ * goes straight on, turns back, or is too short to tell. Measured on the line
+ * the bus follows (the GTFS shape), from 40 m before to 45 m after the point.
+ */
+export function lineBend(line: readonly LatLon[], along: number): "right" | "left" | null {
+  const total = lineLength(line);
+  const before = headingAlong(line, Math.max(0, along - 40), 30);
+  const after = headingAlong(line, Math.min(total, along + 15), 30);
+  if (before === null || after === null) return null;
+  const d = ((after - before + 540) % 360) - 180;
+  if (Math.abs(d) < SIDE_MIN_DEG || Math.abs(d) > SIDE_MAX_DEG) return null;
+  return d > 0 ? "right" : "left";
+}
+
+/**
+ * The maneuvers whose side agrees with the line. A turn called "à droite"
+ * where the bus's own line clearly bends left comes from a bad map match:
+ * Ève says nothing there rather than send the driver the wrong way.
+ * Roundabouts and straight-on maneuvers are kept as they are.
+ */
+export function dropContradictedTurns(line: readonly LatLon[], maneuvers: readonly TurnManeuver[]): TurnManeuver[] {
+  if (line.length < 2) return [...maneuvers];
+  return maneuvers.filter((m) => {
+    const side = LEFT_TYPES.has(m.type) ? "left" : RIGHT_TYPES.has(m.type) ? "right" : null;
+    if (!side) return true;
+    const bend = lineBend(line, m.along);
+    return bend === null || bend === side;
+  });
 }

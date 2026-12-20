@@ -655,7 +655,7 @@
      "along": 0
     },
     {
-     "type": 12,
+     "type": 11,
      "instruction": "Faites demi-tour à droite dans N678.",
      "street": "N678",
      "along": 3168
@@ -1170,7 +1170,7 @@
      "along": 0
     },
     {
-     "type": 10,
+     "type": 9,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
      "along": 10
@@ -1262,7 +1262,7 @@
      "along": 0
     },
     {
-     "type": 10,
+     "type": 9,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
      "along": 10
@@ -1346,7 +1346,7 @@
      "along": 0
     },
     {
-     "type": 10,
+     "type": 9,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
      "along": 10
@@ -1463,7 +1463,7 @@
      "along": 0
     },
     {
-     "type": 10,
+     "type": 9,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
      "along": 10
@@ -1567,7 +1567,7 @@
      "along": 0
     },
     {
-     "type": 10,
+     "type": 9,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
      "along": 10
@@ -3174,12 +3174,6 @@
      "along": 51
     },
     {
-     "type": 16,
-     "instruction": "Serrez à gauche dans Rue Haftay.",
-     "street": "Rue Haftay",
-     "along": 96
-    },
-    {
      "type": 10,
      "instruction": "Tournez à droite dans Rue Vieux Pré/N697.",
      "street": "Rue Vieux Pré",
@@ -3745,12 +3739,6 @@
      "along": 14877
     },
     {
-     "type": 10,
-     "instruction": "Tournez à droite pour rester sur Place du Village.",
-     "street": "Place du Village",
-     "along": 14885
-    },
-    {
      "type": 6,
      "instruction": "Votre destination est sur la gauche.",
      "street": null,
@@ -3773,7 +3761,7 @@
      "along": 0
     },
     {
-     "type": 15,
+     "type": 16,
      "instruction": "Tournez à gauche dans Rue des 600 Franchimontois/N62.",
      "street": "Rue des 600 Franchimontois",
      "along": 5
@@ -3829,16 +3817,597 @@
      "along": 6889
     },
     {
+     "type": 6,
+     "instruction": "Votre destination est sur la gauche.",
+     "street": null,
+     "along": 6934
+    }
+   ]
+  },
+  "depot:banneux>gs:tec:LFLgara2": {
+   "from": "depot:banneux",
+   "to": "gs:tec:LFLgara2",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "utxk_Bklg}IsCaLWuD|AsJpZrJhL|D~RxInBz@?@jRlLzHbFfN|Lnp@tp@jJrKtKdP??fI`LnJ`A`Ga@tAKpDz{ClDj}BxB|i@dCb^jGbb@lBzJBFlG~[vMtg@nLz[lAnCBFrJlTpObXzl@h~@vsAdrB~qAnpBptArsBlUfZ~OvPpUtQ|E~CtNjJ`JrFnDzBnDjBjNfD??dCl@~@VA`CRzBh@lBx@vAhAx@YhBm@bE??iBtKcFjZgNvs@qBdKmA`MoE|n@?@m@xIi@`JcBfVqEpq@}@dL??oAtO{@jQRxQ??^xIlCX??pJ`AbFtApEhCbDxDjEzH|IdQtFhJ??|CnBtGbBvHxA|J|FfGpFlJzRfJtRfRtg@??~Ojd@eGzFaSxIiHtEA@uAhEq@tFw@dKObO?@v@nNpLfz@hGdd@lAjRjEjz@rBvZ|C~lAGdQmLbcA_@zMlCbxBtA~T~BrSni@xiDpEbPvCdGB@jXpRrEfGrRpg@|DrI~EBdPuG??dEAnQh]b@~@??|P~_@~I`RjGbg@h_@ti@?@rEvRb@jIl@xL?pDApRAdJ??Cjl@FtBJdEj@dU??P~GnFtv@HfZ?@@dJKddB??A~P|Cra@xDf`@ZpN}EdM}Yx|@oFzhAeI|nAwAvT_@vb@??Db]zArf@pBhYpDt\\lFv\\lFxUjGvTvRlr@jCjJ??bHdTlHjV??fjApxD??lg@x_BhFdUt@nGl@jKbCv`Av@lKbDnR??BTpGvNzPh\\|GfNvBdGvChKrBdMr@vXP`I\\f_@@jg@GbPW~}@]z[AlULn`@h@zY^jOXbLd@pRfCvW\\rTTjNf@jUHtYM~Nm@~b@g@bc@HfHNnDpEmAjUsD??hDi@??~{@gKlu@aJdOmB??lDU??vHg@jFMlSiAlU]xSAfOt@bEh@??rKxA??nEj@r[rGlz@nSfTdD??nZnChNh@??dt@lC??|BJxoA`FlMTnLAtLyAdPsDdW_IjN}EdToH`ImD?AtHaE??dQkL?ApE}DxW_X@?`]ib@bEiC??jB_@dBZl@l@|@XjAa@p@eAVwA^kDjAkIZaA??|EwIbA_@f@k@bJgL??lAmBjCgGhEmFvH}J`KsMjEeFtCcCfCeBfGsCnDm@??hF_AhCLv@B??fGZpEbAbEhAvJtFdUzUfIrJ??rA~AxNtOfJvHxJdEdEr@lFP??|Gm@lIuBhFsCdFaE??`GuGzCwD??nMePhEyHtBkG|BeKj@}DvAoKlB_H~DmHjD}ChFwDrXiQ~{@kh@dKaH`GoF|EwGtAcMz@gJW_w@K}IjA_m@rC{VtFwY|Vor@zWkd@bV_Rt[eFB?dYqC~ULtL`@x^vDzGdA~QtD~b@~LrBt@zBXtBMjnAcfAfCgDlI{KjIcMzEaDfCcBfLm@lJzD|HpJrNd^zIdPnH|HdLnKdI|MnBpD??zCrFbGhJ`YfY|TpUbOtKdHlAnRa@xMrAvFpCtDtD~EbN|DdFbE`BtCEfOgCjJ_@p@RrFfB??hBlAfBj@tEhA??lARdJRtFiB??~F{Bdp@i`@pTkMlKyElG}B??tDuAxPqC??~Ee@??tNKnFZvNnAlSpGvXrP??bc@v^@Bzd@v]v]zX??pMhK??jCtBhA_E",
+   "length_m": 11753,
+   "maneuvers": [
+    {
+     "type": 2,
+     "instruction": "Conduisez vers le nord-est sur Place du Village.",
+     "street": "Place du Village",
+     "along": 0
+    },
+    {
      "type": 10,
      "instruction": "Tournez à droite pour rester sur Place du Village.",
      "street": "Place du Village",
-     "along": 6897
+     "along": 38
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Avenue Paola/N666. Continuez sur N666.",
+     "street": "N666",
+     "along": 468
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue du Pérréon/N62.",
+     "street": null,
+     "exit": 1,
+     "along": 2104
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue du Pérréon/N62.",
+     "street": "Rue du Pérréon",
+     "along": 2127
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue de la Gendarmerie.",
+     "street": "Rue de la Gendarmerie",
+     "along": 2540
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Rue de la China.",
+     "street": "Rue de la China",
+     "along": 2921
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Thier du Hornay/N30.",
+     "street": "Thier du Hornay",
+     "along": 6967
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue Fond Leval/N30.",
+     "street": null,
+     "exit": 2,
+     "along": 8461
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue Fond Leval/N30.",
+     "street": "Rue Fond Leval",
+     "along": 8480
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue Fond Leval/N30.",
+     "street": null,
+     "exit": 1,
+     "along": 8518
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue Fond Leval/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 8525
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche.",
+     "street": null,
+     "along": 11745
     },
     {
      "type": 6,
      "instruction": "Votre destination est sur la gauche.",
      "street": null,
-     "along": 6934
+     "along": 11753
+    }
+   ]
+  },
+  "depot:banneux>gs:tec:LFrec--1": {
+   "from": "depot:banneux",
+   "to": "gs:tec:LFrec--1",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "utxk_Bklg}IsCaLWuD|AsJkCaAkTkIkE|Iwd@v}@aF~EuEnCqCxF_@xA??i@~BWnGz@dLi@hGe@nKWdGgApJsBzKaDnKeEdH{I`LyDzE_DfFeCbKwDdR_AlH??{@bHwAnVAnFa@nAI|AFtAXnA^l@`@Rf@@h@|H\\dYbApKdBbGdDnFzHtIlJlJfHxJtD`J~A|OpBbf@`Cll@bG|zAf@pP??|@jNfCzKrC|GfF`IjJ|KpFfIhD|HdDtLxAfLr@lJdEfjAHjM??Y`JyCfRkQbh@oDbNeBlLChMj@|HtBxX~@`Ls|AzuB{NxNqO|IyJxE{RxCuc@`Ckl@QwBdAC@sAhDu@`HtCjlAdC~qAUlO[zL{HpKaGjFuKtBcLqB{KwD{JyH}JkJuMyP}Z}^qQcT_PoOaGeBkI]qJvAmH~Eoa@vYcR`MqOdFqP|AgSfCiPlBcNlAkL}@qk@gFw_A}_@uU_FaYyAo_@fB??_F`@g@JgU`H?@m~@dXmw@|c@?@qRrJoh@bCun@iEwk@uTy`@wc@kLuF??m\\_PidAk}@w_@up@??}DsIeCqG{Xoz@sGeO??qCqFA?yEsFuDuB}FqC{FsBgXgGkCoA}BoCiAwC_@eA}Nub@gDcIsJ_JyEcE??uAqAA?iCoKGsFdBy_@~@kSh@{MFsC??MmPo@a^??KsSc@gZ?ABgA",
+   "length_m": 4709,
+   "maneuvers": [
+    {
+     "type": 2,
+     "instruction": "Conduisez vers le nord-est sur Place du Village.",
+     "street": "Place du Village",
+     "along": 0
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche pour rester sur Place du Village.",
+     "street": "Place du Village",
+     "along": 38
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue de Fraipont.",
+     "street": "Rue de Fraipont",
+     "along": 86
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue de Fraipont.",
+     "street": null,
+     "exit": 2,
+     "along": 515
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue de Fraipont.",
+     "street": "Rue de Fraipont",
+     "along": 535
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Rue du Doyard.",
+     "street": "Rue du Doyard",
+     "along": 1410
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite pour rester sur Rue du Doyard.",
+     "street": "Rue du Doyard",
+     "along": 2136
+    },
+    {
+     "type": 4,
+     "instruction": "Vous êtes arrivé à votre destination.",
+     "street": null,
+     "along": 4709
+    }
+   ]
+  },
+  "gs:tec:LAYgare1>gs:tec:LLUtill2": {
+   "from": "gs:tec:LAYgare1",
+   "to": "gs:tec:LLUtill2",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "_~rg_Bg_fyICMsEiHQ_K??KmIfAgJS{ISqIBqLwA{IHgFRaEY_C{CaRmAsJwBuPkMwAkAoAiBiDe@uBw@qEx@g@bAyBRoAFaBBkD??SgQIgM??OyLY}GmBc_@c@iI??mGgw@??wAsQ??aGot@??i@yHsAaQ??gI_eA??cHu}@??mBmV??iH}~@cTipC??eFyp@wEqk@??eDac@??mGqx@eC{P??sG{XA?k@iBA?_HuS??yM_a@??y\\qcA??gBiFoCiI[aA??eMq_@??aMk_@aAsC??kF{O??mAwD??cR}j@??_@eAkEsMgHgT??cO}c@??kDmK??mF_P??eA_D??iIwVkAyD??gGiS_AsE??s@gD??cAwF]{B??}BmNyFo_@yIwn@mEw\\yKcw@}B{Pw@wGaBoLwFwf@eCc^QyE??uAi^??_EsaA??_AcV??uAe]??c@iL??iB{d@oAy`@MoFwAqg@QaI??EyDAwA`AWl@e@f@s@\\aATiAJoAAqAKmAWiA_@}@i@s@o@a@RoAj@uD??dCqT~B}W??nBqU??~D{f@??bDg`@p@sK`@sMFkMAuEIsE_@wKYcHOwD{Cci@o@eLaBkY{@gNa@sG??yBgXMwAiAqI{@kFgByHgBgGAAyCuIiDiIiDsGkDiGyJmNiGmGwFsEyEeD_DyAwCuAmSkIwR{HqDyAqDiB}BaBuBkBkCkCwBuCaEcHiAeCmDcKgAsDAAiEsNgEqNgAmDiAcDuCwG?AqDkIuDyHkFaIcH}Ii]y`@{SkWmReVay@a`AcOaQmHgF_EgB_JeBiEC}Ed@aGhAeEt@{UxD??eh@rI??_OfCgSrDqb@lGkH`@oGOiIq@gHuAoA]_FqAiCaAyQ}G??y@[yCkA]O_CcAwm@iUkQaG}MiCyLsAu_@cBmRo@yk@kB??qX{@_O_@ey@kCujBiFi`@kBiDM??}\\}@yHa@kH}AeFwBaFaDaDiDaF_HcCsF}ByFgDsJqTgu@??g^wmAcW}z@{EqNaJmTaH{KcHkJca@eg@oJwKeIyEmHsBqIp@yJpCk`@tQmIvBkIt@sIOqKiC_DoA??_DmAuKqHqJsJgUsZyQeVgL_L{G{CwF_CsLoBwNa@_kAgFun@qCqLm@yWkA_dBqHif@iAcp@cD??qg@kBog@kBsqDsP}qAuGA?i[mBgLg@aOEcLTmNz@kQbCoMdCyLtDeIjDA@_\\bPyU|O}ThQ?@iy@xp@ycBzsA_KhI{k@rd@??qC`C??kd@d`@??{@r@??i`@nZ??kCpBoA`AyAhAyC~B??oPfM??kL~I??{r@`j@??aHrF??cSzO??yGxF??wBjBiRjOko@~g@cDvCuB|AeO|LyThRqe@x\\??}KnIqDfB??qCViAHMsCk@cCcAgBsA}@_BO{A`@qAlA{@tB_@jCA`CRzBh@lBx@vAhAx@YhBm@bE??iBtKcFjZgNvs@qBdKmA`MoE|n@?@m@xIi@`JcBfVqEpq@}@dLoAtOWrF",
+   "length_m": 9584,
+   "maneuvers": [
+    {
+     "type": 1,
+     "instruction": "Conduisez vers le nord-est sur Place Marcellis.",
+     "street": "Place Marcellis",
+     "along": 0
+    },
+    {
+     "type": 9,
+     "instruction": "Serrez à droite dans Rue Dierin Patar.",
+     "street": "Rue Dierin Patar",
+     "along": 42
+    },
+    {
+     "type": 24,
+     "instruction": "Gardez la gauche pour rester sur Rue Dierin Patar.",
+     "street": "Rue Dierin Patar",
+     "along": 95
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Place Joseph Thiry.",
+     "street": "Place Joseph Thiry",
+     "along": 238
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Avenue de la Porallée et prenez la 2e sortie dans Avenue de la Porallée/N633.",
+     "street": "Avenue de la Porallée",
+     "exit": 1,
+     "along": 2589
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Avenue de la Porallée/N633.",
+     "street": "N633",
+     "along": 2624
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue du Pérréon/N62.",
+     "street": null,
+     "exit": 3,
+     "along": 9146
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue du Pérréon/N62.",
+     "street": "Rue du Pérréon",
+     "along": 9217
+    },
+    {
+     "type": 5,
+     "instruction": "Votre destination est sur la droite.",
+     "street": null,
+     "along": 9584
+    }
+   ]
+  },
+  "gs:tec:LBEairp4>gs:tec:Lcepont1": {
+   "from": "gs:tec:LBEairp4",
+   "to": "gs:tec:Lcepont1",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "}{yl_BaifwIs@zDaDxL}@jEu@hCaAzCa@xBQdB??GzADvBKtBe@|@[hAMrAAtAJrAW`Ao@rAy@tA??a@hAk@xCcBrKiCfKwBpGwEnIwFbGmEbDsFlDiAf@}qAnl@??_FxB??_J`E??sAl@??iChAeu@x\\_QfI??kMdG??iElB{a@xRw[hO??gK`F_GxA_HnDqGxD??sBz@qALc@[g@Gi@Hg@^[n@Mf@Gh@Cj@Bj@a@nAeAxC??sAvDoA~FgIzR??wL~Y??yLjZoSvg@??_DlIwR~e@??{BpFwJxX??oHrU}F`TuEdR??}GrXwDvPwA~HuBvE??i@tBu@vAy@zAm@JcAr@u@tA[`BEhBH|AZtAh@bADhDU`D??oAdJu@pJa@lIiBjLmBhK_GbY_F|T??m@pCkCrL??}ElT??uAlG{B`J??cHlYuFbR??_BpF??yBpHwHrU??aHfT??gHhU??s@`CyHz[oKjd@yCxN}@jF??oBbLyB`O??}AxJ??_AxG??qBpLkBjI}AzEqCzFoDdDsDbC}NjHo]|QgQvH??ox@rU_\\`L??eWxH??oYxIkLjF}JdDmDhAgItBoo@vOeH`B??oa@tJuM`D??wQlE??y[zHu{@`Sa`@dI??yl@~MgEn@cWX??yIJ_Vl@{MT??ex@pBgFl@gElBsAbA??oAlBiCbGcB~Is@`IoE`|@eAnScBlSuBdK{C|FeDvCwDx@iFw@{CaCuFyHoDqHsRwa@kH{PmQ{^yD{GqD_G_FoFkCsBaDiBoEqAkDUgDTsDlA{F`DaErD??oBjC_Sr]}^vp@}o@nkAsl@deA{CnFkCzEsD~G??}NpXuPjYcAlByg@h_A__@|p@??mCzE??}\\vm@mMnT}OvX}HfMsOrSiRbV{IdKkE~E??k@l@??iLvLiEtD??uGxFqDpBqIzC??s`@zMsK~AoEh@??aGv@_Mx@cDH??_CFcCO??wKu@iKiB??wDIOqA_@eA??k@q@s@Uw@Dq@b@e@z@WlA}DyB??gGuB{IyCyRqFqQeG??_b@mM??wLyDcDgA??iBm@??w]kL??mEoAcGmB}a@wM??kMqDmDoA}Ao@}C{AwB}AaDgDyEsGcCaFeCeHkAyE_AwFo@oGQyILsJp@ee@?A`@cZJmN??UsE_AoFwCeFwB_AyCWaEhAwBvC{AfCcKxToIzQwDhGoD|DiEtDcF`C_ElAmFt@yD]yCwAudAow@cEiEwBiEqE_PsIiZ{DwKgEsKyD}HsJ}PeNkPcJ_J{LeLeVuSmTeNcl@m[s[}NuJ{CgLaCa_@uEca@aEmaAsGiFUuEGgA?aKfAaD|AmCjF{@|D_@zDsAnS{Fnx@IdA??a@jEmBhHpJzF??x@b@bRlK??lTvLzBpA??~uAxw@fO|Ix@rE|@dF??AnEa@tCmAxEkQbPaLnNkIpNmM`[mGfTq_@xv@qPvXqI~J{IjHgJfFuIxC_L~Bos@jIcz@jJsM`BgM`A{HXyKAmMyAwJ}BoLyEqK{FkPcL_SwMwKeHqJkEwIkBmIFgFl@sHxBeFbCmFdEgExEkEdGkEzI_C`HoCnKcEjVy@jGiHpc@qF|h@yArNcMloAyA|HwAfKcClNaC`K{DtKeGhLiEnFyAtAcGlFuRhGw|@xXiD}@gBgAeAaA??uA{C]}DzE_eAHcZ[aJ{@yEdDopBzHkqE|@{WpA}LrB}KjEmP`GiNr^{q@pKwR~OiX`Vm]du@i_ApEyGhJkQ",
+   "length_m": 9989,
+   "maneuvers": [
+    {
+     "type": 2,
+     "instruction": "Conduisez vers l'ouest sur Rue de Louveigné/N62. Continuez sur N62.",
+     "street": "N62",
+     "along": 0
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Place de la Bouxhe et prenez la 2e sortie dans Place de la Bouxhe/N30.",
+     "street": "Place de la Bouxhe",
+     "exit": 1,
+     "along": 66
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Place de la Bouxhe/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 81
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Air Pur/N30.",
+     "street": null,
+     "exit": 3,
+     "along": 792
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Air Pur/N30.",
+     "street": "Voie de l'Air Pur",
+     "along": 809
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Air Pur/N30.",
+     "street": null,
+     "exit": 2,
+     "along": 1297
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Air Pur/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 1325
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Ardenne/N30.",
+     "street": null,
+     "exit": 1,
+     "along": 5045
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Ardenne/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 5069
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Boulevard de l'Ourthe/N30a.",
+     "street": "Boulevard de l'Ourthe",
+     "along": 7018
+    },
+    {
+     "type": 18,
+     "instruction": "Tournez à droite pour prendre la bretelle E25.",
+     "street": "E25",
+     "along": 7329
+    },
+    {
+     "type": 20,
+     "instruction": "Prenez la sortie sur la droite.",
+     "street": null,
+     "along": 8486
+    },
+    {
+     "type": 23,
+     "instruction": "Gardez la droite à la fourche.",
+     "street": null,
+     "along": 8692
+    },
+    {
+     "type": 9,
+     "instruction": "Serrez à droite dans Pont des Grosses Battes/N633.",
+     "street": "Pont des Grosses Battes",
+     "along": 8829
+    },
+    {
+     "type": 18,
+     "instruction": "Tournez à droite pour prendre la bretelle Quai des Ardennes.",
+     "street": "Quai des Ardennes",
+     "along": 8979
+    },
+    {
+     "type": 5,
+     "instruction": "Votre destination est sur la droite.",
+     "street": null,
+     "along": 9989
+    }
+   ]
+  },
+  "gs:tec:LBEnina6>gs:tec:LBaeg--2": {
+   "from": "gs:tec:LBEnina6",
+   "to": "gs:tec:LBaeg--2",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "qagm_BkryvIdHeQ??vL_Z??fI{RfC_ExAqC??t@}@x@u@~@u@b@G`@Y\\e@Ro@tAeAzBwA??vOwK~EeFfKaF??v[iOza@yRhEmB??jMeG??~PgIdu@y\\hCiA??rAm@??~IaE??~EyB??|qAol@hAg@rFmDlEcDvFcGvEoIvBqGhCgKbCgGxA}Ct@aA??pBmBzAm@jAAdAk@fAoB^}B?kAMqBWeAa@y@mAeAc@sAYwAE}A??JyBv@_EhBwJbB_NtDySdDoRx[agBd_@wtB??~`@izBhBmJzAoIhQwaA??nTkmAnD_S??bMwq@~RahA|Fy[??p@sDbOmz@|{@ayEzLmg@??|Uui@d^{n@n^wq@??l_AmdBtE_Lh@_B??hBeFfIaZlF_RxuBiqHrv@enCjUkw@??bRaq@vCyKZoA`a@kwAbb@mxAzDeM|Mq`@zO_c@fGcMfK{Qlq@acAxCoFzBuGdBaJp@}GN{HHktDq@mqBBmJ^mI~@wIvAgK?A`FkZtCoN|B{J`CiIjDiJzMmZlB_Fz@oD^iDJeDY}GkIws@uAgN}@sKeAeNe@yH??}OkpE_Aa[F_IRqHdAaQdBgNzEkSrAwE`EeJrFuKnJ}KrBoBdGoEfj@{VjXaL~FiAtGk@xIDtIdAld@nIjk@pKhGfB`KtDlg@rU`^fPhNfF|Jv@`J[F?jHsA|IeEzMcJdK{LlIqNbIeSnGaS~Hc[rM{~@vO{oAxAqTdAaVFiVm@{^ViUbByx@|CabAxCw}@?AxHorB?Ct@aR?CtD_bApNc{Dh@cUAiS_AwLuA_MmDkZIiF^aGBIfA{FlC_EzC}AxDGpCp@jFtDvkAdnAvx@h{@tO~OrEtDhEhC~CdApEb@|CUlD_BdIeI??bDyMl@uFPeIu@wNsCi[c@{EcDa_@??_@kEg@qK@wI`@sIj@sEfBuJtD_L`DeGhDsF@A~FgHlIcI`FuDrM{HbBaA@A`HwD@AnKmGlFwFrB}EpAiD??d@wCf@{FNgH??v@g\\??PuK?C??fBy{@DmJi@qO??{@wL??m@oI_@yI??SyQz@kQnAuO??|@eLpEqq@bBgVh@aJl@yI?AnE}n@lAaMpBeKfNws@bFkZhBuK??l@cEXiBvAVvASnA}@~@aBj@{BNiCMsCk@cCcAgBsA}@_BO{A`@qAlA{@tB_@jC_AWeCm@??kNgDoDkBoD{BaJsFuNkJ}E_DqUuQ_PwPmUgZqtAssB_rAopBwsAerB{l@i~@qOcXsJmTCGmAoCoL{[wMug@mG_\\CGmB{JkGcb@eCc^yB}i@mDk}BqD{{CuAJaG`@oJaAgIaL??uKePkJsKop@up@gN}L{HcFkRmL?AoB{@_SyIiL}DqZsJ_AxF",
+   "length_m": 10737,
+   "maneuvers": [
+    {
+     "type": 3,
+     "instruction": "Conduisez vers le sud-est sur Voie de l'Air Pur/N30.",
+     "street": "Voie de l'Air Pur",
+     "along": 0
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Air Pur/N30.",
+     "street": null,
+     "exit": 1,
+     "along": 123
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Air Pur/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 131
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Place de la Bouxhe et prenez la 2e sortie dans Place de la Bouxhe/N62.",
+     "street": "Place de la Bouxhe",
+     "exit": 3,
+     "along": 843
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Place de la Bouxhe/N62. Continuez sur N62.",
+     "street": "N62",
+     "along": 880
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Rue de Theux et prenez la 2e sortie dans Rue des Fawes/N666.",
+     "street": "Rue de Theux",
+     "exit": 3,
+     "along": 8584
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue des Fawes/N666. Continuez sur N666.",
+     "street": "N666",
+     "along": 8662
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue des Fusillés.",
+     "street": "Rue des Fusillés",
+     "along": 10298
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Place du Village.",
+     "street": "Place du Village",
+     "along": 10728
+    },
+    {
+     "type": 6,
+     "instruction": "Votre destination est sur la gauche.",
+     "street": null,
+     "along": 10737
+    }
+   ]
+  },
+  "gs:tec:Lcepont2>depot:banneux": {
+   "from": "gs:tec:Lcepont2",
+   "to": "depot:banneux",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "wecp_BmwruImIxQmv@f`AqIfMuLpQgNnUgNtUm\\po@oGhOwEbQiCxOmAvMo@hUi@r]cHxrDyAn{@??KhG??k@j\\yBtfAaBtZi@hIkAhWHzCjA~BlA\\dAe@zA}Ar@qA]}DzE_eAHcZ[aJ{@yEdDopBzHkqE|@{WpA}LrB}KjEmP`GiNr^{q@pKwR~OiX`Vm]du@i_ApEyGxLkUhB_EZu@??rE}JxBqBnEaA??vEe@hd@wD|]uCxL]rc@f@jJyCtFDbA???j@?lHAfKAzLjA??p@T~HhCjRzJnHlChCfE??lAnBjMbHhItFpEfD??lMlIjF]lH`FlHlEfHzD|N`HlBiH`@kE??HeAzFox@rAoS^{Dz@}DlCkF`D}A`KgAfA?tEFhFTlaArGba@`E`_@tEfL`CtJzCr[|Nbl@l[lTdNdVtSzLdLbJ~IdNjPrJ|PxD|HfErKzDvKrIhZpE~OvBhEbEhEtdAnw@xCvAxD\\lFu@~DmAbFaChEuDnD}DvDiGnI{QbKyTzAgCvBwC`EiAxCVvB~@vCdF~@nFTrE??KlNa@bZ?@q@de@MrJPxIn@nG~@vFjAxEdCdHbC`FxErG`DfDvB|A|CzA|An@lDnAjMpD??|a@vMbGlBlEnA??v]jL??hBl@??bDfAvLxD??~a@lM??pQdGxRpFzIxCfGtB??|DxBEnAFlAXdAd@t@l@^r@Dp@Qh@i@`@{@PkABoAvDH??hKhBvKt@??bCN~BG??bDI~Ly@`Gw@??nEi@rK_Br`@{M??pI{CpDqBtGyF??hEuDhLwL??j@m@??jE_FzIeKhRcVrOsS|HgM|OwXlMoT|\\wm@??lC{E??~^}p@xg@i_AbAmBtPkY|NqX??rD_HjC{EzCoFrl@eeA|o@okA|^wp@~Rs]nBkC??`EsDzFaDrDmAfDUjDTnEpA`DhBjCrB~EnFpD~FxDzGlQz^jHzPrRva@nDpHtFxHzC`ChFv@vDy@dDwCzC}FtBeKbBmSdAoSnEa|@r@aIbB_JhCcGnAmB??rAcAfEmBfFm@dx@qB??zMU~Um@xIK??bWYfEo@xl@_N??``@eIt{@aSx[{H??vQmE??tMaDna@uJ??dHaBno@wOfIuBlDiA|JeDjLkFnYyI??dWyH??~[aLnx@sU??fQwHn]}Q|NkHrDcCnDeDpC{F|A{EjBkIpBqL??~@yG??|AyJ??xBaOnBcL??|@kFxCyNnKkd@xH{[r@aC??fHiU??`HgT??vHsUxBqH??~AqF??tFcRbHmY??zBaJtAmG??|EmT??jCsLl@qC??~E}T~FcYlBiKhBkLbBoHbDgU??^cCf@{Ad@}Ab@Uv@}@f@sATaBKsD?aEHeC^yB??RwGvA_IvDwP|GsX??tEeR|FaTnHsU??vJyXzBqF??vR_f@~CmI??nSwg@xLkZ??vL_Z??fI{RfC_ExAqC??t@}@x@u@~@u@b@G`@Y\\e@Ro@tAeAzBwA??vOwK~EeFfKaF??v[iOza@yRhEmB??jMeG??~PgIdu@y\\hCiA??rAm@??~IaE??~EyB??|qAol@hAg@rFmDlEcDvFcGvEoIvBqGhCgKbCgGxA}Ct@aA??pBmBzAm@jAAdAk@fAoB^}B?kAMqBWeAa@y@mAeAc@sAYwAE}A??JyBv@_EhBwJbB_NtDySdDoRx[agBd_@wtB??~`@izBhBmJzAoIhQwaA??nTkmAnD_S??bMwq@~RahA|Fy[??p@sDbOmz@|{@ayEzLmg@??|Uui@d^{n@n^wq@??l_AmdBtE_Lh@_B??hBeFfIaZlF_RxuBiqHrv@enCjUkw@??bRaq@vCyKZoA`a@kwAbb@mxAzDeM|Mq`@zO_c@fGcMfK{Qlq@acAxCoFzBuGdBaJp@}GN{HHktDq@mqBBmJ^mI~@wIvAgK?A`FkZtCoN|B{J`CiIjDiJzMmZlB_Fz@oD^iDJeDY}GkIws@uAgN}@sKeAeNe@yH??}OkpE_Aa[F_IRqHdAaQdBgNzEkSrAwE`EeJrFuKnJ}KrBoBdGoEfj@{VjXaL~FiAtGk@xIDtIdAld@nIjk@pKhGfB`KtDlg@rU`^fPhNfF|Jv@`J[F?jHsA|IeEzMcJdK{LlIqNbIeSnGaS~Hc[rM{~@vO{oAxAqTdAaVFiVm@{^ViUbByx@|CabAxCw}@?AxHorB?Ct@aR?CtD_bApNc{Dh@cUAiS_AwLuA_MmDkZIiF^aGBIfA{FlC_EzC}AxDGpCp@jFtDvkAdnAvx@h{@tO~OrEtDhEhC~CdApEb@|CUlD_BdIeI??bDyMl@uFPeIu@wNsCi[c@{EcDa_@??_@kEg@qK@wI`@sIj@sEfBuJtD_L`DeGhDsF@A~FgHlIcI`FuDrM{HbBaA@A`HwD@AnKmGlFwFrB}EpAiD??d@wCf@{FNgH??v@g\\??PuK?C??fBy{@DmJi@qO??{@wL??m@oI_@yI??SyQz@kQnAuO??|@eLpEqq@bBgVh@aJl@yI?AnE}n@lAaMpBeKfNws@bFkZhBuK??l@cEXiBvAVvASnA}@~@aBj@{BNiCMsCk@cCcAgBsA}@_BO{A`@qAlA{@tB_@jC_AWeCm@??kNgDoDkBoD{BaJsFuNkJ}E_DqUuQ_PwPmUgZqtAssB_rAopBwsAerB{l@i~@qOcXsJmTCGmAoCoL{[wMug@mG_\\CGmB{JkGcb@eCc^yB}i@mDk}BqD{{CuAJaG`@oJaAgIaL??uKePkJsKop@up@gN}L{HcFkRmL?AoB{@_SyIiL}DqZsJ}ArJVtDrC`L",
+   "length_m": 19501,
+   "maneuvers": [
+    {
+     "type": 2,
+     "instruction": "Conduisez vers le nord-ouest sur Quai des Ardennes/N30.",
+     "street": "Quai des Ardennes",
+     "along": 0
+    },
+    {
+     "type": 21,
+     "instruction": "Prenez la sortie N30.",
+     "street": "N30",
+     "along": 943
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue Alban Poulet/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 2647
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Ardenne/N30.",
+     "street": null,
+     "exit": 2,
+     "along": 4597
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Ardenne/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 4628
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Air Pur/N30.",
+     "street": null,
+     "exit": 2,
+     "along": 8348
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Air Pur/N30.",
+     "street": "Voie de l'Air Pur",
+     "along": 8368
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Voie de l'Air Pur/N30.",
+     "street": null,
+     "exit": 1,
+     "along": 8858
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Voie de l'Air Pur/N30. Continuez sur N30.",
+     "street": "N30",
+     "along": 8867
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Place de la Bouxhe et prenez la 2e sortie dans Place de la Bouxhe/N62.",
+     "street": "Place de la Bouxhe",
+     "exit": 3,
+     "along": 9579
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Place de la Bouxhe/N62. Continuez sur N62.",
+     "street": "N62",
+     "along": 9615
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans Rue de Theux et prenez la 2e sortie dans Rue des Fawes/N666.",
+     "street": "Rue de Theux",
+     "exit": 3,
+     "along": 17319
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue des Fawes/N666. Continuez sur N666.",
+     "street": "N666",
+     "along": 17397
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Rue des Fusillés.",
+     "street": "Rue des Fusillés",
+     "along": 19033
+    },
+    {
+     "type": 15,
+     "instruction": "Tournez à gauche dans Place du Village.",
+     "street": "Place du Village",
+     "along": 19463
+    },
+    {
+     "type": 6,
+     "instruction": "Votre destination est sur la gauche.",
+     "street": null,
+     "along": 19501
+    }
+   ]
+  },
+  "gs:tec:LlgguilC>gs:tec:Lcepont1": {
+   "from": "gs:tec:LlgguilC",
+   "to": "gs:tec:Lcepont1",
+   "status": "computed",
+   "note": "Calculé sur la carte Overture (données OpenStreetMap), sans les interdictions de tourner : à confirmer.",
+   "polyline": "yq}p_BkhvrI??}GbF??aCtBg@mAs@u@{@]}@?{@\\s@v@iAeC??mAkC??{^iS??yVeN??wEgC??gFuCkIqE??wfAwl@??eDiBcB_A??}T}L??{b@wVyPeJ??eDsB{AkF??k@sA??g@kA??oDmI??q@sAq@}@y@s@{@Wk@Gq@DgAb@uAv@mA^gALoADmBIgB]yCu@eJoCsE}ByQcJmPoHkFmAwJiCsK}B{HcAkKm@{EeCoAaAw@gB??u@iFWgEjByd@XaHLkD??d@wLXuHXyHZ}G??DgA??DiAzAi]|HehBF}AfBgF??hAgGfAqG|@eD`@aBrA{CjA{B??\\m@??jCuEfAqAxCyD??tXsVnJsI??jLoJ??tL_K??|V{TjJeI??nd@g`@??~@y@fKsI~@w@|@kBh@eBVwAJkB@{DUcJa@qIIeB??k@qHo@sFgA{Uw@aQy@mHk@sCe@eC_AyDsBqGqHaSgAgDw@gDg@qCm@wDe@wESaDGsC?sCFgCJiCJyBRkCPoBz@oG`AwGfMwy@xHaf@`C{MzBiNxEmVdF{VnEkTxA{FfFiS|BgJzDqOfD{N`AmF~@}FlAuLfA{MxAgUt@eHb@iDl@wCbEiNlBeEfAaC??hD{F|DqF~DuFxDqE??vgAwfAdM{Kz@w@??`DyCpUmSv[mVPMrYaR^U??dTwLzHuFhb@g[xTsNxt@kf@jMsJdCwC|BeDrAeC|EgMjAsCbFkXhAwGdHsa@rDoStFuMnG{IlGmG~HaFx|Ay`@|\\eM`MqG??jVwPhRuMrTsP??vXuSb`@i^|AkArLcIdP{JdEyB??fFkF~CoGfC}ILm@rB{IfBwJ`E_XvKos@lP}qAfIoy@p@eL`Ecv@tAar@dDopBzHkqE|@{WpA}LrB}KjEmP`GiNr^{q@pKwR~OiX`Vm]du@i_ApEyGhJkQ",
+   "length_m": 5126,
+   "maneuvers": [
+    {
+     "type": 3,
+     "instruction": "Conduisez vers le nord-ouest sur Place des Guillemins.",
+     "street": "Place des Guillemins",
+     "along": 0
+    },
+    {
+     "type": 26,
+     "instruction": "Entrez dans le rond-point et prenez la 2e sortie dans Rue des Guillemins.",
+     "street": null,
+     "exit": 1,
+     "along": 26
+    },
+    {
+     "type": 27,
+     "instruction": "Quittez le rond-point dans Rue des Guillemins.",
+     "street": "Rue des Guillemins",
+     "along": 47
+    },
+    {
+     "type": 9,
+     "instruction": "Serrez à droite dans Boulevard d'Avroy.",
+     "street": "Boulevard d'Avroy",
+     "along": 523
+    },
+    {
+     "type": 10,
+     "instruction": "Tournez à droite dans Avenue des Croix du Feu.",
+     "street": "Avenue des Croix du Feu",
+     "along": 818
+    },
+    {
+     "type": 9,
+     "instruction": "Serrez à droite dans Rue du Parc.",
+     "street": "Rue du Parc",
+     "along": 1127
+    },
+    {
+     "type": 16,
+     "instruction": "Serrez à gauche dans Place du Parc.",
+     "street": "Place du Parc",
+     "along": 1524
+    },
+    {
+     "type": 22,
+     "instruction": "Gardez la route pour prendre Pont des Vennes.",
+     "street": "Pont des Vennes",
+     "along": 1622
+    },
+    {
+     "type": 8,
+     "instruction": "Continuez sur Pont des Vennes.",
+     "street": "Pont des Vennes",
+     "along": 1654
+    },
+    {
+     "type": 5,
+     "instruction": "Votre destination est sur la droite.",
+     "street": null,
+     "along": 5126
     }
    ]
   }

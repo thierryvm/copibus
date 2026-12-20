@@ -61,6 +61,10 @@ export {
   ARRIVED_M,
   type HeldFix,
   projectOnLine,
+  reachAhead,
+  matchFix,
+  MAX_BUS_SPEED_MS,
+  forwardNextStop,
   stopsAlong,
   nextStopIndex,
   lineLength,
@@ -78,7 +82,7 @@ export {
   nearRoute,
   NEAR_ROUTE_M,
 } from "./drive.ts";
-export type { DriveStep, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
+export type { DriveStep, ProjectOptions, LineTrack, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
 export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
 export type { Tile, TilePlan } from "./tiles.ts";
 export { parseScreen, mergeScreens, cleanPlace, readMask, scanDays, suggestDayCode, splitServiceCode, scanToVersion, unresolvedTasks } from "./planningScan.ts";
@@ -122,8 +126,12 @@ export {
   isAnnounced,
   maneuverPhrase,
   turnCall,
+  lineBend,
+  dropContradictedTurns,
 } from "./guidance.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
+export { bendBetween, cleanManeuvers, turnSide, uTurnsOf, UTURN_TYPES } from "./maneuverClean.ts";
+export type { CleanResult } from "./maneuverClean.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";
 export {
   parseOmSheet,

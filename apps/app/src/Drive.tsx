@@ -33,7 +33,9 @@ import {
   nextStopIndex,
   isApproaching,
   pointAlong,
-  projectOnLine,
+  matchFix,
+  forwardNextStop,
+  dropContradictedTurns,
   lineLength,
   turnCall,
   stepAt,
@@ -97,6 +99,8 @@ const DEPARTED_M = 50;
 
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
+/** A fix older than this (screen locked, GPS lost) no longer places the bus: nothing is announced from it. */
+const STALE_FIX_MS = 10_000;
 
 /** One found course of the day, with what the driver sees on the bus front. */
 export interface DriveLeg extends DayLeg {
@@ -121,6 +125,8 @@ interface Fix {
   readonly step: number;
   readonly along: number | null;
   readonly off: number | null;
+  /** When the fix was received (ms since epoch). */
+  readonly time: number;
 }
 
 type GpsState = "waiting" | "ok" | "denied" | "unavailable";
@@ -416,7 +422,9 @@ export default function Drive({
   // A fix vaguer than POOR_ACCURACY_M (Wi-Fi or network location, a PC) is shown
   // but never used: no progress, no announcement, no "off route" from it.
   const rough = !sim && fix !== null && fix.accuracy > POOR_ACCURACY_M;
-  const usable = !sim && fix !== null && !rough && fix.step === idx;
+  // A frozen fix (screen locked, GPS lost) says where the bus was, not where it is.
+  const stale = !sim && fix !== null && nowMs - fix.time > STALE_FIX_MS;
+  const usable = !sim && fix !== null && !rough && !stale && fix.step === idx;
   // Off the line (a diversion, a wrong turn), the projection would drag the bus
   // to the nearest bit of route: it no longer drives progress or stop announcements.
   const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
@@ -425,10 +433,16 @@ export default function Drive({
   const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
   const fromAlong = fromHere !== null ? alongs[fromHere] : undefined;
   const computedNext = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
-  const nextIdx =
+  const rawNext =
     fromHere !== null && (along === null || fromAlong === undefined || along < fromAlong - 30) && (computedNext === null || computedNext < fromHere || along === null)
       ? fromHere
       : computedNext;
+  // On the road, the next stop only moves forward: once the GPS placed the bus
+  // past a stop, a jittery fix that drags it back never names that stop again.
+  const reachKey = `${idx}:${fromHere ?? ""}`;
+  const [reached, setReached] = useState<{ key: string; stop: number } | null>(null);
+  const nextIdx = forwardNextStop(!sim && reached?.key === reachKey ? reached.stop : null, rawNext);
+  if (!sim && along !== null && nextIdx !== null && (reached?.key !== reachKey || reached.stop < nextIdx)) setReached({ key: reachKey, stop: nextIdx });
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
   // A connection comes up from one stop ahead of its stop until the bus leaves it.
   const nearConnections =
@@ -537,7 +551,16 @@ export default function Drive({
   // The GPS callback needs the step the clock says is running, and its line, without
   // restarting the watch. A step the driver only previews never receives the fixes.
   const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
-  const timeLine = timeStep?.kind === "course" ? timeStep.leg.line : null;
+  // A course follows its GTFS line; an empty run follows its bus-profile route, so
+  // its turns are matched with the same care (hint, heading, plausible reach).
+  const timeLine =
+    timeStep?.kind === "course"
+      ? timeStep.leg.line
+      : timeStep?.kind === "transfer"
+        ? (deadheads.get(`${timeStep.from.stop.id}>${timeStep.to.stop.id}`)?.line ?? null)
+        : null;
+  // The last good fix (precise enough), the only one trusted to place the next.
+  const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
   const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
   useEffect(() => {
     ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
@@ -552,19 +575,27 @@ export default function Drive({
     }
     const id = geo.watchPosition(
       (p) => {
-        const { timeIdx: stepIdx, line, fix: last } = ctxRef.current;
+        const { timeIdx: stepIdx, line } = ctxRef.current;
+        const now = Date.now();
         const pos: LatLon = [p.coords.latitude, p.coords.longitude];
-        const hint = last?.step === stepIdx && last.along !== null ? last.along : undefined;
-        const proj = line && line.length > 1 ? projectOnLine(line, pos, hint) : null;
         const moving = p.coords.speed !== null && p.coords.speed > 2;
+        const heading = moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null;
+        // A street the line drives twice (Banneux: Esplanade, Place du Village, out
+        // and back) must not swap passes: the match stays near the last good fix,
+        // no further ahead than the bus can have driven since, and on the side of
+        // the street that runs the way the bus is heading.
+        const track = trackRef.current?.step === stepIdx ? trackRef.current : null;
+        const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
+        if (proj && p.coords.accuracy <= POOR_ACCURACY_M) trackRef.current = { step: stepIdx, along: proj.along, time: now };
         setGps("ok");
         setFix({
           pos,
           accuracy: p.coords.accuracy,
-          heading: moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null,
+          heading,
           step: stepIdx,
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
+          time: now,
         });
       },
       (err) => {
@@ -643,7 +674,22 @@ export default function Drive({
     offRouteSaidRef.current = true;
     sayNow("Hors itinéraire.", "alerte");
   }, [offRoute]);
-  const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  // A GPS that turns vague or freezes after it had placed the bus: Ève says once
+  // that she stops calling stops and turns, rather than call them wrong.
+  const lost = !sim && !otherDay && manual === null && (step?.kind === "course" || step?.kind === "transfer") && fix !== null && fix.step === idx && (rough || stale);
+  const lostSaidRef = useRef(false);
+  useEffect(() => {
+    if (!lost) {
+      lostSaidRef.current = false;
+      return;
+    }
+    if (lostSaidRef.current || muteRef.current || trackRef.current?.step !== idx) return;
+    lostSaidRef.current = true;
+    sayNow("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.");
+  }, [lost, idx]);
+  // On the road a stop is announced only from a GPS position on the line, never
+  // from the timetable: a late or early bus would hear a stop it already passed.
+  const approaching = !offRoute && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
     const key = `${idx}:${nextIdx}`;
@@ -805,8 +851,19 @@ export default function Drive({
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
   // or deadhead (bus-profile route), and where the bus is along that same line.
-  const turns: readonly TurnManeuver[] | undefined =
-    leg?.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : deadhead?.maneuvers;
+  // A turn whose side the bus's own line contradicts is left unsaid: silence beats "à droite" for a left.
+  const turns = useMemo((): readonly TurnManeuver[] | undefined => {
+    if (step?.kind === "course") {
+      const t = step.leg.turns;
+      const raw = t ? maneuvers.get(`${t.routeId}:${t.pattern}`) : undefined;
+      return raw ? dropContradictedTurns(step.leg.line, raw) : undefined;
+    }
+    if (step?.kind === "transfer") {
+      const d = deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`);
+      return d ? dropContradictedTurns(d.line, d.maneuvers) : undefined;
+    }
+    return undefined;
+  }, [step, maneuvers, deadheads]);
   let turnAlong: number | null = null;
   if (leg) turnAlong = along;
   else if (deadhead && step?.kind === "transfer") {
@@ -814,9 +871,9 @@ export default function Drive({
       const span = step.end - step.start;
       const t = span > 0 ? Math.min(1, Math.max(0, (nowSec - step.start) / span)) : 0;
       turnAlong = lineLength(deadhead.line) * t;
-    } else if (fix && !rough) {
-      const p = projectOnLine(deadhead.line, fix.pos);
-      turnAlong = p && p.off <= OFF_ROUTE_M ? p.along : null;
+    } else if (fix && !rough && !stale && fix.step === idx && fix.along !== null && fix.off !== null) {
+      // Matched in the GPS callback on this same route, with the last good fix as hint.
+      turnAlong = fix.off <= OFF_ROUTE_M ? fix.along : null;
     }
   }
   // Each call (far, then near) is said once per maneuver, queued behind Ève;

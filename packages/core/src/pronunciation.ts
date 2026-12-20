@@ -133,9 +133,21 @@ function spokenTowns(text: string): string {
   });
 }
 
-/** "06:51" → "6 h 51", "17:00" → "17 heures". */
+/** How a clock time is said: "6 heures", "6 heures 5", "1 heure 30", "minuit 10". */
+function sayClock(hour: number, minute: number): string {
+  const h = hour === 0 ? "minuit" : hour === 1 ? "1 heure" : `${hour} heures`;
+  return minute === 0 ? h : `${h} ${minute}`;
+}
+
+/**
+ * Every way a time can be written, said the way a Belgian says it: "06:51",
+ * "6h05", "6 h 05", "17h", "06 heures 00" all become "6 heures 51",
+ * "6 heures 5", "17 heures"… never "zéro six heures zéro zéro".
+ */
 function spokenClock(text: string): string {
-  return text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_m, h: string, m: string) => (m === "00" ? `${Number(h)} heures` : `${Number(h)} h ${m}`));
+  return text
+    .replace(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g, (_m, h: string, m: string) => sayClock(Number(h), Number(m)))
+    .replace(/\b([01]?\d|2[0-3]) ?(?:h|heures?) ?([0-5]\d)?(?![\p{L}\d])/gu, (_m, h: string, m: string | undefined) => sayClock(Number(h), Number(m ?? 0)));
 }
 
 /**

@@ -445,6 +445,18 @@ h2, h3 { font-family: var(--font-display); }
 .drive-btn:disabled { opacity: 0.4; }
 .drive-btn[aria-pressed="true"] { background: var(--danger); color: #1a0505; border-color: var(--danger); }
 .drive-btn:active { transform: scale(0.97); }
+/* Simulation controls: a row of its own above the driving buttons, only while simulating. */
+.drive-simbar { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.6fr) minmax(0, 1.25fr); gap: 8px; }
+.drive-simbtn {
+  min-height: 56px; min-width: 0; padding: 6px 8px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.1rem; font-weight: 700;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+.drive-simbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.drive-simbtn-stop { color: var(--danger); border-color: var(--danger); }
+.drive-simbtn .drive-ico { flex-shrink: 0; width: 22px; height: 22px; }
+.drive-simbtn:active { transform: scale(0.97); }
 .drive-ico { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .drive-menu {
@@ -512,6 +524,8 @@ h2, h3 { font-family: var(--font-display); }
   .drive-eve-line { font-size: 0.9rem; }
   .drive-actions { grid-column: 2; grid-row: 3; gap: 6px; padding: 6px; }
   .drive-btn { min-height: 56px; font-size: 0.95rem; }
+  .drive-simbtn { min-height: 44px; font-size: 0.95rem; }
+  .drive-simbar { gap: 6px; }
   .drive-btn-main { font-size: 1.1rem; }
   .drive-menu { left: auto; right: 6px; bottom: calc(env(safe-area-inset-bottom) + 72px); width: min(360px, calc(100% - 12px)); max-height: calc(100% - 84px); overflow: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
   .drive-menu .btn { min-height: 48px; font-size: 1rem; }

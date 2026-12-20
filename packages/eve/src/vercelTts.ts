@@ -7,6 +7,7 @@ const rateLimit = createRateLimiter({ limit: 40, windowMs: 60_000, maxClients: 5
 const handle = createTtsHandler({
   key: process.env.AZURE_SPEECH_KEY,
   region: process.env.AZURE_SPEECH_REGION,
+  ownerCode: process.env.TTS_OWNER_CODE,
   fetch: (url, init) => fetch(url, init),
   nowMs: () => Date.now(),
   rateLimit,

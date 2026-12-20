@@ -1,12 +1,17 @@
 /**
- * Eve's natural Belgian voice: neural speech made by /api/tts (Azure, free tier)
- * and played through one shared audio element.
+ * Ève's natural voices, played through one shared audio element:
+ * - Charline (Azure, made by /api/tts) for the owner of the Azure quota only,
+ *   unlocked on his phone by his voice code;
+ * - Piper (Siwis, Jessica), computed on the phone itself, for everyone
+ *   else: free and offline once downloaded (piperVoice.ts).
  *
- * It is only a better voice, never a requirement: offline, past the free quota,
- * or on any error, the caller's fallback speaks with the phone's own voice, and
- * after a failure the cloud voice rests a minute so a dead link costs no delay.
+ * Either is only a better voice, never a requirement: when it cannot speak
+ * (not downloaded, offline for Charline, any error), the caller's fallback
+ * speaks with the phone's own voice, and after a failure the natural voice
+ * rests a minute so a dead link costs no delay.
  */
-import { readVoiceChoice } from "./settings.ts";
+import { readOwnerCode, readVoiceChoice } from "./settings.ts";
+import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
 
 export const CLOUD_PREFIX = "azure:";
 export const DEFAULT_CLOUD_VOICE = "fr-BE-CharlineNeural";
@@ -15,6 +20,8 @@ export const CLOUD_VOICES: readonly { id: string; label: string }[] = [
   { id: `${CLOUD_PREFIX}fr-BE-GerardNeural`, label: "Gérard (voix belge, en ligne)" },
 ];
 const KNOWN = new Set(CLOUD_VOICES.map((v) => v.id.slice(CLOUD_PREFIX.length)));
+/** Header that carries the owner's voice code to /api/tts. */
+export const OWNER_HEADER = "x-copibus-voice-code";
 
 /** Same cap as the server: a longer text goes to the phone's voice. */
 export const CLOUD_MAX_TEXT = 500;
@@ -22,63 +29,95 @@ const FETCH_TIMEOUT_MS = 5_000;
 const REST_AFTER_FAILURE_MS = 60_000;
 const CACHE_SIZE = 30;
 
-/**
- * The cloud voice a saved choice means: automatic ("" or nothing) is Charline,
- * an "azure:" choice is that voice, and a phone voice means no cloud voice.
- */
-export function cloudVoiceName(choice: string | null): string | null {
-  if (choice === null || choice === "") return DEFAULT_CLOUD_VOICE;
-  if (!choice.startsWith(CLOUD_PREFIX)) return null;
-  const name = choice.slice(CLOUD_PREFIX.length);
-  return KNOWN.has(name) ? name : null;
+/** The natural voice that will speak: Azure (owner only) or Piper (downloaded), or none. */
+export type NaturalVoice = { kind: "azure"; voice: string; label: string } | { kind: "piper"; voice: PiperVoice; label: string };
+
+const azure = (name: string): NaturalVoice | null => {
+  const v = CLOUD_VOICES.find((c) => c.id === `${CLOUD_PREFIX}${name}`);
+  return v && KNOWN.has(name) ? { kind: "azure", voice: name, label: v.label } : null;
+};
+const piper = (v: PiperVoice): NaturalVoice => ({ kind: "piper", voice: v, label: v.label });
+
+/** The best Piper voice this phone holds: Siwis first (Ève is a woman), then any other. */
+function readyPiper(): NaturalVoice | null {
+  const v = [DEFAULT_PIPER, ...PIPER_VOICES].find((p) => piperReady(p));
+  return v ? piper(v) : null;
 }
 
-/** Label of the cloud voice a choice means, for the settings card. */
-export function cloudVoiceLabel(choice: string | null): string | null {
-  const name = cloudVoiceName(choice);
-  return CLOUD_VOICES.find((v) => v.id === `${CLOUD_PREFIX}${name ?? ""}`)?.label ?? null;
+/**
+ * The natural voice a saved choice means. Automatic ("" or nothing) is
+ * Charline for the owner, else the downloaded Piper voice; an Azure choice
+ * without the owner's code falls back to automatic; a Piper choice needs its
+ * download; a phone voice means no natural voice.
+ */
+export function naturalVoice(choice: string | null, owner: boolean = readOwnerCode() !== null): NaturalVoice | null {
+  if (choice === null || choice === "") return owner ? azure(DEFAULT_CLOUD_VOICE) : readyPiper();
+  if (choice.startsWith(CLOUD_PREFIX)) return owner ? azure(choice.slice(CLOUD_PREFIX.length)) : readyPiper();
+  const p = piperVoiceOf(choice);
+  if (p) return piperReady(p) ? piper(p) : null;
+  return null;
+}
+
+/** Label of the natural voice a choice means, for the settings card. */
+export function cloudVoiceLabel(choice: string | null, owner?: boolean): string | null {
+  return naturalVoice(choice, owner)?.label ?? null;
+}
+
+/** Loads the on-phone voice ahead of time (driving mode), so the first announcement is quick. */
+export function warmVoice(): void {
+  const v = naturalVoice(readVoiceChoice().voice);
+  if (v?.kind === "piper") warmPiper(v.voice);
 }
 
 let restUntil = 0;
 
-function canPlay(now: number): boolean {
+function canPlay(now: number, needsNetwork = true): boolean {
   return (
     now >= restUntil &&
     typeof Audio !== "undefined" &&
     typeof fetch === "function" &&
     typeof URL !== "undefined" &&
     typeof URL.createObjectURL === "function" &&
-    (typeof navigator === "undefined" || navigator.onLine !== false)
+    (!needsNetwork || typeof navigator === "undefined" || navigator.onLine !== false)
   );
 }
 
 const cache = new Map<string, Blob>();
 
-async function fetchClip(text: string, voice: string): Promise<Blob | null> {
-  const key = `${voice}|${text}`;
+function remember(key: string, blob: Blob): void {
+  cache.set(key, blob);
+  if (cache.size > CACHE_SIZE) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+}
+
+async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<Blob | null> {
+  const key = nv.kind === "azure" ? `${nv.voice}|${text}` : `${nv.voice.id}|${rate}|${text}`;
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
     cache.set(key, hit);
     return hit;
   }
+  if (nv.kind === "piper") {
+    const clip = await piperClip(text, nv.voice, rate);
+    if (clip) remember(key, clip);
+    return clip;
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
     const res = await fetch("/api/tts", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, voice }),
+      headers: { "content-type": "application/json", [OWNER_HEADER]: readOwnerCode() ?? "" },
+      body: JSON.stringify({ text, voice: nv.voice }),
       signal: ctrl.signal,
     });
     if (!res.ok) return null;
     const blob = await res.blob();
     if (blob.size === 0) return null;
-    cache.set(key, blob);
-    if (cache.size > CACHE_SIZE) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
+    remember(key, blob);
     return blob;
   } catch {
     // Network error or timeout: the caller's fallback speaks instead.
@@ -100,6 +139,8 @@ export interface CloudLine {
 
 interface Item extends CloudLine {
   clip: Promise<Blob | null>;
+  /** Piper already spoke at the right speed: play as is. */
+  paced: boolean;
 }
 
 const queue: Item[] = [];
@@ -197,7 +238,7 @@ async function playNext(): Promise<void> {
   releaseUrl();
   currentUrl = URL.createObjectURL(blob);
   el.src = currentUrl;
-  el.playbackRate = Math.min(1.5, Math.max(0.75, item.rate));
+  el.playbackRate = item.paced ? 1 : Math.min(1.5, Math.max(0.75, item.rate));
   let settled = false;
   const finish = (ok: boolean) => {
     if (settled || gen !== generation) return;
@@ -224,15 +265,15 @@ async function playNext(): Promise<void> {
 }
 
 /**
- * Queues a line in the cloud voice. Returns false when the cloud voice cannot
- * take it (phone voice chosen, offline, resting, too long): the caller speaks
+ * Queues a line in the natural voice. Returns false when it cannot take it
+ * (phone voice chosen, nothing downloaded, offline for Charline, resting, too long): the caller speaks
  * it with the phone's voice.
  */
 export function cloudSay(text: string, line: CloudLine, now: number = Date.now()): boolean {
-  const voice = cloudVoiceName(readVoiceChoice().voice);
+  const voice = naturalVoice(readVoiceChoice().voice);
   const said = text.trim();
-  if (!voice || said === "" || said.length > CLOUD_MAX_TEXT || !canPlay(now)) return false;
-  queue.push({ ...line, clip: fetchClip(said, voice) });
+  if (!voice || said === "" || said.length > CLOUD_MAX_TEXT || !canPlay(now, voice.kind === "azure")) return false;
+  queue.push({ ...line, clip: fetchClip(said, voice, line.rate), paced: voice.kind === "piper" });
   if (!current) void playNext();
   return true;
 }

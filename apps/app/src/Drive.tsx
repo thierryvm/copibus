@@ -85,6 +85,7 @@ import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
+import { warmVoice } from "./cloudVoice.ts";
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
@@ -638,6 +639,8 @@ export default function Drive({
 
   // Keep the screen on while driving mode is open.
   const { controller: wakeLock } = useWakeLock();
+  // The on-phone voice loads its model now, so the first announcement is not late.
+  useEffect(() => warmVoice(), []);
   useEffect(() => {
     void wakeLock.enable();
     return () => void wakeLock.disable();

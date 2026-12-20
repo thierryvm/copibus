@@ -10,8 +10,17 @@ export const MAX_TEXT_LENGTH = 500;
 const MAX_BODY = 4_096;
 const REGIONS = new Set(["francecentral", "westeurope", "northeurope", "switzerlandnorth"]);
 
+/** Header carrying the owner's voice code: the Azure quota is Thierry's alone. */
+export const OWNER_HEADER = "x-copibus-voice-code";
+
 export interface TtsDeps {
   key: string | undefined;
+  /**
+   * The code that unlocks the Azure voices (env TTS_OWNER_CODE). The free quota
+   * belongs to one driver: everyone else speaks with Piper on their own phone.
+   * Unset means nobody may use it.
+   */
+  ownerCode: string | undefined;
   region: string | undefined;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   nowMs: () => number;
@@ -52,6 +61,15 @@ export function cleanText(raw: unknown): string | null {
   const text = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
   if (text.length === 0 || text.length > MAX_TEXT_LENGTH) return null;
   return text;
+}
+
+/** Equal strings, in a time that does not depend on where they differ. */
+export function sameCode(given: string, expected: string): boolean {
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
 }
 
 function isVoice(value: unknown): value is TtsVoice {
@@ -114,6 +132,11 @@ export function createTtsHandler(deps: TtsDeps): (request: Request) => Promise<R
     // Only the app itself may call: a cross-site "simple" request skips CORS preflight.
     const site = request.headers.get("sec-fetch-site");
     if (site !== null && site !== "same-origin") return json(403, { error: "forbidden" });
+    // The owner's code, checked before anything is read or spent.
+    const owner = deps.ownerCode?.trim() ?? "";
+    if (owner.length < 12) return json(503, { error: "not-configured" });
+    if (!sameCode(request.headers.get(OWNER_HEADER) ?? "", owner)) return json(403, { error: "owner-only" });
+
     const type = request.headers.get("content-type") ?? "";
     if (!type.toLowerCase().startsWith("application/json")) return json(415, { error: "content-type" });
 

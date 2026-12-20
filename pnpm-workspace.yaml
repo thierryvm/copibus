@@ -5,5 +5,7 @@ packages:
 allowBuilds:
   # The platform binary comes from an optional dependency; its install script is not needed.
   esbuild: false
+  # onnxruntime-web's protobuf runtime: its install script only prints a notice.
+  protobufjs: false
   # Its only install script asks for donations (opencollective-postinstall): not needed.
   tesseract.js: false

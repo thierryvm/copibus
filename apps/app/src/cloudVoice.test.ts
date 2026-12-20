@@ -1,5 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cloudSay, cloudVoiceLabel, cloudVoiceName, hushCloud, resetCloudVoice } from "./cloudVoice.ts";
+import { cloudSay, cloudVoiceLabel, hushCloud, naturalVoice, OWNER_HEADER, resetCloudVoice } from "./cloudVoice.ts";
+import { OWNER_CODE_KEY, VOICE_KEY } from "./settings.ts";
+
+/** A phone's storage, in memory. */
+class FakeStorage {
+  map = new Map<string, string>();
+  getItem(k: string): string | null {
+    return this.map.get(k) ?? null;
+  }
+  setItem(k: string, v: string): void {
+    this.map.set(k, v);
+  }
+  removeItem(k: string): void {
+    this.map.delete(k);
+  }
+}
+let storage: FakeStorage;
+const PIPER_READY = "copibus.voice.piper.fr_FR-siwis-medium";
 
 // Silent fakes only: no real audio element ever plays in these tests.
 class FakeAudio {
@@ -36,6 +53,10 @@ beforeEach(() => {
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("fetch", fetchMock);
+  storage = new FakeStorage();
+  // The owner's phone by default: Charline is unlocked.
+  storage.setItem(OWNER_CODE_KEY, "owner-code-123456");
+  vi.stubGlobal("localStorage", storage);
   let n = 0;
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => `blob:${++n}`, revokeObjectURL: () => {} }));
   resetCloudVoice();
@@ -46,24 +67,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("cloudVoiceName", () => {
-  it("treats the automatic choice as Charline", () => {
-    expect(cloudVoiceName(null)).toBe("fr-BE-CharlineNeural");
-    expect(cloudVoiceName("")).toBe("fr-BE-CharlineNeural");
+describe("naturalVoice", () => {
+  it("gives the owner Charline by default", () => {
+    expect(naturalVoice(null, true)).toMatchObject({ kind: "azure", voice: "fr-BE-CharlineNeural" });
+    expect(naturalVoice("", true)).toMatchObject({ kind: "azure", voice: "fr-BE-CharlineNeural" });
+    expect(cloudVoiceLabel(null, true)).toContain("Charline");
   });
 
-  it("keeps a known cloud voice and refuses an unknown one", () => {
-    expect(cloudVoiceName("azure:fr-BE-GerardNeural")).toBe("fr-BE-GerardNeural");
-    expect(cloudVoiceName("azure:en-US-JennyNeural")).toBeNull();
+  it("keeps a known Azure voice for the owner and refuses an unknown one", () => {
+    expect(naturalVoice("azure:fr-BE-GerardNeural", true)).toMatchObject({ kind: "azure", voice: "fr-BE-GerardNeural" });
+    expect(naturalVoice("azure:en-US-JennyNeural", true)).toBeNull();
   });
 
-  it("means no cloud voice when a phone voice is chosen", () => {
-    expect(cloudVoiceName("com.apple.voice.compact.fr-FR.Thomas")).toBeNull();
-    expect(cloudVoiceLabel("com.apple.voice.compact.fr-FR.Thomas")).toBeNull();
+  it("never gives Azure to a colleague: Piper once downloaded, else the phone's voice", () => {
+    expect(naturalVoice(null, false)).toBeNull();
+    expect(naturalVoice("azure:fr-BE-CharlineNeural", false)).toBeNull();
+    storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
+    expect(naturalVoice(null, false)).toMatchObject({ kind: "piper", label: expect.stringContaining("Siwis") });
+    expect(naturalVoice("azure:fr-BE-CharlineNeural", false)).toMatchObject({ kind: "piper" });
   });
 
-  it("labels the automatic choice as Charline", () => {
-    expect(cloudVoiceLabel(null)).toContain("Charline");
+  it("needs a Piper voice to be downloaded, for this version of the app", () => {
+    expect(naturalVoice("piper:siwis", false)).toBeNull();
+    storage.setItem(PIPER_READY, "/voix/older");
+    expect(naturalVoice("piper:siwis", false)).toBeNull();
+    storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
+    expect(naturalVoice("piper:siwis", true)).toMatchObject({ kind: "piper" });
+    // Jessica lives in another model: not downloaded yet.
+    expect(naturalVoice("piper:jessica", false)).toBeNull();
+    expect(naturalVoice("piper:pierre", false)).toBeNull();
+  });
+
+  it("means no natural voice when a phone voice is chosen", () => {
+    expect(naturalVoice("com.apple.voice.compact.fr-FR.Thomas", true)).toBeNull();
+    expect(cloudVoiceLabel("com.apple.voice.compact.fr-FR.Thomas", true)).toBeNull();
   });
 });
 
@@ -77,9 +114,18 @@ describe("cloudSay", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/tts");
     expect(JSON.parse(String(init.body))).toEqual({ text: "Bonjour Thierry", voice: "fr-BE-CharlineNeural" });
+    expect((init.headers as Record<string, string>)[OWNER_HEADER]).toBe("owner-code-123456");
     expect(l.onStart).toHaveBeenCalled();
     expect(l.onDone).toHaveBeenCalledTimes(1);
     expect(l.fallback).not.toHaveBeenCalled();
+  });
+
+  it("leaves a colleague without a downloaded voice to the phone's voice", () => {
+    storage.removeItem(OWNER_CODE_KEY);
+    expect(cloudSay("Bonjour", line())).toBe(false);
+    storage.setItem(VOICE_KEY, "azure:fr-BE-CharlineNeural");
+    expect(cloudSay("Bonjour", line())).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("refuses empty or too long text so the phone voice says it", () => {

@@ -83,6 +83,28 @@ export function writeVoiceChoice(key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY,
   }
 }
 
+/** Remembered on the phone: the owner's code that unlocks Charline (the Azure quota is his alone). */
+export const OWNER_CODE_KEY = "copibus.voice.ownerCode";
+
+/** The voice code saved on this phone, or null. */
+export function readOwnerCode(): string | null {
+  try {
+    const code = localStorage.getItem(OWNER_CODE_KEY)?.trim();
+    return code ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeOwnerCode(code: string): void {
+  try {
+    if (code.trim() === "") localStorage.removeItem(OWNER_CODE_KEY);
+    else localStorage.setItem(OWNER_CODE_KEY, code.trim());
+  } catch {
+    // Not remembered: Ève speaks with Piper or the phone's voice.
+  }
+}
+
 /** Remembered on the phone: how present Ève is (discrete, normale, bavarde). */
 export const PRESENCE_KEY = "copibus.eve.presence";
 

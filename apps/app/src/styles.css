@@ -734,8 +734,16 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .scan-actions { display: flex; gap: 10px; margin-bottom: 12px; }
 .scan-actions .btn { flex: 1; min-height: 52px; }
 .btn:disabled { opacity: 0.5; }
-.drive-connection { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-text); border-left: 4px solid var(--warn); font-weight: 600; font-size: 1.05rem; }
-.drive-connection-live { display: block; font-weight: 500; font-size: 0.95rem; }
+/* Connection: the verdict ("tu peux y aller", "attends") big, the sheet's line under it. */
+.drive-connection { margin-top: 8px; padding: 8px 12px; border-radius: 10px; border-left: 4px solid var(--accent); background: var(--surface-2); color: var(--text); }
+.drive-connection p { margin: 0; }
+.drive-connection-verdict { font-weight: 700; font-size: 1.2rem; line-height: 1.25; }
+.drive-connection-bus { margin-top: 2px; font-weight: 600; font-size: 0.95rem; }
+.drive-connection-sheet { margin-top: 2px; font-weight: 500; font-size: 0.9rem; color: var(--muted); }
+.drive-connection-wait { background: var(--warn-bg); border-left-color: var(--warn); }
+.drive-connection-wait .drive-connection-verdict { color: var(--warn-text); }
+.drive-connection-go { background: var(--ok-bg); border-left-color: var(--ok); }
+.drive-connection-go .drive-connection-verdict { color: var(--ok); }
 .connection-note { border-left-color: var(--warn); }
 .depot-list { border: 1px solid var(--line); }
 .depot-list legend { padding: 0 4px; }

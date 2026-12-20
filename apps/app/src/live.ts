@@ -9,8 +9,14 @@ export const LIVE_POLL_MS = 30_000;
  * key never reaches the phone). Null until a first answer, and whenever the
  * network or the server fails: the card then shows the sheet alone.
  */
-export function useLiveBuses(lines: readonly string[]): LiveFeed | null {
-  const [feed, setFeed] = useState<LiveFeed | null>(null);
+export interface LiveFeeds {
+  readonly now: LiveFeed;
+  /** The answer before this one, to see which way each bus moves. */
+  readonly before: LiveFeed | null;
+}
+
+export function useLiveBuses(lines: readonly string[]): LiveFeeds | null {
+  const [feed, setFeed] = useState<LiveFeeds | null>(null);
   const key = [...new Set(lines)].sort().join(",");
   useEffect(() => {
     if (!key) return;
@@ -19,7 +25,9 @@ export function useLiveBuses(lines: readonly string[]): LiveFeed | null {
       try {
         const res = await fetch(`/api/realtime?lines=${encodeURIComponent(key)}`, { cache: "no-store" });
         const body: unknown = res.ok ? await res.json() : null;
-        if (!stop) setFeed(body && typeof body === "object" && Array.isArray((body as LiveFeed).vehicles) ? (body as LiveFeed) : null);
+        const next = body && typeof body === "object" && Array.isArray((body as LiveFeed).vehicles) ? (body as LiveFeed) : null;
+        // A failed call keeps nothing: an old position must not pass for a live one.
+        if (!stop) setFeed((prev) => (next ? { now: next, before: prev && prev.now.at !== next.at ? prev.now : (prev?.before ?? null) } : null));
       } catch {
         if (!stop) setFeed(null);
       }

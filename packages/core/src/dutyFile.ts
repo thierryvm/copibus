@@ -86,7 +86,7 @@ function parseDays(value: unknown, path: string): IsoWeekday[] {
   });
 }
 
-const CONNECTION_KEYS: ReadonlySet<string> = new Set(["at", "stop", "line", "trip", "time", "toward", "from"]);
+const CONNECTION_KEYS: ReadonlySet<string> = new Set(["at", "stop", "line", "trip", "time", "toward", "from", "waits"]);
 const LINE_NUMBER = /^[0-9A-Za-z]{1,6}$/;
 
 function parseConnections(value: unknown, path: string): Connection[] {
@@ -99,6 +99,7 @@ function parseConnections(value: unknown, path: string): Connection[] {
     if (typeof item.line !== "string" || !LINE_NUMBER.test(item.line)) fail(`${at}.line`, "must be a line number");
     if (item.trip !== undefined && (typeof item.trip !== "string" || !/^\d{1,6}$/.test(item.trip))) fail(`${at}.trip`, "must be a trip number");
     if (item.time !== undefined) clockMinutes(item.time, `${at}.time`);
+    if (item.waits !== undefined && item.waits !== "driver" && item.waits !== "other") fail(`${at}.waits`, 'must be "driver" or "other"');
     return {
       at: item.at as string,
       stop: text(item.stop, `${at}.stop`, 80),
@@ -107,6 +108,7 @@ function parseConnections(value: unknown, path: string): Connection[] {
       ...(item.time === undefined ? {} : { time: item.time as string }),
       ...(item.toward === undefined ? {} : { toward: text(item.toward, `${at}.toward`, 80) }),
       ...(item.from === undefined ? {} : { from: text(item.from, `${at}.from`, 80) }),
+      ...(item.waits === undefined ? {} : { waits: item.waits as "driver" | "other" }),
     };
   });
 }

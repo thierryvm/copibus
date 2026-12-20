@@ -61,6 +61,10 @@ export {
   ARRIVED_M,
   type HeldFix,
   projectOnLine,
+  reachAhead,
+  matchFix,
+  MAX_BUS_SPEED_MS,
+  forwardNextStop,
   stopsAlong,
   nextStopIndex,
   lineLength,
@@ -78,7 +82,7 @@ export {
   nearRoute,
   NEAR_ROUTE_M,
 } from "./drive.ts";
-export type { DriveStep, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
+export type { DriveStep, ProjectOptions, LineTrack, LineProjection, DepotVisit, TransferRole } from "./drive.ts";
 export { tileAt, corridorTiles, planDayTiles } from "./tiles.ts";
 export type { Tile, TilePlan } from "./tiles.ts";
 export { parseScreen, mergeScreens, cleanPlace, readMask, scanDays, suggestDayCode, splitServiceCode, scanToVersion, unresolvedTasks } from "./planningScan.ts";
@@ -93,12 +97,23 @@ export {
   departureNudge,
   punctuality,
   punctualityLabel,
+  emptyRunArrival,
+  EMPTY_ARRIVED_M,
   spokenPunctuality,
   layover,
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
 export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";
-export { connectionLabel, connectionSentence, connectionStopIndex } from "./connections.ts";
+export {
+  connectionLabel,
+  connectionSentence,
+  connectionStopIndex,
+  connectionRole,
+  connectionRoleLabel,
+  connectionState,
+  connectionVerdict,
+} from "./connections.ts";
+export type { ConnectionRole, ConnectionLive, ConnectionState, ConnectionVerdict } from "./connections.ts";
 export {
   parseVehicleMonitoring,
   parseLinesQuery,
@@ -108,8 +123,33 @@ export {
   nearestBusLabel,
   nearestBusSentence,
   CONNECTION_RADIUS_M,
+  AT_STOP_M,
+  busMotion,
+  fleetNumber,
+  connectionBusLabel,
 } from "./realtime.ts";
-export type { LiveVehicle, LiveFeed, NearestBus } from "./realtime.ts";
+export type { LiveVehicle, LiveFeed, NearestBus, BusMotion, BusDirection } from "./realtime.ts";
+export {
+  parseGtfsRtAlerts,
+  alertRoutes,
+  alertsForRoutes,
+  parseRoutesQuery,
+  alertActiveDuring,
+  alertsForCourse,
+  alertPlace,
+  alertLabel,
+  alertSpokenText,
+  alertCourseSentence,
+  detourZones,
+  detourZoneAt,
+  detourEnterSentence,
+  DETOUR_EXIT_SENTENCE,
+  DETOUR_BEFORE_M,
+  DETOUR_AFTER_M,
+  alertWorthSaying,
+  OLD_LINE_NOTICE_MS,
+} from "./alerts.ts";
+export type { AlertEffect, AlertPeriod, TransitAlert, AlertFeed, CourseAlert, AlertCourseRef, DetourZone } from "./alerts.ts";
 export { spokenText, spokenPlace, displayStopName, PRONUNCIATIONS } from "./pronunciation.ts";
 export { voiceScore, voiceGender, rankVoices, chooseVoice, voiceLabel, isNoveltyVoice, prosody, naturalPhrasing, withSmile, SPEEDS, SMILE_CHANCE } from "./voiceStyle.ts";
 export type { VoiceInfo, Tone, Speed, SmileMoment } from "./voiceStyle.ts";
@@ -122,8 +162,15 @@ export {
   isAnnounced,
   maneuverPhrase,
   turnCall,
+  lineBend,
+  dropContradictedTurns,
+  TURNAROUND,
 } from "./guidance.ts";
+export { findTurnarounds, courseTurnarounds, withTurnarounds, TURNAROUND_ARTEFACT_M, TURNAROUND_SPOTS } from "./turnaround.ts";
+export type { Turnaround } from "./turnaround.ts";
 export type { TurnManeuver, TurnCall } from "./guidance.ts";
+export { bendBetween, cleanManeuvers, turnSide, uTurnsOf, UTURN_TYPES } from "./maneuverClean.ts";
+export type { CleanResult } from "./maneuverClean.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";
 export {
   parseOmSheet,
@@ -144,7 +191,11 @@ export { isCountedExit, ringMatcher, roundaboutPasses } from "./roundabout.ts";
 export type { RoundaboutPass, TraceEdge, TraceIntersectingEdge } from "./roundabout.ts";
 export { durationMinutes, formatDuration, spanMinutes, belgianHolidays, isSundayOrHoliday, weekStart, totalHours, weeksOfMonth } from "./hours.ts";
 export type { DayHours, HoursSource, HoursTotal } from "./hours.ts";
+export { freeDepartures, busFollowing, freeCourseName, freeDestination, localitiesThrough, stopLocality } from "./freeCourse.ts";
+export type { FreeDeparture } from "./freeCourse.ts";
 export { driveMood, idleMood, WORRIED_LATE_MIN } from "./eveMood.ts";
 export type { EveMood, DriveMoodInput } from "./eveMood.ts";
 export { chatLine, chatMoment, PRESENCES, SMILE_CHANCES, QUIET_BEFORE_CHAT_S, LATE_COMFORT_MIN } from "./eveTalk.ts";
 export type { Presence, ChatMoment, ChatInput } from "./eveTalk.ts";
+export { routeRevisits, nextStretchEnd, splitRoute } from "./routeStretch.ts";
+export type { Revisit, RouteParts } from "./routeStretch.ts";

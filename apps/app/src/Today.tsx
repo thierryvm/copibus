@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   connectionLabel,
+  connectionRoleLabel,
   courseFront,
   decodePolyline,
   dutyServices,
@@ -35,9 +36,11 @@ import {
 import type { DriveLeg } from "./Drive.tsx";
 import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
+import { useAlerts } from "./alerts.ts";
+import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -165,6 +168,21 @@ function downloadGpx(title: string, content: string) {
 }
 
 type FoundCourse = Extract<CourseMatch, { status: "found" }>;
+
+/** Line badge and course number in a step's head: [64] course 16. */
+function CourseTag({ course, match }: { course: string; match: CourseMatch | null }) {
+  const route = match?.status === "found" ? match.pkg.route : null;
+  return (
+    <span className="step-course">
+      {route && (
+        <span className="line-badge" style={{ background: `#${route.color}`, color: `#${route.text_color}` }}>
+          {route.short_name}
+        </span>
+      )}
+      <span className="step-course-num">{route && course.startsWith(`${route.short_name}-`) ? `course ${course.slice(route.short_name.length + 1)}` : course}</span>
+    </span>
+  );
+}
 
 function CourseDetail({ course, match, start }: { course: string; match: FoundCourse; start: string }) {
   const { trip, pkg } = match;
@@ -322,10 +340,17 @@ export function DutySheet({
   matches,
   ymd,
   discover = false,
+  liveYmd,
 }: {
   version: DutyVersion;
   matches: readonly (CourseMatch | null)[];
   ymd: string;
+  /**
+   * Discovery opened on a typical day of the version (ymd): guided for real,
+   * the clock is today's, so the drive opens on the step under way now
+   * instead of the first one of the day.
+   */
+  liveYmd?: string | undefined;
   /** Discovery: the route is watched in simulation first, nothing of the driver's day changes. */
   discover?: boolean;
 }) {
@@ -371,10 +396,18 @@ export function DutySheet({
             front: entries[i] ? courseFront(entries[i]) : null,
             connections: entries[i]?.connections,
             turns: { routeId: pkg.route.id, pattern: trip.pattern },
+            tripId: trip.id,
           },
         ];
       }),
     [matches, entries],
+  );
+  // TEC notices (diversions, works, cancellations) of the day's lines, per course.
+  const routeIds = useMemo(() => [...new Set(matches.flatMap((m) => (m?.status === "found" ? [m.pkg.route.id] : [])))], [matches]);
+  const tecFeed = useAlerts(routeIds);
+  const notices = useMemo(
+    () => matches.map((m) => (m?.status === "found" ? courseNotices(tecFeed, { routeId: m.pkg.route.id, tripId: m.trip.id, stops: m.trip.times }, ymd) : [])),
+    [matches, tecFeed, ymd],
   );
   const courseCount = entries.filter((e) => e.kind === "COM" && e.course).length;
   // A track needs two points: a course without a usable shape keeps only its stops.
@@ -426,7 +459,12 @@ export function DutySheet({
             : next
               ? `${entry.place} → ${next.place}`
               : entry.place;
-    const flags = [change ? (change.previous === null ? "Carte verte" : "Changement de bus") : null, otherPole ? "Autre quai pour charger" : null].filter(
+    const stepNotices = notices[i] ?? [];
+    const flags = [
+      change ? (change.previous === null ? "Carte verte" : "Changement de bus") : null,
+      otherPole ? "Autre quai pour charger" : null,
+      noticeFlag(stepNotices),
+    ].filter(
       (f): f is string => f !== null,
     );
     return (
@@ -443,7 +481,13 @@ export function DutySheet({
         >
           <span className="clock">{clock(entry.start)}</span>
           <span className="step-main">
-            {badge && <span className={badge.className}>{badge.text}</span>}
+            {badge && (
+              <span className="step-kind">
+                <span className={badge.className}>{badge.text}</span>
+                {/* A driver thinks in lines and courses: "64-16", with the line's own colours. */}
+                {entry.kind === "COM" && entry.course && <CourseTag course={entry.course} match={match} />}
+              </span>
+            )}
             <span className="step-summary">{summary}</span>
             {flags.length > 0 && <span className="step-alert">⚠ {flags.join(" · ")}</span>}
             {fixes.has(i) && <span className="step-fixed">✎ Corrigé par toi</span>}
@@ -490,7 +534,7 @@ export function DutySheet({
           )}
           {entry.connections?.map((c) => (
             <p key={`${c.at}-${c.line}-${c.trip ?? ""}`} className="note connection-note">
-              <strong>Correspondance</strong> · {connectionLabel(c)}
+              <strong>Correspondance{connectionRoleLabel(c) ? ` · ${connectionRoleLabel(c)}` : ""}</strong> · {connectionLabel(c)}
             </p>
           ))}
           {otherPole && (
@@ -526,7 +570,9 @@ export function DutySheet({
               Télécharger l'arrivée à vide (GPX)
             </button>
           )}
-          {entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
+          {match?.status === "found" && <TecNotices items={stepNotices} stops={match.trip.times} />}
+          {/* Stops are drawn when the step opens: a whole day of them weighs on an old phone and a screen reader. */}
+          {isOpen && entry.kind === "COM" && entry.course && match && (match.status === "found" ? (
             <CourseDetail course={entry.course} match={match} start={entry.start} />
           ) : (
             <CourseAlert course={entry.course} match={match} />
@@ -615,7 +661,7 @@ export function DutySheet({
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
-          <Drive legs={legs} entries={entries} ymd={ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={driving === "road" ? (liveYmd ?? ymd) : ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">
@@ -790,7 +836,9 @@ export function Today() {
               </p>
             </div>
           )}
-          <DiscoverLink />
+          {ymd === todayYmd && <FreeCourseLink />}
+          {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
+          {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}
@@ -802,6 +850,7 @@ export function Today() {
             />
           )}
           {status !== "missing" && body}
+          {status !== "missing" && chosen !== null && <DiscoverLink />}
         </>
       )}
 

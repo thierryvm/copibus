@@ -107,6 +107,12 @@ export interface Connection {
   /** Where it goes, or where it comes from. */
   readonly toward?: string;
   readonly from?: string;
+  /**
+   * Who waits for whom, when the sheet says it: "driver" when this bus holds for
+   * the other one (its passengers come to us), "other" when the other bus holds
+   * for ours. Left out, it is read from `from` / `toward` (see connectionRole).
+   */
+  readonly waits?: "driver" | "other";
 }
 
 /**

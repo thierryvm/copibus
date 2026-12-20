@@ -16,7 +16,7 @@ Dernière vérification : 25/11/2026.
 |---|---|---|
 | TEC, GTFS statique | `/api/gtfs/feed/tec/static` | 92,7 Mo |
 | TEC, GTFS-RT trip-update | `/api/gtfs/feed/tec/rt/trip-update` | 0,9 à 4 Mo |
-| TEC, GTFS-RT alert | `/api/gtfs/feed/tec/rt/alert` | 3,2 Mo |
+| TEC, GTFS-RT alert | `/api/gtfs/feed/tec/rt/alert` (répond aussi sans clé, 19/12/2026 ; déviations et travaux, ADR 0015) | 2 à 3,2 Mo |
 | TEC, GTFS-RT vehicle-position | `/api/gtfs/feed/tec/rt/vehicle-position` (au singulier ; le pluriel répond 404) | 0,1 Mo |
 | TEC, SIRI Vehicle Monitoring | `/api/siri/feed/tec/vehicle-monitoring?format=json` | 0,1 Mo |
 | TEC, SIRI Situation Exchange | `/api/siri/feed/tec/situation-exchange?format=json` | 2,3 Mo |

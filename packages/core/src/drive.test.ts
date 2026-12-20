@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeStep, HOLD_MAX_S, APPROACH_MAX_M, BANNEUX_DEPOT, SPRIMONT_DEPOT, depotLabel, depotOfPlace, depotVisits, nearRoute, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, stepAt, stopsAlong } from "./drive.ts";
+import { activeStep, HOLD_MAX_S, APPROACH_MAX_M, BANNEUX_DEPOT, SPRIMONT_DEPOT, depotLabel, depotOfPlace, depotVisits, nearRoute, APPROACH_MIN_M, approachDistance, distanceToStop, driveSteps, formatDistance, spokenDistance, splitLine, isApproaching, lineLength, nextStopIndex, projectOnLine, reachAhead, forwardNextStop, MAX_BUS_SPEED_MS, stepAt, stopsAlong } from "./drive.ts";
 import type { DayLeg, LatLon } from "./geo.ts";
 import type { StopTime } from "./network.ts";
 
@@ -252,8 +252,60 @@ describe("projectOnLine", () => {
     expect(projectOnLine(outAndBack, point, 1100)?.along).toBeCloseTo(1668, -1);
   });
 
+  it("does not skip a school spur when the way back lies a little closer", () => {
+    // Line 389: up a side road to a school or a quarry and back the same way.
+    // The way back is drawn 3 m aside; a fix on it, while the bus is still going up.
+    const up: LatLon[] = [[50.52, 5.79], [50.525, 5.79], [50.53, 5.79]];
+    const back: LatLon[] = [[50.53, 5.79004], [50.525, 5.79004], [50.52, 5.79004]];
+    const spur = [...up, ...back];
+    const fix: LatLon = [50.524, 5.79004];
+    const p = projectOnLine(spur, fix, 400);
+    expect(p?.along).toBeCloseTo(445, -1);
+    // Without a hint, the closest pass still wins.
+    expect(projectOnLine(spur, fix)?.along).toBeGreaterThan(1100);
+  });
+
   it("returns null for an empty line", () => {
     expect(projectOnLine([], [50, 5])).toBeNull();
+  });
+
+  // The way back drawn 5 m east of the way out, as two carriageways often are.
+  const back: LatLon[] = [...north].reverse().map(([la, lo]) => [la, lo + 0.00007] as LatLon);
+  const outAndBack: LatLon[] = [...north, ...back];
+  // A fix on the way out, pushed 4 m east by GPS noise: nearer the way back.
+  const noisy: LatLon = [50.535, 5.79006];
+
+  it("takes the pass that runs the way the bus is heading", () => {
+    // Heading north (way out): the way out, even though the way back is nearer.
+    expect(projectOnLine(outAndBack, noisy, undefined, { heading: 0 })?.along).toBeCloseTo(556, -1);
+    // Heading south: the way back.
+    expect(projectOnLine(outAndBack, noisy, undefined, { heading: 180 })?.along).toBeGreaterThan(1500);
+  });
+
+  it("never jumps further ahead than the bus can have driven since the last fix", () => {
+    // Even without a time bound, the nearest pass ahead now wins over the way back (the Banneux bug).
+    expect(projectOnLine(outAndBack, noisy, 500)?.along).toBeCloseTo(556, -1);
+    // One second later the bus is at most ~100 m further: it stays on the way out.
+    expect(projectOnLine(outAndBack, noisy, 500, { maxAheadM: reachAhead(1, 10) })?.along).toBeCloseTo(556, -1);
+  });
+});
+
+describe("reachAhead", () => {
+  it("grows with the time since the last fix, within bounds", () => {
+    expect(reachAhead(0)).toBe(60);
+    expect(reachAhead(1, 10)).toBe(60 + 10 + MAX_BUS_SPEED_MS);
+    expect(reachAhead(10)).toBe(60 + 10 * MAX_BUS_SPEED_MS);
+    expect(reachAhead(600)).toBe(2000);
+    expect(reachAhead(Number.NaN)).toBe(60);
+  });
+});
+
+describe("forwardNextStop", () => {
+  it("never goes back to a stop the bus was seen past", () => {
+    expect(forwardNextStop(null, 3)).toBe(3);
+    expect(forwardNextStop(4, 3)).toBe(4);
+    expect(forwardNextStop(4, 6)).toBe(6);
+    expect(forwardNextStop(4, null)).toBeNull();
   });
 });
 

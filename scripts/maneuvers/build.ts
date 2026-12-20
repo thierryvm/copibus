@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  cleanManeuvers,
   decodePolyline,
   findCourseTrip,
   haversine,
@@ -37,7 +38,7 @@ const dataDir = join(root, "apps", "app", "public", "data");
 const valhalla = process.argv[2] ?? "http://127.0.0.1:8002";
 
 /** Valhalla maneuver types worth a voice announcement. */
-const KEPT = new Set([9, 10, 11, 14, 15, 16, 18, 19, 20, 21, 23, 24, 26]);
+const KEPT = new Set([9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 23, 24, 26]);
 /** A match whose length differs from the GTFS pattern by more is rejected. */
 const MAX_LENGTH_GAP = 0.1;
 /** A stop farther than this from the matched road flags the match. */
@@ -305,8 +306,13 @@ for (const [routeId, { pkg, patterns }] of [...wanted].sort(([a], [b]) => a.loca
       }
       maneuvers.push({ type: m.type, along, street: m.street_names?.[0] ?? null, ...(exit ? { exit } : {}) });
     }
-    (lines[routeId] ??= {})[String(p)] = { maneuvers };
-    total += maneuvers.length;
+    // Valhalla's order is the driving order: the cleaning moves a maneuver
+    // projected onto the wrong pass, drops zigzags and turns the line
+    // contradicts, and says U-turns as such (see maneuverClean.ts).
+    const cleaned = cleanManeuvers(line, maneuvers);
+    for (const c of cleaned.changes) console.log(`  ~ ${label}: ${c}`);
+    (lines[routeId] ??= {})[String(p)] = { maneuvers: cleaned.maneuvers };
+    total += cleaned.maneuvers.length;
     console.log(
       `${label}: ${Math.round(gtfsLen)} m, match ${(gap * 100).toFixed(1)} %, ${maneuvers.length} maneuvers` +
         (farStops.length ? `, far stops: ${farStops.join(", ")}` : ""),

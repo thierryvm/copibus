@@ -12,6 +12,8 @@ import {
   DEPARTURE_NUDGES_S,
   departureNudge,
   layover,
+  emptyRunArrival,
+  haversine,
   punctuality,
   punctualityLabel,
   scheduleDelay,
@@ -25,15 +27,22 @@ import {
   connectionLabel,
   connectionSentence,
   connectionStopIndex,
+  connectionRoleLabel,
+  connectionState,
+  connectionVerdict,
+  busMotion,
+  connectionBusLabel,
   nearestBus,
-  nearestBusLabel,
-  nearestBusSentence,
   formatClock,
   headingAlong,
   nextStopIndex,
   isApproaching,
   pointAlong,
-  projectOnLine,
+  matchFix,
+  forwardNextStop,
+  dropContradictedTurns,
+  courseTurnarounds,
+  withTurnarounds,
   lineLength,
   turnCall,
   stepAt,
@@ -41,7 +50,9 @@ import {
   stopLabel,
   stopsAlong,
   spokenDistance,
-  splitLine,
+  routeRevisits,
+  nextStretchEnd,
+  splitRoute,
   streetViewUrl,
   type DayLeg,
   type DriveStep,
@@ -51,7 +62,16 @@ import {
   type StopTime,
   type Connection,
   type TurnManeuver,
+  type Turnaround,
   displayStopName,
+  alertCourseSentence,
+  alertLabel,
+  alertWorthSaying,
+  detourEnterSentence,
+  detourZoneAt,
+  detourZones,
+  DETOUR_EXIT_SENTENCE,
+  type DetourZone,
   driveMood,
   chatLine,
   chatMoment,
@@ -60,6 +80,8 @@ import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
+import { useAlerts } from "./alerts.ts";
+import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
@@ -70,6 +92,8 @@ setWorkerUrl(workerUrl);
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
 const DONE_COLOR = "#8a94a6";
+/** What comes after the next stretch (the way back on the same road): pale and dashed, under the strong blue. */
+const LATER_COLOR = "#8fb0ff";
 const START_COLOR = "#16a34a";
 const END_COLOR = "#dc2626";
 
@@ -92,11 +116,42 @@ function arrowImage(): ImageData | null {
   g.stroke();
   return g.getImageData(0, 0, size, size);
 }
+/** An orange badge with a line number, drawn at twice the size for sharp screens: a colleague's bus on the map. */
+function lineBadgeImage(line: string): ImageData | null {
+  const h = 44;
+  const w = Math.max(h, 22 * line.length + 24);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#ffb547";
+  g.strokeStyle = "#05070d";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.roundRect(2, 2, w - 4, h - 4, 12);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#05070d";
+  g.font = "bold 26px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(line, w / 2, h / 2 + 1);
+  return g.getImageData(0, 0, w, h);
+}
+
+/** Off the route this long, the driver is offered another course. */
+const LONG_OFF_MS = 60_000;
+
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
+/** How long Ève holds a connection's first words for the colleague's live position. */
+const LIVE_WAIT_MS = 8_000;
 
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
+/** A fix older than this (screen locked, GPS lost) no longer places the bus: nothing is announced from it. */
+const STALE_FIX_MS = 10_000;
 
 /** One found course of the day, with what the driver sees on the bus front. */
 export interface DriveLeg extends DayLeg {
@@ -110,6 +165,10 @@ export interface DriveLeg extends DayLeg {
   readonly connections?: readonly Connection[] | undefined;
   /** Where the course's precomputed turns live in maneuvers.json (GTFS route id and pattern index). */
   readonly turns?: { readonly routeId: string; readonly pattern: number } | undefined;
+  /** U-turns of the course, read from the GTFS shape (school spurs); set by Drive. */
+  readonly turnarounds?: readonly Turnaround[] | undefined;
+  /** GTFS trip id, to tie TEC notices (a cancelled trip) to this very course. */
+  readonly tripId?: string | undefined;
 }
 
 interface Fix {
@@ -117,10 +176,14 @@ interface Fix {
   readonly accuracy: number;
   /** Compass heading from the GPS when moving, else null. */
   readonly heading: number | null;
+  /** Ground speed from the GPS (m/s), when it gives one. */
+  readonly speed: number | null;
   /** Projection on the current course line, for the step it was computed for. */
   readonly step: number;
   readonly along: number | null;
   readonly off: number | null;
+  /** When the fix was received (ms since epoch). */
+  readonly time: number;
 }
 
 type GpsState = "waiting" | "ok" | "denied" | "unavailable";
@@ -201,14 +264,40 @@ function parseTurns(raw: unknown): TurnManeuver[] {
   const out: TurnManeuver[] = [];
   for (const item of raw as unknown[]) {
     if (typeof item !== "object" || item === null) continue;
-    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown };
+    const m = item as { type?: unknown; along?: unknown; street?: unknown; exit?: unknown; tip?: unknown };
     if (typeof m.type !== "number" || typeof m.along !== "number" || !Number.isFinite(m.along)) continue;
     if (m.street !== null && m.street !== undefined && typeof m.street !== "string") continue;
     const street = typeof m.street === "string" ? m.street : null;
-    out.push(typeof m.exit === "number" ? { type: m.type, along: m.along, street, exit: m.exit } : { type: m.type, along: m.along, street });
+    out.push({
+      type: m.type,
+      along: m.along,
+      street,
+      ...(typeof m.exit === "number" ? { exit: m.exit } : {}),
+      // A short driving tip for a hard spot (deadheads.json); anything else is ignored.
+      ...(typeof m.tip === "string" && m.tip.length > 0 && m.tip.length <= 400 ? { tip: m.tip } : {}),
+    });
   }
   // turnCall walks them in order along the line.
   return out.sort((a, b) => a.along - b.along);
+}
+
+/** A course's turns: Valhalla's precomputed ones plus the U-turns of its school spurs. */
+function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnManeuver[]>): readonly TurnManeuver[] | undefined {
+  const raw = leg.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : undefined;
+  // A turn whose side the bus's own line contradicts is left unsaid: silence beats "à droite" for a left.
+  const base = raw ? dropContradictedTurns(leg.line, raw) : undefined;
+  if (!leg.turnarounds?.length) return base;
+  return withTurnarounds(base, leg.turnarounds, displayStopName);
+}
+
+/** " Attention, 3 demi-tours sur ce parcours : après …, après … et après …." or "". */
+function turnaroundBriefing(turnarounds: readonly Turnaround[] | undefined): string {
+  if (!turnarounds?.length) return "";
+  const places = turnarounds.map((t) => (t.after ? `après ${displayStopName(t.after)}` : null)).filter((p): p is string => p !== null);
+  const count = turnarounds.length === 1 ? "un demi-tour" : `${turnarounds.length} demi-tours`;
+  if (places.length === 0) return ` Attention, ${count} sur ce parcours.`;
+  const list = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} et ${places[places.length - 1]}`;
+  return ` Attention, ${count} sur ce parcours : ${list}.`;
 }
 
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
@@ -301,8 +390,9 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const first = step.leg.stops[0];
     const line = step.leg.route ? `ligne ${step.leg.route.shortName}, ` : "";
     const note = step.leg.note ? ` ${step.leg.note}` : "";
+    const uturns = turnaroundBriefing(step.leg.turnarounds);
     const front = step.leg.front ? ` ${step.leg.front}.` : "";
-    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${note}`;
+    return `Course ${step.leg.course}, ${line}direction ${displayStopName(step.leg.headsign)}.${front}${first ? ` Départ de ${displayStopName(first.stop.name)} à ${spokenClock(first.departure)}.` : ""}${uturns}${note}`;
   }
   if (step.kind === "transfer") {
     if (step.role === "out") return `Sortie du dépôt, à vide, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`;
@@ -326,7 +416,7 @@ const featureCollection = (features: Feature[]) => ({ type: "FeatureCollection" 
 const lonLat = (p: LatLon): [number, number] => [p[1], p[0]];
 
 export default function Drive({
-  legs,
+  legs: sheetLegs,
   entries,
   ymd,
   service,
@@ -351,6 +441,11 @@ export default function Drive({
   simulate?: boolean;
   onClose: () => void;
 }) {
+  // School spurs (line 389): the U-turns read from the GTFS shape, said with the turns and in the course briefing.
+  const legs = useMemo(
+    () => sheetLegs.map((l): DriveLeg => ({ ...l, turnarounds: courseTurnarounds(l.line, l.stops, stopsAlong(l.line, l.stops)) })),
+    [sheetLegs],
+  );
   // Each depot line of the sheet names its own depot (Banneux or Sprimont); the version's depot covers a bare "Dépôt".
   const steps = useMemo(() => {
     const home = depot === "Sprimont" ? SPRIMONT_DEPOT : BANNEUX_DEPOT;
@@ -416,7 +511,9 @@ export default function Drive({
   // A fix vaguer than POOR_ACCURACY_M (Wi-Fi or network location, a PC) is shown
   // but never used: no progress, no announcement, no "off route" from it.
   const rough = !sim && fix !== null && fix.accuracy > POOR_ACCURACY_M;
-  const usable = !sim && fix !== null && !rough && fix.step === idx;
+  // A frozen fix (screen locked, GPS lost) says where the bus was, not where it is.
+  const stale = !sim && fix !== null && nowMs - fix.time > STALE_FIX_MS;
+  const usable = !sim && fix !== null && !rough && !stale && fix.step === idx;
   // Off the line (a diversion, a wrong turn), the projection would drag the bus
   // to the nearest bit of route: it no longer drives progress or stop announcements.
   const offRoute = usable && leg !== null && fix.off !== null && fix.off > OFF_ROUTE_M;
@@ -425,11 +522,37 @@ export default function Drive({
   const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
   const fromAlong = fromHere !== null ? alongs[fromHere] : undefined;
   const computedNext = leg ? nextStopIndex(leg.stops, alongs, along, nowSec) : null;
-  const nextIdx =
+  const rawNext =
     fromHere !== null && (along === null || fromAlong === undefined || along < fromAlong - 30) && (computedNext === null || computedNext < fromHere || along === null)
       ? fromHere
       : computedNext;
+  // On the road, the next stop only moves forward: once the GPS placed the bus
+  // past a stop, a jittery fix that drags it back never names that stop again.
+  const reachKey = `${idx}:${fromHere ?? ""}`;
+  const [reached, setReached] = useState<{ key: string; stop: number } | null>(null);
+  const nextIdx = forwardNextStop(!sim && reached?.key === reachKey ? reached.stop : null, rawNext);
+  if (!sim && along !== null && nextIdx !== null && (reached?.key !== reachKey || reached.stop < nextIdx)) setReached({ key: reachKey, stop: nextIdx });
   const nextStop = leg && nextIdx !== null ? leg.stops[nextIdx] : undefined;
+  // TEC notices (diversions, works, moved stops, cancellations) of the day's lines.
+  // The feed gives no diversion route: around the stops a notice names, Ève says
+  // to follow the signs and keeps quiet on turns, stops and "off route".
+  const tecFeed = useAlerts(useMemo(() => legs.flatMap((l) => (l.turns ? [l.turns.routeId] : [])), [legs]));
+  const notices = useMemo(
+    () => (leg?.turns ? courseNotices(tecFeed, { routeId: leg.turns.routeId, tripId: leg.tripId, stops: leg.stops }, ymd) : []),
+    [leg, tecFeed, ymd],
+  );
+  const zones = useMemo(() => detourZones(notices, alongs), [notices, alongs]);
+  // The zone stays on while the bus is off the line inside it (it is on the diversion),
+  // and ends once the bus is back on the line past its end.
+  // Kept up to date while rendering (React's "adjust state on change" pattern).
+  const [zoneMem, setZoneMem] = useState<{ idx: number; zone: DetourZone } | null>(null);
+  const zoneHere = detourZoneAt(zones, along);
+  if (zoneHere && (zoneMem?.idx !== idx || zoneMem.zone !== zoneHere)) setZoneMem({ idx, zone: zoneHere });
+  else if (!zoneHere && zoneMem && (zoneMem.idx !== idx || (along !== null && !offRoute))) setZoneMem(null);
+  const inDetour = zoneHere ?? (zoneMem?.idx === idx && offRoute ? zoneMem.zone : null);
+  const voiceMode = sim ? "sim" : "road";
+  // Inside a diversion zone the stops it names are not called: they may be moved or skipped.
+  const nextInDetour = nextIdx !== null && zones.some((z) => nextIdx >= z.firstStop && nextIdx <= z.lastStop);
   // A connection comes up from one stop ahead of its stop until the bus leaves it.
   const nearConnections =
     leg?.connections && nextIdx !== null
@@ -439,9 +562,16 @@ export default function Drive({
           return at !== null && where && at >= nextIdx && at - nextIdx <= 1 ? [{ c, where, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
         })
       : [];
-  // Where the colleague's bus is, for today's real drive only (another day has no live bus to show).
-  const live = useLiveBuses(otherDay ? [] : nearConnections.map((n) => n.c.line));
-  const liveBus = (n: (typeof nearConnections)[number]) => (live ? nearestBus(live, n.c.line, n.where, nowMs) : null);
+  // Where the colleague's bus is, for today's real drive only (another day, or a
+  // simulation running on its own clock, has no live bus to compare with).
+  const live = useLiveBuses(otherDay || sim ? [] : nearConnections.map((n) => n.c.line));
+  // Do I wait or do I go: from the colleague's live bus and which way it moves, else from the sheet's time.
+  const verdictOf = (n: (typeof nearConnections)[number]) => {
+    const bus = live ? nearestBus(live.now, n.c.line, n.where, nowMs, { from: n.c.from, toward: n.c.toward }) : null;
+    const motion = bus ? busMotion(bus, n.where, live?.before ?? null) : null;
+    const state = connectionState(n.c, nowSec, bus && motion ? { metres: bus.metres, motion, delaySec: bus.vehicle.delaySec } : null);
+    return { state, verdict: connectionVerdict(n.c, state), bus, motion };
+  };
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
   // plainly instead of showing the first course as if it were running.
@@ -537,7 +667,16 @@ export default function Drive({
   // The GPS callback needs the step the clock says is running, and its line, without
   // restarting the watch. A step the driver only previews never receives the fixes.
   const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
-  const timeLine = timeStep?.kind === "course" ? timeStep.leg.line : null;
+  // A course follows its GTFS line; an empty run follows its bus-profile route, so
+  // its turns are matched with the same care (hint, heading, plausible reach).
+  const timeLine =
+    timeStep?.kind === "course"
+      ? timeStep.leg.line
+      : timeStep?.kind === "transfer"
+        ? (deadheads.get(`${timeStep.from.stop.id}>${timeStep.to.stop.id}`)?.line ?? null)
+        : null;
+  // The last good fix (precise enough), the only one trusted to place the next.
+  const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
   const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
   useEffect(() => {
     ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
@@ -552,19 +691,28 @@ export default function Drive({
     }
     const id = geo.watchPosition(
       (p) => {
-        const { timeIdx: stepIdx, line, fix: last } = ctxRef.current;
+        const { timeIdx: stepIdx, line } = ctxRef.current;
+        const now = Date.now();
         const pos: LatLon = [p.coords.latitude, p.coords.longitude];
-        const hint = last?.step === stepIdx && last.along !== null ? last.along : undefined;
-        const proj = line && line.length > 1 ? projectOnLine(line, pos, hint) : null;
         const moving = p.coords.speed !== null && p.coords.speed > 2;
+        const heading = moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null;
+        // A street the line drives twice (Banneux: Esplanade, Place du Village, out
+        // and back) must not swap passes: the match stays near the last good fix,
+        // no further ahead than the bus can have driven since, and on the side of
+        // the street that runs the way the bus is heading.
+        const track = trackRef.current?.step === stepIdx ? trackRef.current : null;
+        const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
+        if (proj && p.coords.accuracy <= POOR_ACCURACY_M) trackRef.current = { step: stepIdx, along: proj.along, time: now };
         setGps("ok");
         setFix({
           pos,
           accuracy: p.coords.accuracy,
-          heading: moving && p.coords.heading !== null && !Number.isNaN(p.coords.heading) ? p.coords.heading : null,
+          heading,
+          speed: p.coords.speed !== null && !Number.isNaN(p.coords.speed) ? p.coords.speed : null,
           step: stepIdx,
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
+          time: now,
         });
       },
       (err) => {
@@ -629,6 +777,20 @@ export default function Drive({
     const pause = layover(nextStep.to.departure - nowSec);
     if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
   }, [atTerminus, manual, idx, nextStep, nowSec]);
+  // At the end of an empty run (the 204 from the Guillemins to Beaufays, for one),
+  // the bus often waits near the first stop, not on it: once it is parked there,
+  // Ève says how long the pause really is, from the clock. Never a fixed figure.
+  const emptySaidRef = useRef(-1);
+  const emptyRun = step?.kind === "transfer" && step.role === "between" && step.empty ? step : null;
+  useEffect(() => {
+    if (!emptyRun || sim || otherDay || manual !== null || muteRef.current || emptySaidRef.current === idx) return;
+    if (!fix || fix.accuracy > POOR_ACCURACY_M) return;
+    const left = emptyRun.to.departure - nowSec;
+    if (left <= 0) return;
+    const pause = emptyRunArrival(haversine(fix.pos, [emptyRun.to.stop.lat, emptyRun.to.stop.lon]), fix.speed, left);
+    if (!pause) return;
+    if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) emptySaidRef.current = idx;
+  }, [emptyRun, sim, otherDay, manual, idx, fix, nowSec]);
   // A stop is announced once, only as the bus approaches it (about 30 s ahead,
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
@@ -639,13 +801,33 @@ export default function Drive({
       offRouteSaidRef.current = false;
       return;
     }
-    if (offRouteSaidRef.current || muteRef.current) return;
+    if (offRouteSaidRef.current || muteRef.current || inDetour) return;
     offRouteSaidRef.current = true;
     sayNow("Hors itinéraire.", "alerte");
-  }, [offRoute]);
-  const approaching = !offRoute && leg !== null && nextIdx !== null && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  }, [offRoute, inDetour]);
+  // A GPS that turns vague or freezes after it had placed the bus: Ève says once
+  // that she stops calling stops and turns, rather than call them wrong.
+  const lost = !sim && !otherDay && manual === null && (step?.kind === "course" || step?.kind === "transfer") && fix !== null && fix.step === idx && (rough || stale);
+  const lostSaidRef = useRef(false);
   useEffect(() => {
-    if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current) return;
+    if (!lost) {
+      lostSaidRef.current = false;
+      return;
+    }
+    if (lostSaidRef.current || muteRef.current || trackRef.current?.step !== idx) return;
+    lostSaidRef.current = true;
+    sayNow("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.");
+  }, [lost, idx]);
+  // Off the route for a while (service changed, detour, day over): offer to switch course in one tap.
+  const [offSince, setOffSince] = useState<number | null>(null);
+  if (offRoute && offSince === null) setOffSince(nowMs);
+  if (!offRoute && offSince !== null) setOffSince(null);
+  const longOff = !inDetour && offSince !== null && nowMs - offSince >= LONG_OFF_MS;
+  // On the road a stop is announced only from a GPS position on the line, never
+  // from the timetable: a late or early bus would hear a stop it already passed.
+  const approaching = !offRoute && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
+  useEffect(() => {
+    if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current || nextInDetour) return;
     const key = `${idx}:${nextIdx}`;
     if (lastStopSaidRef.current === key) return;
     const last = nextIdx === leg.stops.length - 1;
@@ -654,20 +836,58 @@ export default function Drive({
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct]);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour]);
 
-  // Each connection is said once, a stop ahead, queued behind what Ève is saying,
-  // only when the bus is really placed on the course (GPS or simulation): the
-  // banner alone follows the clock. A muted voice or a full queue retries on the
-  // next tick; a simulation keeps its own list, so it never silences the real drive.
+  // A course with a TEC notice: Ève reads it once when the course comes up,
+  // then warns on entering the zone and says when the normal route resumes.
+  const noticesSaidRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!leg || muted || notices.length === 0) return;
+    for (const n of notices) {
+      const key = `${voiceMode}:${idx}:${n.alert.id}`;
+      if (noticesSaidRef.current.has(key) || !alertWorthSaying(n, nowMs)) continue;
+      if (say(alertCourseSentence(n, leg.stops.map((s) => displayStopName(s.stop.name))), undefined, "alerte")) noticesSaidRef.current.add(key);
+    }
+  }, [leg, idx, notices, muted, voiceMode, nowMs]);
+  const zoneSaidRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!leg || muted) return;
+    const prefix = `${voiceMode}:${idx}:`;
+    if (inDetour) {
+      const key = `${prefix}${inDetour.alert.id}:${inDetour.from}`;
+      if (zoneSaidRef.current !== key && say(detourEnterSentence(inDetour, leg.stops.map((s) => displayStopName(s.stop.name))), undefined, "alerte")) zoneSaidRef.current = key;
+    } else if (zoneSaidRef.current?.startsWith(prefix) && say(DETOUR_EXIT_SENTENCE)) {
+      zoneSaidRef.current = null;
+    }
+  }, [inDetour, leg, idx, muted, voiceMode]);
+  // Each connection is said a stop ahead, queued behind what Ève is saying, only
+  // when the bus is really placed on the course (GPS or simulation): the banner
+  // alone follows the clock. It is said again, once each, when the answer to
+  // "do I wait or do I go?" changes (the other bus comes, is at the stop, has
+  // gone, or its time has passed): never twice the same news. The first words
+  // wait a few seconds for the live position, so Ève does not say "attends"
+  // and then "déjà passée". A muted voice or a full queue retries on the next
+  // tick; a simulation keeps its own list, so it never silences the real drive.
   const connectionsSaidRef = useRef(new Set<string>());
+  const connectionsSeenRef = useRef(new Map<string, number>());
   useEffect(() => {
     if (offRoute || otherDay || muted || along === null) return;
     for (const n of nearConnections) {
       const said = `${sim ? "sim" : "road"}:${n.key}`;
-      if (connectionsSaidRef.current.has(said)) continue;
-      const bus = liveBus(n);
-      if (say(bus ? `${connectionSentence(n.c)} ${nearestBusSentence(n.c.line, bus)}` : connectionSentence(n.c))) connectionsSaidRef.current.add(said);
+      const first = connectionsSeenRef.current.get(said) ?? nowMs;
+      connectionsSeenRef.current.set(said, first);
+      if (!sim && live === null && nowMs - first < LIVE_WAIT_MS) continue;
+      const { state, verdict } = verdictOf(n);
+      if (!connectionsSaidRef.current.has(said)) {
+        if (say(`${connectionSentence(n.c)} ${verdict.sentence}`)) {
+          connectionsSaidRef.current.add(said);
+          connectionsSaidRef.current.add(`${said}:${state.kind}`);
+        }
+        continue;
+      }
+      const news = `${said}:${state.kind}`;
+      if (state.kind === "seen" || connectionsSaidRef.current.has(news)) continue;
+      if (say(verdict.sentence)) connectionsSaidRef.current.add(news);
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -716,10 +936,16 @@ export default function Drive({
         ?.classList.remove("maplibregl-compact-show");
       map.addSource("route-done", { type: "geojson", data: featureCollection([]) });
       map.addSource("route", { type: "geojson", data: featureCollection([]) });
+      map.addSource("route-later", { type: "geojson", data: featureCollection([]) });
       map.addSource("stops", { type: "geojson", data: featureCollection([]) });
       map.addSource("bus", { type: "geojson", data: featureCollection([]) });
+      map.addSource("connection-buses", { type: "geojson", data: featureCollection([]) });
       // The part already driven, grey and thin, under the part still ahead.
       map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
+      // After the next stretch: the rest of the course, pale and dashed, so that
+      // a way back over the same street never hides which way the bus goes first.
+      map.addLayer({ id: "route-later-halo", type: "line", source: "route-later", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.8 } });
+      map.addLayer({ id: "route-later", type: "line", source: "route-later", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": LATER_COLOR, "line-width": 5, "line-dasharray": [2, 1.5] } });
       map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
       map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 } });
       // Chevrons along the part ahead show which way the course runs.
@@ -766,6 +992,13 @@ export default function Drive({
           "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 2.5, 1], 15, 2.5],
         },
       });
+      // The colleagues' buses of the connections near, as an orange badge with their line number.
+      map.addLayer({
+        id: "connection-buses",
+        type: "symbol",
+        source: "connection-buses",
+        layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true },
+      });
       map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 } });
       setMapReady(true);
     });
@@ -805,8 +1038,17 @@ export default function Drive({
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
   // or deadhead (bus-profile route), and where the bus is along that same line.
-  const turns: readonly TurnManeuver[] | undefined =
-    leg?.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : deadhead?.maneuvers;
+  // A turn whose side the bus's own line contradicts is left unsaid: silence beats "à droite" for a left.
+  const turns = useMemo((): readonly TurnManeuver[] | undefined => {
+    if (step?.kind === "course") {
+      return legTurns(step.leg, maneuvers);
+    }
+    if (step?.kind === "transfer") {
+      const d = deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`);
+      return d ? dropContradictedTurns(d.line, d.maneuvers) : undefined;
+    }
+    return undefined;
+  }, [step, maneuvers, deadheads]);
   let turnAlong: number | null = null;
   if (leg) turnAlong = along;
   else if (deadhead && step?.kind === "transfer") {
@@ -814,9 +1056,9 @@ export default function Drive({
       const span = step.end - step.start;
       const t = span > 0 ? Math.min(1, Math.max(0, (nowSec - step.start) / span)) : 0;
       turnAlong = lineLength(deadhead.line) * t;
-    } else if (fix && !rough) {
-      const p = projectOnLine(deadhead.line, fix.pos);
-      turnAlong = p && p.off <= OFF_ROUTE_M ? p.along : null;
+    } else if (fix && !rough && !stale && fix.step === idx && fix.along !== null && fix.off !== null) {
+      // Matched in the GPS callback on this same route, with the last good fix as hint.
+      turnAlong = fix.off <= OFF_ROUTE_M ? fix.along : null;
     }
   }
   // Each call (far, then near) is said once per maneuver, queued behind Ève;
@@ -830,7 +1072,7 @@ export default function Drive({
     for (const k of turnsSaidRef.current) if (k.startsWith("sim:")) turnsSaidRef.current.delete(k);
   }, [simStart]);
   useEffect(() => {
-    if (otherDay || muted || turnAlong === null || !turns?.length) return;
+    if (otherDay || muted || turnAlong === null || !turns?.length || inDetour) return;
     const prefix = `${sim ? "sim" : "road"}:${idx}:`;
     const said = new Set<string>();
     for (const k of turnsSaidRef.current) if (k.startsWith(prefix)) said.add(k.slice(prefix.length));
@@ -838,7 +1080,7 @@ export default function Drive({
     if (call && say(call.text)) for (const k of [call.key, ...call.covers]) turnsSaidRef.current.add(prefix + k);
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turns, turnAlong, idx, otherDay, muted, sim !== null]);
+  }, [turns, turnAlong, idx, otherDay, muted, sim !== null, inDetour]);
 
   // Ève's small talk: a warm word in the calm stretches, as present as the
   // driver chose (Moi). Never near a stop, a turn or a connection, off route,
@@ -857,7 +1099,7 @@ export default function Drive({
       sinceChatSec: (nowMs - Math.max(chatRef.current.at, mountedAt)) / 1000,
       step: chatStep,
       speaking: eveSpeaking !== null,
-      offRoute,
+      offRoute: offRoute || inDetour !== null,
       approaching,
       connectionNear: nearConnections.length > 0,
       turnAhead,
@@ -897,17 +1139,21 @@ export default function Drive({
     );
   }, [mapReady, line, lineStops, nextIdx, step]);
 
-  // The route, cut where the bus is: driven part grey, the rest blue with chevrons.
-  // Rounded to 10 m so the map is not redrawn for every small GPS move.
+  // The route, cut where the bus is: driven part grey, the next stretch blue
+  // with chevrons, up to where the course comes back over its own road; what
+  // comes after is pale and dashed. Rounded to 10 m so the map is not redrawn
+  // for every small GPS move.
   const cutAt = step?.kind === "course" && along !== null ? Math.round(along / 10) * 10 : null;
-  const parts = useMemo(() => splitLine(line, cutAt), [line, cutAt]);
+  const revisits = useMemo(() => routeRevisits(line), [line]);
+  const parts = useMemo(() => splitRoute(line, cutAt, nextStretchEnd(revisits, cutAt)), [line, cutAt, revisits]);
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
     const asLine = (pts: readonly LatLon[]) =>
       featureCollection(pts.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(lonLat) } }] : []);
     (map.getSource("route-done") as GeoJSONSource | undefined)?.setData(asLine(parts.done));
-    (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.ahead));
+    (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.next));
+    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(parts.later));
   }, [mapReady, parts]);
 
   useEffect(() => {
@@ -934,6 +1180,30 @@ export default function Drive({
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
   }, [mapReady, idx, line, lineStops, following]);
+
+  // The colleagues' buses of the connections near, where the live feed puts them.
+  const connectionBuses = nearConnections.flatMap((n) => {
+    const { bus } = verdictOf(n);
+    return bus ? [{ line: n.c.line, lat: bus.vehicle.lat, lon: bus.vehicle.lon }] : [];
+  });
+  const connectionBusesKey = connectionBuses.map((b) => `${b.line}@${b.lat},${b.lon}`).join("|");
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map) return;
+    for (const b of connectionBuses) {
+      const icon = `connection-bus-${b.line}`;
+      if (map.hasImage(icon)) continue;
+      const image = lineBadgeImage(b.line);
+      if (image) map.addImage(icon, image, { pixelRatio: 2 });
+    }
+    (map.getSource("connection-buses") as GeoJSONSource | undefined)?.setData(
+      featureCollection(
+        connectionBuses.map((b) => ({ type: "Feature", properties: { icon: `connection-bus-${b.line}` }, geometry: { type: "Point", coordinates: [b.lon, b.lat] } })),
+      ),
+    );
+    // The key says whether the buses moved; the list itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, connectionBusesKey]);
 
   // The bus and, while following, the camera: bus low on the screen, facing the road.
   useEffect(() => {
@@ -1049,6 +1319,18 @@ export default function Drive({
         <div ref={mapBox} className="drive-map-canvas" />
         {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
         {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {!sim && (longOff || step?.kind === "end") && (
+          <a
+            className="btn drive-switch"
+            href="#/course"
+            onClick={() => {
+              // Leaving the drive first: the course screen opens on its own.
+              onClose();
+            }}
+          >
+            {step?.kind === "end" ? "Rouler une autre course" : "Pas ce parcours ? Autre course"}
+          </a>
+        )}
         {pickedStop && (
           <div className="drive-stopcard" role="dialog" aria-label={`Arrêt ${displayStopName(pickedStop.stop.name)}`}>
             <div className="drive-stopcard-head">
@@ -1108,14 +1390,25 @@ export default function Drive({
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
             {nearConnections.map((n) => {
-              const bus = liveBus(n);
+              const { verdict, bus, motion } = verdictOf(n);
+              const role = connectionRoleLabel(n.c);
               return (
-                <p key={n.key} className="drive-connection">
-                  Correspondance · {connectionLabel(n.c)}
-                  {bus && <span className="drive-connection-live"> · bus {nearestBusLabel(bus)}</span>}
-                </p>
+                <div key={n.key} className={`drive-connection drive-connection-${verdict.tone}`}>
+                  <p className="drive-connection-verdict">{verdict.label}</p>
+                  {bus && motion && <p className="drive-connection-bus">{connectionBusLabel(n.c.line, bus, motion)}</p>}
+                  <p className="drive-connection-sheet">
+                    Correspondance{role ? ` · ${role}` : ""} · {connectionLabel(n.c)}
+                  </p>
+                </div>
               );
             })}
+            {inDetour ? (
+              <p className="drive-detour" role="alert">
+                ⚠ Déviation TEC : suis les panneaux
+              </p>
+            ) : (
+              notices[0] && <p className="drive-detour">⚠ {alertLabel(notices[0])}</p>
+            )}
           </>
         ) : step.kind === "course" ? (
           <>
@@ -1222,6 +1515,20 @@ export default function Drive({
           <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
             Étape précédente
           </button>
+          {!sim && (
+            <button
+              type="button"
+              role="menuitem"
+              className="btn btn-ghost"
+              onClick={() => {
+                // Service changed or finished: pick any other course of the day.
+                onClose();
+                window.location.hash = "#/course";
+              }}
+            >
+              Rouler une autre course
+            </button>
+          )}
           <button type="button" role="menuitem" className="btn btn-ghost" onClick={onClose}>
             Quitter le mode conduite
           </button>

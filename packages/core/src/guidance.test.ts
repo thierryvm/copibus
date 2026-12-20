@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isAnnounced, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import { TURNAROUND, dropContradictedTurns, isAnnounced, lineBend, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import type { LatLon } from "./geo.ts";
 
 const m = (type: number, along: number, street: string | null = null, exit?: number): TurnManeuver => ({
   type,
@@ -24,6 +25,11 @@ describe("maneuverPhrase", () => {
   it("says ramps and forks", () => {
     expect(maneuverPhrase(m(18, 0, "E25"))).toBe("prends la bretelle à droite vers E25");
     expect(maneuverPhrase(m(23, 0))).toBe("garde la droite");
+  });
+
+  it("says a U-turn read from the GTFS shape, after its stop", () => {
+    expect(maneuverPhrase(m(TURNAROUND, 0, "PRAYON Fours à Chaux"))).toBe("fais demi-tour après l'arrêt PRAYON Fours à Chaux");
+    expect(maneuverPhrase(m(TURNAROUND, 0))).toBe("fais demi-tour");
   });
 
   it("stays silent on starts, continues, merges, U-turns and roundabout exits", () => {
@@ -63,6 +69,25 @@ describe("turnCall", () => {
     expect(turnCall(route, 1250, said)).toEqual({ key: "2:far", text: "Dans 250 mètres, au rond-point, prends la 3e sortie.", covers: [] });
   });
 
+  it("says a driving tip once, after the far call", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 700, new Set())).toEqual({
+      key: "0:far",
+      text: "Dans 300 mètres, tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
+    expect(turnCall(hairpin, 940, new Set(["0:far"]))).toEqual({ key: "0:near", text: "Tourne à droite sur Rue de la Gare.", covers: [] });
+  });
+
+  it("says the tip in the near call when the far call was skipped", () => {
+    const hairpin = [{ ...m(10, 1000, "Rue de la Gare"), tip: "Épingle serrée : arrive au pas." }];
+    expect(turnCall(hairpin, 940, new Set())).toEqual({
+      key: "0:near",
+      text: "Tourne à droite sur Rue de la Gare. Épingle serrée : arrive au pas.",
+      covers: [],
+    });
+  });
+
   it("chains two close maneuvers in the near call", () => {
     const close = [m(15, 500), m(10, 540, "Rue Basse")];
     expect(turnCall(close, 440, new Set(["0:far"]))).toEqual({
@@ -86,5 +111,24 @@ describe("turnCall", () => {
 
   it("ignores maneuvers Ève does not announce", () => {
     expect(turnCall([m(8, 500), m(27, 520)], 480, new Set())).toBeNull();
+  });
+});
+
+describe("turns checked against the bus's own line", () => {
+  // 500 m north, then 500 m east: a right turn at about 556 m.
+  const lRight: LatLon[] = [
+    [50.53, 5.79],
+    [50.535, 5.79],
+    [50.535, 5.797],
+  ];
+
+  it("reads which way the line bends", () => {
+    expect(lineBend(lRight, 556)).toBe("right");
+    expect(lineBend(lRight, 200)).toBeNull(); // straight on
+  });
+
+  it("drops a turn said on the wrong side, keeps the rest", () => {
+    const kept = dropContradictedTurns(lRight, [m(10, 556, "Rue juste"), m(15, 556, "Rue fausse"), m(26, 556, null, 2), m(16, 200)]);
+    expect(kept.map((k) => k.street ?? k.type)).toEqual(["Rue juste", 26, 16]);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, versionDayMask, toServiceDate, type DutyVersion } from "@copibus/core";
+import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, toServiceDate, type DutyVersion } from "@copibus/core";
 import { NIGHT_END_HOUR } from "./useToday.ts";
 import { VoiceCard } from "./VoiceCard.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
@@ -8,8 +8,7 @@ import { planningHistoryCsv, restorePlanningHistoryCsv } from "./planning.ts";
 import { planningIcs } from "./calendarExport.ts";
 import { HoursCard } from "./Hours.tsx";
 import { dayHours } from "./hours.ts";
-import { versionLabel } from "./ServiceCard.tsx";
-import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
+import { cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, NIGHT_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import {
   DUTIES_KEY,
@@ -458,9 +457,111 @@ export function Me() {
     setRaw(next);
   }
 
+  const section = useMeSection();
+  const legal = (
+    <div className="card me-card">
+      <p className="small">
+        Horaires TEC officiels (GTFS) : ils font toujours foi.
+        {network.state === "ok" && <> Version {network.source.feed_version}, du {formatYmd(network.source.feed_start)} au {formatYmd(network.source.feed_end)}.</>}
+      </p>
+      <p className="muted small">
+        © 2026 Thierry Vm. Tous droits réservés : copie et réutilisation interdites sans accord écrit (<a href="#/privacy">détails</a>).
+      </p>
+      <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
+      <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
+      <p className="muted small">
+        Version {__APP_VERSION__}
+        {duties.state === "ok" && <> · services {dutyServices(duties.versions).join(", ")}</>}
+      </p>
+    </div>
+  );
+
+  const page = ME_SECTIONS.find((m) => m.id === section);
+  if (page) {
+    return (
+      <section aria-labelledby="me-title" className="me">
+        <a href="#/me" className="back-link">
+          ‹ Moi
+        </a>
+        <h1 id="me-title">{page.title}</h1>
+        {page.id === "depot" && (
+          <>
+            <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
+            <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
+          </>
+        )}
+        {page.id === "heures" && <HoursCard versions={duties.state === "ok" ? duties.versions : []} todayYmd={todayYmd} />}
+        {page.id === "voix" && (
+          <>
+            <div className="card me-card">
+              <Toggle
+                label="Annoncer chaque arrêt"
+                help="Sinon, Ève annonce seulement les étapes et le terminus."
+                on={everyStop}
+                onChange={setEveryStop}
+              />
+              <Toggle label="Carte de nuit" help="Carte plus sombre en mode conduite." on={night} onChange={setNight} />
+              {synth ? (
+                <VoiceCard />
+              ) : (
+                <p className="muted small">Ce navigateur ne sait pas parler : pas de voix en conduite.</p>
+              )}
+            </div>
+            <h2 className="me-title">Écran</h2>
+            <ScreenOnCard />
+            <p className="muted small">En mode conduite (« C'est parti »), Copibus garde l'écran allumé tout seul.</p>
+          </>
+        )}
+        {page.id === "horsligne" && (
+          <div className="card me-card">
+            <Toggle
+              label="Préparer tout seul"
+              help="Dès que tu ouvres un jour avec du réseau, Copibus garde sa carte, ses tracés et la voix. Mieux en wifi : ça peut prendre quelques dizaines de Mo."
+              on={autoPrepare}
+              onChange={setAutoPrepare}
+            />
+            <p className="small">
+              {prepared.length === 0
+                ? "Aucune journée à venir n'est prête hors ligne."
+                : `Prêt hors ligne : ${prepared.map((p) => `${formatYmd(p.ymd).slice(0, 5)} (${p.service}${p.versionId ? ` ${versionName(p.versionId)}` : ""}${p.complete ? "" : ", en partie"})`).join(", ")}.`}
+            </p>
+            {used && <p className="muted small">{used}.</p>}
+          </div>
+        )}
+        {page.id === "donnees" && (
+          <>
+            {storageError && (
+              <div className="card alert" role="alert">
+                <p>
+                  <strong>Enregistrement impossible</strong>
+                </p>
+                <p>Le téléphone refuse de garder ton fichier (navigation privée ?).</p>
+              </div>
+            )}
+            <CalendarExportCard todayYmd={todayYmd} />
+            <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
+            <CorrectionsCard />
+            <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
+          </>
+        )}
+        {page.id === "apropos" && legal}
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
+      {importInvalid && (
+        <div className="card alert" role="alert">
+          <p>
+            <strong>Ton fichier de services est illisible</strong>
+          </p>
+          <p>
+            Copibus utilise les services préchargés. Remplace ton fichier ou reviens aux services préchargés dans <a href="#/me?s=donnees">Mes données</a>.
+          </p>
+        </div>
+      )}
       <GuideCard />
       <nav className="me-links" aria-label="Compte et données personnelles">
         <a className="card me-link" href="#/account">
@@ -471,116 +572,64 @@ export function Me() {
           <span className="toggle-label">Mon coffre</span>
           <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>
         </a>
+      </nav>
+      <h2 className="me-title">Réglages</h2>
+      <nav className="me-links" aria-label="Réglages">
+        {ME_SECTIONS.filter((m) => m.id !== "apropos").map((m) => (
+          <a key={m.id} className="card me-link" href={`#/me?s=${m.id}`}>
+            <span className="toggle-label">{m.title}</span>
+            <span className="toggle-help">{m.id === "depot" ? (fromSprimont ? "Sprimont" : "Banneux") : m.help}</span>
+          </a>
+        ))}
+        <a className="card me-link" href="#/discover">
+          <span className="toggle-label">Mes services connus</span>
+          <span className="toggle-help">
+            {duties.state === "ok" ? `${dutyServices(duties.versions).join(", ")} : les découvrir en simulation` : "Aucun service chargé"}
+          </span>
+        </a>
+      </nav>
+      <h2 className="me-title">Copibus</h2>
+      <nav className="me-links" aria-label="À propos">
         <a className="card me-link" href="#/privacy">
           <span className="toggle-label">Vie privée</span>
           <span className="toggle-help">Ce que Copibus garde, où, et tes droits</span>
         </a>
+        <a className="card me-link" href="#/me?s=apropos">
+          <span className="toggle-label">À propos</span>
+          <span className="toggle-help">Version {__APP_VERSION__}, horaires TEC, mentions</span>
+        </a>
       </nav>
-      <p className="muted me-depot">{fromSprimont ? "Dépôt de Sprimont" : "Dépôt de Banneux"} · lignes 64, 65, 265, 362, 389, 465</p>
-      <DepotChoice current={fromSprimont ? "Sprimont" : "Banneux"} onChoose={(id) => setFromSprimont(id === "Sprimont")} />
-
-      <h2 className="me-title">Mes heures</h2>
-      <HoursCard versions={duties.state === "ok" ? duties.versions : []} todayYmd={todayYmd} />
-
-      <h2 className="me-title">Mes services connus</h2>
-      {duties.state === "ok" ? (
-        <ul className="me-list" role="list">
-          {[...duties.versions].sort((a, b) => a.service.localeCompare(b.service)).map((v) => {
-            const status = versionStatus(v, network, todayYmd);
-            return (
-              <li key={v.id}>
-                <a className="me-row discover-row" href={`#/discover?v=${encodeURIComponent(v.id)}`} aria-label={`Découvrir le service ${v.service}, ${v.date ? `le ${formatYmd(v.date)}` : versionLabel(v)}`}>
-                  <span className="wk-svc">{v.service}</span>
-                  <span className="me-row-text">
-                    <span>{v.date ? `Le ${formatYmd(v.date)}` : versionLabel(v)}</span>
-                    <span className="mask-text">{versionDayMask(v)}</span>
-                  </span>
-                  <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="muted">Aucun service chargé.</p>
-      )}
-      <p className="muted small">
-        Touche un service pour le découvrir et le visionner en simulation. Une version manque ? Photographie la feuille au dépôt : chaque type de jour (semaine, mercredi, dimanche, vacances) a sa propre
-        version, Copibus n'en devine jamais.
-      </p>
-
-      <h2 className="me-title">Ève et la voix</h2>
-      <div className="card me-card">
-        <Toggle
-          label="Annoncer chaque arrêt"
-          help="Sinon, Ève annonce seulement les étapes et le terminus."
-          on={everyStop}
-          onChange={setEveryStop}
-        />
-        <Toggle label="Carte de nuit" help="Carte plus sombre en mode conduite." on={night} onChange={setNight} />
-        {synth ? (
-          <VoiceCard />
-        ) : (
-          <p className="muted small">Ce navigateur ne sait pas parler : pas de voix en conduite.</p>
-        )}
-      </div>
-
-      <h2 className="me-title">Écran</h2>
-      <ScreenOnCard />
-      <p className="muted small">En mode conduite (« C'est parti »), Copibus garde l'écran allumé tout seul.</p>
-
-      <h2 className="me-title">Hors ligne</h2>
-      <div className="card me-card">
-        <Toggle
-          label="Préparer tout seul"
-          help="Dès que tu ouvres un jour avec du réseau, Copibus garde sa carte, ses tracés et la voix. Mieux en wifi : ça peut prendre quelques dizaines de Mo."
-          on={autoPrepare}
-          onChange={setAutoPrepare}
-        />
-        <p className="small">
-          {prepared.length === 0
-            ? "Aucune journée à venir n'est prête hors ligne."
-            : `Prêt hors ligne : ${prepared.map((p) => `${formatYmd(p.ymd).slice(0, 5)} (${p.service}${p.versionId ? ` ${versionName(p.versionId)}` : ""}${p.complete ? "" : ", en partie"})`).join(", ")}.`}
-        </p>
-        {used && <p className="muted small">{used}.</p>}
-      </div>
-
-      <h2 className="me-title">Données</h2>
-      {importInvalid && (
-        <div className="card alert" role="alert">
-          <p>
-            <strong>Ton fichier de services est illisible</strong>
-          </p>
-          <p>Copibus utilise les services préchargés. Remplace ton fichier ou reviens aux services préchargés ci-dessous.</p>
-        </div>
-      )}
-      {storageError && (
-        <div className="card alert" role="alert">
-          <p>
-            <strong>Enregistrement impossible</strong>
-          </p>
-          <p>Le téléphone refuse de garder ton fichier (navigation privée ?).</p>
-        </div>
-      )}
-      <CalendarExportCard todayYmd={todayYmd} />
-      <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
-      <CorrectionsCard />
-      <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
-      <div className="card me-card">
-        <p className="small">
-          Horaires TEC officiels (GTFS) : ils font toujours foi.
-          {network.state === "ok" && <> Version {network.source.feed_version}, du {formatYmd(network.source.feed_start)} au {formatYmd(network.source.feed_end)}.</>}
-        </p>
-        <p className="muted small">
-          © 2026 Thierry Vm. Tous droits réservés : copie et réutilisation interdites sans accord écrit (<a href="#/privacy">détails</a>).
-        </p>
-        <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
-        <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
-        <p className="muted small">
-          Version {__APP_VERSION__}
-          {duties.state === "ok" && <> · services {dutyServices(duties.versions).join(", ")}</>}
-        </p>
-      </div>
     </section>
   );
+}
+
+type MeSection = "depot" | "heures" | "voix" | "horsligne" | "donnees" | "apropos";
+
+/** Moi is a short menu; each entry opens its own page (#/me?s=…), so the tab never scrolls for seven screens. */
+const ME_SECTIONS: readonly { id: MeSection; title: string; help: string }[] = [
+  { id: "depot", title: "Mon dépôt", help: "" },
+  { id: "heures", title: "Mes heures", help: "Heures prestées du mois, d'après tes plannings" },
+  { id: "voix", title: "Ève, la voix et l'écran", help: "Annonces, voix, carte de nuit, écran allumé" },
+  { id: "horsligne", title: "Hors ligne", help: "Préparer tout seul, journées prêtes" },
+  { id: "donnees", title: "Mes données", help: "Agenda, historique des plannings, corrections, fichier de services" },
+  { id: "apropos", title: "À propos", help: "" },
+];
+
+function sectionFromHash(): MeSection | null {
+  const query = window.location.hash.split("?")[1] ?? "";
+  const id = new URLSearchParams(query).get("s");
+  return ME_SECTIONS.some((m) => m.id === id) ? (id as MeSection) : null;
+}
+
+function useMeSection(): MeSection | null {
+  const [section, setSection] = useState(sectionFromHash);
+  useEffect(() => {
+    const onHash = () => {
+      setSection(sectionFromHash());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return section;
 }

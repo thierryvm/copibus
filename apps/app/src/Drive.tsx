@@ -104,6 +104,8 @@ const DONE_COLOR = "#8a94a6";
 const LATER_COLOR = "#8fb0ff";
 const START_COLOR = "#16a34a";
 const END_COLOR = "#dc2626";
+/** The depot: where the day starts, pauses and ends. */
+const DEPOT_COLOR = "#f59e0b";
 
 /** A white chevron pointing east, drawn on a canvas: MapLibre turns it along the line. */
 function arrowImage(): ImageData | null {
@@ -1016,7 +1018,7 @@ export default function Drive({
       // Stops: first in green, terminus in red, the next one in yellow; the
       // others shrink to small dots when the map is zoomed out, and the ones
       // already served turn grey.
-      const big: ExpressionSpecification = ["any", ["get", "next"], ["==", ["get", "role"], "start"], ["==", ["get", "role"], "end"]];
+      const big: ExpressionSpecification = ["any", ["get", "next"], ["==", ["get", "role"], "start"], ["==", ["get", "role"], "end"], ["==", ["get", "role"], "depot"]];
       map.addLayer({
         id: "stops",
         type: "circle",
@@ -1031,6 +1033,8 @@ export default function Drive({
             START_COLOR,
             ["==", ["get", "role"], "end"],
             END_COLOR,
+            ["==", ["get", "role"], "depot"],
+            DEPOT_COLOR,
             ["get", "passed"],
             DONE_COLOR,
             "#05070d",
@@ -1082,6 +1086,13 @@ export default function Drive({
     }
     return [];
   }, [step, deadheads]);
+  // At the depot the map shows where the bus goes next (or came from): the empty run beside the step.
+  const previewLine = useMemo((): readonly LatLon[] => {
+    const near = step?.kind === "depot" ? steps[idx + 1] : step?.kind === "end" ? steps[idx - 1] : undefined;
+    if (near?.kind !== "transfer") return [];
+    const routed = deadheads.get(`${near.from.stop.id}>${near.to.stop.id}`)?.line;
+    return routed && routed.length > 1 ? routed : [[near.from.stop.lat, near.from.stop.lon], [near.to.stop.lat, near.to.stop.lon]];
+  }, [step, steps, idx, deadheads]);
   const deadhead = step?.kind === "transfer" ? deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`) : undefined;
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
@@ -1178,7 +1189,7 @@ export default function Drive({
           properties: {
             i,
             next: step?.kind === "transfer" || i === nextIdx,
-            role: step?.kind !== "course" ? "stop" : i === 0 ? "start" : i === lineStops.length - 1 ? "end" : "stop",
+            role: step?.kind === "depot" || step?.kind === "end" ? "depot" : step?.kind !== "course" ? "stop" : i === 0 ? "start" : i === lineStops.length - 1 ? "end" : "stop",
             passed: nextIdx !== null && i < nextIdx,
           },
           geometry: { type: "Point", coordinates: [s.stop.lon, s.stop.lat] },
@@ -1207,21 +1218,24 @@ export default function Drive({
       featureCollection(pts.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(lonLat) } }] : []);
     (map.getSource("route-done") as GeoJSONSource | undefined)?.setData(asLine(parts.done));
     (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.next));
-    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(parts.later));
-  }, [mapReady, parts]);
+    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(step?.kind === "depot" || step?.kind === "end" ? previewLine : parts.later));
+  }, [mapReady, parts, previewLine, step?.kind]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map || framedRef.current === idx) return;
+    // The empty run beside a depot may arrive after the step: frame again once it is there.
+    const frameKey = idx * 10 + (previewLine.length > 0 ? 1 : 0);
+    if (!mapReady || !map || framedRef.current === frameKey) return;
     // While the camera follows the bus, the step counts as framed: a later pan
     // by the driver must not be undone by a jump to the whole route.
     if (following) {
-      framedRef.current = idx;
+      framedRef.current = frameKey;
       return;
     }
-    const pts = line.length > 0 ? line : lineStops.map((s): LatLon => [s.stop.lat, s.stop.lon]);
+    const own = line.length > 0 ? line : [];
+    const pts = [...own, ...previewLine, ...lineStops.map((s): LatLon => [s.stop.lat, s.stop.lon])];
     if (pts.length === 0) return;
-    framedRef.current = idx;
+    framedRef.current = frameKey;
     let [s, w, n, e] = [90, 180, -90, -180];
     for (const [lat, lon] of pts) {
       s = Math.min(s, lat);
@@ -1233,7 +1247,7 @@ export default function Drive({
     // them, or the whole route is framed from far away (zoomed out to the Netherlands).
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
-  }, [mapReady, idx, line, lineStops, following]);
+  }, [mapReady, idx, line, lineStops, following, previewLine]);
 
   // The colleagues' buses of the connections near, where the live feed puts them.
   const connectionBuses = nearConnections.flatMap((n) => {

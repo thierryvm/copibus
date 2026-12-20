@@ -106,7 +106,7 @@ function DepartureRow({
   ymd: string;
   /** The depot's services that drive this course today ("201"), from the scanned binders. */
   services: readonly string[] | undefined;
-  onGo: (list: FreeDeparture[]) => void;
+  onGo: (list: FreeDeparture[], simulate: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const first = d.trip.times[0];
@@ -134,14 +134,28 @@ function DepartureRow({
         </summary>
         {open && (
           <div className="free-actions">
-            <button type="button" className="btn btn-big btn-go" onClick={() => onGo([d])}>
-              Guider cette course
-            </button>
+            <p className="free-actions-title">Cette course</p>
+            <div className="free-pair">
+              <button type="button" className="btn btn-big btn-go" onClick={() => onGo([d], false)}>
+                Guider pour de vrai
+              </button>
+              <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d], true)}>
+                ▶ Simuler (à l'arrêt)
+              </button>
+            </div>
             {next.length > 0 && (
               <>
-                <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...next])}>
-                  Guider la course et la suite de ce bus ({next.length} course{next.length > 1 ? "s" : ""})
-                </button>
+                <p className="free-actions-title">
+                  Avec la suite de ce bus ({next.length} course{next.length > 1 ? "s" : ""} de plus)
+                </p>
+                <div className="free-pair">
+                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...next], false)}>
+                    Guider pour de vrai
+                  </button>
+                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...next], true)}>
+                    ▶ Simuler (à l'arrêt)
+                  </button>
+                </div>
                 <p className="muted small">
                   Suite d'après le roulement TEC de ce bus :{" "}
                   {next.map((n) => `${formatClock(n.departure)} ${freeCourseName(n)}`).join(", ")}. Un roulement suit le bus, pas le chauffeur :
@@ -149,6 +163,10 @@ function DepartureRow({
                 </p>
               </>
             )}
+            <p className="muted small">
+              « Pour de vrai » suit ton GPS : en attendant d'être sur la ligne, Ève te dit de rejoindre le départ. « Simuler » fait rouler le bus
+              tout seul depuis le départ, pour voir et entendre le parcours.
+            </p>
             <ol className="stops">
               {d.trip.times.map((t, i) => (
                 <li key={i}>
@@ -211,13 +229,21 @@ export function FreeCourse() {
     [packages, ymd, fromSec, time, route, query, onlyDepot, depotTrips],
   );
 
-  const go = (list: FreeDeparture[]) => {
+  const go = (list: FreeDeparture[], simulate: boolean) => {
+    const first = list[0];
+    if (!first) return;
     const name = list.map(freeCourseName).join(", ");
+    const what = `${list.length === 1 ? "la course" : `${list.length} courses, à commencer par la`} ${freeCourseName(first)} : départ à ${formatClock(first.departure)} de ${freeOrigin(first)}, vers ${freeDestination(first)}.`;
+    // Speaking inside the tap unlocks speech on iOS for the whole drive.
+    if (simulate) {
+      sayNow(`Simulation de ${what}`);
+      setSim({ ymd, legs: list.map(freeLeg), name });
+      return;
+    }
     const record = { ymd, trips: list.map((d) => d.trip.id) };
     writeSaved(record);
     setSaved(record);
-    // Speaking inside the tap unlocks speech on iOS for the whole drive.
-    sayNow(list.length === 1 ? `C'est parti pour la course ${name}.` : `C'est parti : ${list.length} courses, à commencer par la ${freeCourseName(list[0] as FreeDeparture)}.`);
+    sayNow(`C'est parti pour ${what}`);
     setDriving({ legs: list.map(freeLeg), name });
   };
 
@@ -321,7 +347,7 @@ export function FreeCourse() {
           </form>
           <h2 className="eyebrow eyebrow-plain">Ou une course au choix</h2>
           {resume && (
-            <button type="button" className="btn btn-big free-resume" onClick={() => go(resume)}>
+            <button type="button" className="btn btn-big free-resume" onClick={() => go(resume, false)}>
               Reprendre : {resume.map((d) => `${formatClock(d.departure)} ${freeCourseName(d)}`).join(", ")}
             </button>
           )}

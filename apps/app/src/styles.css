@@ -1136,3 +1136,4 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 .eve-mood-face.s-alerte { border-color: var(--warn); }
 .eve-mood-text { display: flex; flex-direction: column; gap: 2px; }
 .free-code { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 18px; }
+.free-now { align-self: flex-end; min-height: 48px; }

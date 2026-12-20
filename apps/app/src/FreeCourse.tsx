@@ -15,11 +15,13 @@ import type { DriveLeg } from "./Drive.tsx";
 import { sayNow } from "./Mascot.tsx";
 import { secondsSinceMidnight } from "./clock.ts";
 import { courseLeg } from "./courseLeg.ts";
-import { REGION, formatYmd, useDuties, useNetwork } from "./data.ts";
-import { normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
+import { REGION, formatYmd, useDuties, useNetwork, ymdToDate } from "./data.ts";
+import { depotTripServices, nextVehicleDay, normalizeVehicleCode, vehicleCourses, vehicleCoursesFrom, vehicleSentence } from "./vehicleCode.ts";
 import { useToday } from "./useToday.ts";
 
 const Drive = lazy(() => import("./Drive.tsx"));
+
+const dayLabel = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 
 /** The last free drive, to pick it up again after the phone reloaded the app. */
 const LAST_KEY = "copibus.freeCourse";
@@ -66,6 +68,12 @@ export function freeLeg(d: FreeDeparture): DriveLeg {
   return courseLeg(freeCourseName(d), d, { headsign: freeDestination(d) });
 }
 
+/** Where the course leaves from, as the driver says it: "Remouchamps, Gare". */
+export function freeOrigin(d: FreeDeparture): string {
+  const first = d.trip.times[0];
+  return first ? displayStopName(first.stop.name).replace(/, quai \w+$/u, "") : "";
+}
+
 /** "13:10" from seconds; the time field wants HH:MM. */
 function hhmm(sec: number): string {
   const s = Math.max(0, Math.min(sec, 24 * 3600 - 60));
@@ -85,7 +93,20 @@ function LineBadge({ pkg }: { pkg: LinePackage }) {
   );
 }
 
-function DepartureRow({ d, packages, ymd, onGo }: { d: FreeDeparture; packages: readonly LinePackage[]; ymd: string; onGo: (list: FreeDeparture[]) => void }) {
+function DepartureRow({
+  d,
+  packages,
+  ymd,
+  services,
+  onGo,
+}: {
+  d: FreeDeparture;
+  packages: readonly LinePackage[];
+  ymd: string;
+  /** The depot's services that drive this course today ("201"), from the scanned binders. */
+  services: readonly string[] | undefined;
+  onGo: (list: FreeDeparture[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   const first = d.trip.times[0];
   // What the same bus does next, worked out only once the row is opened.
@@ -98,12 +119,16 @@ function DepartureRow({ d, packages, ymd, onGo }: { d: FreeDeparture; packages: 
           <span className="clock">{formatClock(d.departure)}</span>
           <span className="trip-main">
             <span>
-              <LineBadge pkg={d.pkg} /> <strong>{freeDestination(d)}</strong>
+              <LineBadge pkg={d.pkg} /> <strong>{freeOrigin(d)}</strong>
+            </span>
+            <span>
+              <strong>→ {freeDestination(d)}</strong>
             </span>
             <span className="muted small">
-              de {displayStopName(first.stop.name)} · arrivée {formatClock(d.arrival)} · course {freeCourseName(d)}
+              arrivée {formatClock(d.arrival)} · course {freeCourseName(d)}
+              {services && services.length > 0 && <> · dans ton {services.join(", ")}</>}
             </span>
-            {d.through.length > 0 && <span className="muted small">par {d.through.join(" · ")}</span>}
+            {d.through.length > 0 && <span className="muted small">passe par {d.through.join(" · ")}</span>}
           </span>
         </summary>
         {open && (
@@ -153,7 +178,11 @@ export function FreeCourse() {
   const network = useNetwork();
   const [route, setRoute] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // From now by default (the clock), or the whole day (empty) when the driver asks for it.
   const [time, setTime] = useState(() => hhmm(secondsSinceMidnight(ymd, Date.now())));
+  const [onlyDepot, setOnlyDepot] = useState(true);
+  const [sim, setSim] = useState<{ ymd: string; legs: DriveLeg[]; name: string } | null>(null);
+  const [codeOther, setCodeOther] = useState<{ code: string; ymd: string; legs: DriveLeg[] } | null>(null);
   const [driving, setDriving] = useState<{ legs: DriveLeg[]; name: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(() => readSaved(ymd));
   const { duties } = useDuties();
@@ -166,9 +195,16 @@ export function FreeCourse() {
 
   const packages = useMemo(() => (network.state === "ok" ? network.packages : []), [network]);
   const fromSec = fromHhmm(time) ?? 0;
+  const depotTrips = useMemo(
+    () => (network.state === "ok" && duties.state === "ok" ? depotTripServices(duties.versions, ymd, network, REGION, feedCovers(network.source, ymd)) : new Map<string, string[]>()),
+    [network, duties, ymd],
+  );
   const departures = useMemo(
-    () => freeDepartures(packages, ymd, { fromSec, routeIds: route ? [route] : undefined, query }),
-    [packages, ymd, fromSec, route, query],
+    () =>
+      freeDepartures(packages, ymd, { fromSec, graceS: time ? 15 * 60 : 0, routeIds: route ? [route] : undefined, query }).filter(
+        (d) => !onlyDepot || depotTrips.has(d.trip.id),
+      ),
+    [packages, ymd, fromSec, time, route, query, onlyDepot, depotTrips],
   );
 
   const go = (list: FreeDeparture[]) => {
@@ -189,10 +225,15 @@ export function FreeCourse() {
     const left = vehicleCoursesFrom(all, secondsSinceMidnight(ymd, Date.now()));
     if (left.length === 0) {
       setCodeMiss(all.length === 0 ? wanted : `${wanted}-done`);
+      // Not driven (any more) today: the day it runs, to watch it in simulation.
+      const source = network.source;
+      const other = all.length > 0 ? { ymd, courses: all } : nextVehicleDay(duties.versions, wanted, ymd, network, REGION, (d) => feedCovers(source, d));
+      setCodeOther(other ? { code: wanted, ymd: other.ymd, legs: other.courses.map((c) => c.leg) } : null);
       sayNow(vehicleSentence(wanted, undefined));
       return;
     }
     setCodeMiss(null);
+    setCodeOther(null);
     const record = { ymd, trips: left.map((c) => c.tripId) };
     writeSaved(record);
     setSaved(record);
@@ -257,8 +298,20 @@ export function FreeCourse() {
               <p className="muted small" role="status">
                 {codeMiss.endsWith("-done")
                   ? `Plus aucune course pour le véhicule ${codeMiss.replace("-done", "")} aujourd'hui.`
-                  : `Copibus ne connaît pas le véhicule ${codeMiss} aujourd'hui (aucune feuille de dépôt du jour ne l'a). Choisis la course ci-dessous.`}
+                  : `Le véhicule ${codeMiss} ne roule pas aujourd'hui dans les fardes de ton dépôt. Tu peux le voir en simulation un jour où il roule, ou choisir la course ci-dessous.`}
               </p>
+            )}
+            {codeOther && (
+              <button
+                type="button"
+                className="btn btn-big btn-ghost"
+                onClick={() => {
+                  sayNow(`Simulation du véhicule ${codeOther.code}.`);
+                  setSim({ ymd: codeOther.ymd, legs: codeOther.legs, name: `véhicule ${codeOther.code}` });
+                }}
+              >
+                ▶ Voir le {codeOther.code} en simulation ({dayLabel.format(ymdToDate(codeOther.ymd))})
+              </button>
             )}
             <p className="muted small">Pour aujourd'hui seulement : ton planning et ton service prévu ne changent pas.</p>
           </form>
@@ -268,6 +321,14 @@ export function FreeCourse() {
               Reprendre : {resume.map((d) => `${formatClock(d.departure)} ${freeCourseName(d)}`).join(", ")}
             </button>
           )}
+          <div className="line-picker free-lines" role="group" aria-label="Quelles courses">
+            <button type="button" className="line-chip" aria-pressed={onlyDepot} onClick={() => setOnlyDepot(true)}>
+              <span className="small">Mes fardes (dépôt)</span>
+            </button>
+            <button type="button" className="line-chip" aria-pressed={!onlyDepot} onClick={() => setOnlyDepot(false)}>
+              <span className="small">Toutes les courses TEC</span>
+            </button>
+          </div>
           <div className="line-picker free-lines" role="group" aria-label="Ligne">
             <button type="button" className="line-chip" aria-pressed={route === null} onClick={() => setRoute(null)}>
               <span className="small">Toutes</span>
@@ -280,9 +341,12 @@ export function FreeCourse() {
           </div>
           <div className="free-filters">
             <label className="free-field">
-              <span className="small">À partir de</span>
+              <span className="small">{time ? "À partir de" : "Toute la journée"}</span>
               <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             </label>
+            <button type="button" className="btn btn-ghost free-now" onClick={() => setTime(time ? "" : hhmm(secondsSinceMidnight(ymd, Date.now())))}>
+              {time ? "Voir toute la journée" : "À partir de maintenant"}
+            </button>
             <label className="free-field free-field-wide">
               <span className="small">Passe par (arrêt, village)</span>
               <input type="search" value={query} placeholder="ex. Banneux, Guillemins" onChange={(e) => setQuery(e.target.value)} />
@@ -290,18 +354,23 @@ export function FreeCourse() {
           </div>
           {departures.length === 0 ? (
             <div className="card">
-              <p>Aucun départ trouvé. Change la ligne, l'heure ou le lieu.</p>
+              <p>
+                {onlyDepot && depotTrips.size === 0
+                  ? "Aucune farde de ton dépôt ne roule aujourd'hui (pas de version scannée pour ce jour). Touche « Toutes les courses TEC »."
+                  : "Aucun départ trouvé. Change la ligne, l'heure ou le lieu."}
+              </p>
             </div>
           ) : (
             <ul className="trips free-list">
               {departures.slice(0, SHOWN).map((d) => (
-                <DepartureRow key={d.trip.id} d={d} packages={packages} ymd={ymd} onGo={go} />
+                <DepartureRow key={d.trip.id} d={d} packages={packages} ymd={ymd} services={depotTrips.get(d.trip.id)} onGo={go} />
               ))}
             </ul>
           )}
           {departures.length > SHOWN && <p className="muted small">Les {SHOWN} premiers départs : avance l'heure pour voir la suite.</p>}
           <p className="muted small">
-            Seulement les lignes que Copibus connaît ({network.packages.map((p) => p.route.short_name).join(", ")}). Horaires et arrêts : données
+            « Mes fardes » : les courses des feuilles de ton dépôt valables aujourd'hui, avec le service qui les fait. « Toutes les courses
+            TEC » ajoute celles des autres dépôts (Florzé…). Seulement les lignes que Copibus connaît ({network.packages.map((p) => p.route.short_name).join(", ")}). Horaires et arrêts : données
             TEC officielles.
           </p>
         </>
@@ -310,6 +379,11 @@ export function FreeCourse() {
       {driving && (
         <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
           <Drive legs={driving.legs} entries={[]} ymd={ymd} service={driving.name} prepareSlot={`free:${ymd}`} onClose={() => setDriving(null)} />
+        </Suspense>
+      )}
+      {sim && (
+        <Suspense fallback={<div className="drive drive-loading">Chargement de la carte…</div>}>
+          <Drive legs={sim.legs} entries={[]} ymd={sim.ymd} service={sim.name} prepareSlot={`free:${sim.ymd}`} simulate onClose={() => setSim(null)} />
         </Suspense>
       )}
     </section>

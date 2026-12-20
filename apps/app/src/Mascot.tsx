@@ -163,6 +163,22 @@ function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined
   );
 }
 
+let phoneVoiceUnlocked = false;
+
+/**
+ * Called inside a tap. iOS lets the phone's voice start later on its own only
+ * once it has spoken during a gesture; when the natural voice took that first
+ * line, the phone's voice was never unlocked, so every fallback afterwards was
+ * silent (simulation, 2026-12-20). A silent blank utterance unlocks it.
+ */
+export function unlockPhoneVoice(synth: SpeechSynthesis | undefined): void {
+  if (phoneVoiceUnlocked || !synth || typeof SpeechSynthesisUtterance === "undefined") return;
+  phoneVoiceUnlocked = true;
+  const u = new SpeechSynthesisUtterance(" ");
+  u.volume = 0;
+  synth.speak(u);
+}
+
 /** Silences Ève at once, whichever voice is speaking. */
 export function hushEve(): void {
   hushCloud();
@@ -177,7 +193,10 @@ export function sayNow(text: string, tone: Tone = "info"): void {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   hushEve();
   unlockCloudAudio();
-  if (sayInCloud(text, tone, synth, Date.now())) return;
+  if (sayInCloud(text, tone, synth, Date.now())) {
+    unlockPhoneVoice(synth);
+    return;
+  }
   if (!synth) return;
   for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
 }
@@ -441,6 +460,7 @@ export function Mascot() {
       Date.now(),
     );
     if (inCloud) {
+      unlockPhoneVoice(synth);
       currentRef.current = token;
       watchdogRef.current = window.setTimeout(() => {
         if (!mineCloud()) return;

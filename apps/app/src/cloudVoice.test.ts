@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cloudSay, cloudVoiceLabel, hushCloud, naturalVoice, OWNER_HEADER, resetCloudVoice } from "./cloudVoice.ts";
+import { CLIP_DEADLINE_MS, cloudPending, cloudSay, cloudVoiceLabel, hushCloud, naturalVoice, OWNER_HEADER, resetCloudVoice } from "./cloudVoice.ts";
 import { OWNER_CODE_KEY, VOICE_KEY } from "./settings.ts";
 
 /** A phone's storage, in memory. */
@@ -22,6 +22,8 @@ const PIPER_READY = "copibus.voice.piper.fr_FR-upmc-medium";
 class FakeAudio {
   static played: string[] = [];
   static failPlay = false;
+  /** iOS sometimes neither ends nor fails: the element just stays silent. */
+  static hang = false;
   src = "";
   playbackRate = 1;
   onended: (() => void) | null = null;
@@ -29,6 +31,7 @@ class FakeAudio {
   play(): Promise<void> {
     FakeAudio.played.push(this.src);
     if (FakeAudio.failPlay) return Promise.reject(new Error("blocked"));
+    if (FakeAudio.hang) return new Promise(() => {});
     // A real element ends well after play() has resolved.
     setTimeout(() => this.onended?.(), 0);
     return Promise.resolve();
@@ -50,6 +53,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   FakeAudio.played = [];
   FakeAudio.failPlay = false;
+  FakeAudio.hang = false;
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("fetch", fetchMock);
@@ -167,5 +171,39 @@ describe("cloudSay", () => {
     expect(a.fallback).not.toHaveBeenCalled();
     expect(b.fallback).not.toHaveBeenCalled();
     expect(b.onStart).not.toHaveBeenCalled();
+  });
+
+  it("never falls mute when the audio element stays silent: the line goes to the phone voice", async () => {
+    vi.useFakeTimers();
+    try {
+      FakeAudio.hang = true;
+      const a = line();
+      const b = line();
+      expect(cloudSay("Un", a)).toBe(true);
+      expect(cloudSay("Deux", b)).toBe(true);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(cloudPending()).toBe(2);
+      await vi.advanceTimersByTimeAsync(31_000);
+      // Stuck before it ever started: both lines are said by the phone's voice.
+      expect(a.fallback).toHaveBeenCalledTimes(1);
+      expect(b.fallback).toHaveBeenCalledTimes(1);
+      expect(cloudPending()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hands a clip that is too slow to the phone voice", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      const l = line();
+      expect(cloudSay("Arrêt suivant", l)).toBe(true);
+      await vi.advanceTimersByTimeAsync(CLIP_DEADLINE_MS + 10);
+      expect(l.fallback).toHaveBeenCalledTimes(1);
+      expect(cloudPending()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

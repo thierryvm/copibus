@@ -27,6 +27,15 @@ export const OWNER_HEADER = "x-copibus-voice-code";
 export const CLOUD_MAX_TEXT = 500;
 const FETCH_TIMEOUT_MS = 5_000;
 const REST_AFTER_FAILURE_MS = 60_000;
+/**
+ * A natural clip not ready by then goes to the phone's voice: a late
+ * announcement is worse than a plainer voice (a slow phone running Piper).
+ */
+export const CLIP_DEADLINE_MS = 6_000;
+/** Margin past a clip's length before a silent audio element counts as stuck. */
+const STUCK_MARGIN_MS = 4_000;
+/** Longest wait when the element never even reports a length. */
+const STUCK_MAX_MS = 30_000;
 const CACHE_SIZE = 30;
 
 /** The natural voice that will speak: Azure (owner only) or Piper (downloaded), or none. */
@@ -228,7 +237,14 @@ async function playNext(): Promise<void> {
   }
   current = item;
   const gen = generation;
-  const blob = await item.clip;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const blob = await Promise.race([
+    item.clip,
+    new Promise<null>((resolve) => {
+      deadline = setTimeout(() => resolve(null), CLIP_DEADLINE_MS);
+    }),
+  ]);
+  clearTimeout(deadline);
   if (gen !== generation) return;
   if (!blob) {
     failOver(item);
@@ -240,11 +256,22 @@ async function playNext(): Promise<void> {
   el.src = currentUrl;
   el.playbackRate = item.paced ? 1 : Math.min(1.5, Math.max(0.75, item.rate));
   let settled = false;
+  let started = false;
+  let stuck: ReturnType<typeof setTimeout> | undefined;
+  // The element can stay silent without any event (iOS: playback interrupted,
+  // a play() that never settles): then the queue would hold every later line
+  // and Ève would fall mute (simulation x8, 2026-12-20). A watchdog ends it.
+  const watch = (ms: number) => {
+    clearTimeout(stuck);
+    stuck = setTimeout(() => finish(started), ms);
+  };
   const finish = (ok: boolean) => {
     if (settled || gen !== generation) return;
     settled = true;
+    clearTimeout(stuck);
     el.onended = null;
     el.onerror = null;
+    el.onloadedmetadata = null;
     releaseUrl();
     if (!ok) {
       failOver(item);
@@ -256,9 +283,16 @@ async function playNext(): Promise<void> {
   };
   el.onended = () => finish(true);
   el.onerror = () => finish(false);
+  el.onloadedmetadata = () => {
+    const seconds = Number(el.duration);
+    if (Number.isFinite(seconds) && seconds > 0) watch((seconds * 1000) / (el.playbackRate || 1) + STUCK_MARGIN_MS);
+  };
+  watch(STUCK_MAX_MS);
   el.play().then(
     () => {
-      if (gen === generation && !settled) item.onStart();
+      if (gen !== generation || settled) return;
+      started = true;
+      item.onStart();
     },
     () => finish(false),
   );

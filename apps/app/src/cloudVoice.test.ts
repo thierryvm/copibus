@@ -16,7 +16,7 @@ class FakeStorage {
   }
 }
 let storage: FakeStorage;
-const PIPER_READY = "copibus.voice.piper.fr_FR-siwis-medium";
+const PIPER_READY = "copibus.voice.piper.fr_FR-upmc-medium";
 
 // Silent fakes only: no real audio element ever plays in these tests.
 class FakeAudio {
@@ -83,18 +83,18 @@ describe("naturalVoice", () => {
     expect(naturalVoice(null, false)).toBeNull();
     expect(naturalVoice("azure:fr-BE-CharlineNeural", false)).toBeNull();
     storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
-    expect(naturalVoice(null, false)).toMatchObject({ kind: "piper", label: expect.stringContaining("Siwis") });
+    expect(naturalVoice(null, false)).toMatchObject({ kind: "piper", label: expect.stringContaining("Jessica") });
     expect(naturalVoice("azure:fr-BE-CharlineNeural", false)).toMatchObject({ kind: "piper" });
   });
 
   it("needs a Piper voice to be downloaded, for this version of the app", () => {
-    expect(naturalVoice("piper:siwis", false)).toBeNull();
-    storage.setItem(PIPER_READY, "/voix/older");
-    expect(naturalVoice("piper:siwis", false)).toBeNull();
-    storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
-    expect(naturalVoice("piper:siwis", true)).toMatchObject({ kind: "piper" });
-    // Jessica lives in another model: not downloaded yet.
     expect(naturalVoice("piper:jessica", false)).toBeNull();
+    storage.setItem(PIPER_READY, "/voix/older");
+    expect(naturalVoice("piper:jessica", false)).toBeNull();
+    storage.setItem(PIPER_READY, `/${__VOICE_BASE__}`);
+    expect(naturalVoice("piper:jessica", true)).toMatchObject({ kind: "piper" });
+    // Siwis lives in another model: not downloaded yet.
+    expect(naturalVoice("piper:siwis", false)).toBeNull();
     expect(naturalVoice("piper:pierre", false)).toBeNull();
   });
 

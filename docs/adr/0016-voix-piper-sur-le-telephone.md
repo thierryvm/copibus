@@ -25,7 +25,7 @@ Charline (Azure, PR 136) passe par le quota gratuit du compte de Thierry. Pour p
 
 ## Décision
 
-- Collègues : **Piper sur le téléphone**, Siwis par défaut, Jessica au choix. Téléchargement volontaire depuis Moi (≈ 77 Mo, une fois, idéalement en wifi), gardé dans le cache de l'app ; tout marche ensuite sans réseau. Repli automatique sur la voix du téléphone si la voix n'est pas téléchargée ou en cas d'erreur.
+- Collègues : **Piper sur le téléphone**, Jessica par défaut (choisie à l'oreille par Thierry), Siwis au choix. Téléchargement volontaire depuis Moi (≈ 90 Mo pour Jessica, 77 Mo pour Siwis, une fois, idéalement en wifi), gardé dans le cache de l'app ; tout marche ensuite sans réseau. Repli automatique sur la voix du téléphone si la voix n'est pas téléchargée ou en cas d'erreur.
 - Thierry : **Charline** (Azure) reste sa voix, débloquée sur son téléphone par un code (seule son empreinte SHA-256 est dans le code, le dépôt étant public ; changeable par la variable Vercel `TTS_OWNER_CODE_SHA256` ; en-tête `x-copibus-voice-code`). Sans code valide, `/api/tts` refuse (403) avant de toucher au quota.
 - Fichiers servis par l'app sous `/voix/<version>/`, jamais précachés : moteur ONNX Runtime Web (MIT), phonétiseur espeak-ng (GPL-3.0, module séparé, non modifié, réduit au seul dictionnaire français : 18 Mo → 0,9 Mo), modèles CC BY 4.0 / CC BY-SA 4.0. Licences : `/voix/<version>/LICENCES.txt`.
 - Les modèles sont téléchargés au moment du build, épinglés par SHA-256 (`apps/app/voiceAssets.ts`) : rien de binaire dans git.
@@ -33,3 +33,7 @@ Charline (Azure, PR 136) passe par le quota gratuit du compte de Thierry. Pour p
 ## Si Piper ne convient pas
 
 Alternative libre suivante à évaluer : Kokoro (82 M paramètres, Apache-2.0, une voix française féminine, à vérifier), réputé plus naturel mais plus lourd pour un téléphone ; ou, à terme, l'app native (Capacitor) qui donne accès aux voix premium du téléphone (Aude, fr-BE) sans réseau.
+
+## Complément du 20/12
+
+Thierry a comparé trois façons de dire « Banneux Église » (telle quelle, avec un « e » final, avec le « z » allongé) : il garde la première, telle quelle, pour les deux voix. Aucun correctif d'orthographe propre à Piper.

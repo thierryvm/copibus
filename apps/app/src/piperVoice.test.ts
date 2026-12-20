@@ -17,9 +17,9 @@ class FakeStorage {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Piper voices", () => {
-  it("offers only women's voices, Siwis first (Ève is a woman)", () => {
-    expect(DEFAULT_PIPER.name).toBe("Siwis");
-    expect(PIPER_VOICES.map((v) => v.name)).toEqual(["Siwis", "Jessica"]);
+  it("offers only women's voices, Jessica first (Ève is a woman)", () => {
+    expect(DEFAULT_PIPER.name).toBe("Jessica");
+    expect(PIPER_VOICES.map((v) => v.name)).toEqual(["Jessica", "Siwis"]);
     expect(piperVoiceOf("piper:jessica")?.speaker).toBe(0);
     expect(piperVoiceOf("piper:pierre")).toBeNull();
     expect(piperVoiceOf(null)).toBeNull();
@@ -31,8 +31,8 @@ describe("Piper voices", () => {
     expect(piperDownloadMb(DEFAULT_PIPER)).toBe(DEFAULT_PIPER.sizeMb + ENGINE_MB);
     storage.setItem(`copibus.voice.piper.${DEFAULT_PIPER.model}`, `/${__VOICE_BASE__}`);
     expect(piperReady(DEFAULT_PIPER)).toBe(true);
-    const jessica = piperVoiceOf("piper:jessica");
-    expect(jessica && piperDownloadMb(jessica)).toBe(jessica?.sizeMb);
+    const siwis = piperVoiceOf("piper:siwis");
+    expect(siwis && piperDownloadMb(siwis)).toBe(siwis?.sizeMb);
   });
 
   it("says nothing (phone voice) when the voice is not downloaded", async () => {

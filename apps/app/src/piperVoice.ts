@@ -20,13 +20,13 @@ export interface PiperVoice {
 }
 
 export const PIPER_VOICES: readonly PiperVoice[] = [
-  { id: `${PIPER_PREFIX}siwis`, name: "Siwis", label: "Siwis, voix naturelle sur le téléphone", model: "fr_FR-siwis-medium", speaker: null, sizeMb: 61 },
   { id: `${PIPER_PREFIX}jessica`, name: "Jessica", label: "Jessica, voix naturelle sur le téléphone", model: "fr_FR-upmc-medium", speaker: 0, sizeMb: 74 },
+  { id: `${PIPER_PREFIX}siwis`, name: "Siwis", label: "Siwis, voix naturelle sur le téléphone", model: "fr_FR-siwis-medium", speaker: null, sizeMb: 61 },
 ];
 // Ève is a woman: no man's voice here (Thierry, 2026-12-20). The upmc model's
 // speaker 1 (Pierre) and the other French Piper voices were heard and left out.
 
-/** Ève is a woman: the automatic choice is Siwis. */
+/** The automatic choice: Jessica, picked by ear by Thierry (2026-12-20); Siwis is the other. */
 export const DEFAULT_PIPER: PiperVoice = PIPER_VOICES[0] as PiperVoice;
 
 /** Engine files, downloaded with the first voice: ONNX Runtime and the phonemizer (about 16 MB). */

@@ -2,7 +2,7 @@
  * Ève's natural voices, played through one shared audio element:
  * - Charline (Azure, made by /api/tts) for the owner of the Azure quota only,
  *   unlocked on his phone by his voice code;
- * - Piper (Siwis, Jessica), computed on the phone itself, for everyone
+ * - Piper (Jessica, Siwis), computed on the phone itself, for everyone
  *   else: free and offline once downloaded (piperVoice.ts).
  *
  * Either is only a better voice, never a requirement: when it cannot speak
@@ -38,7 +38,7 @@ const azure = (name: string): NaturalVoice | null => {
 };
 const piper = (v: PiperVoice): NaturalVoice => ({ kind: "piper", voice: v, label: v.label });
 
-/** The best Piper voice this phone holds: Siwis first (Ève is a woman), then any other. */
+/** The best Piper voice this phone holds: the default one first, then any other. */
 function readyPiper(): NaturalVoice | null {
   const v = [DEFAULT_PIPER, ...PIPER_VOICES].find((p) => piperReady(p));
   return v ? piper(v) : null;

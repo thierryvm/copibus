@@ -99,6 +99,7 @@ function DepartureRow({
   packages,
   ymd,
   services,
+  suites,
   onGo,
 }: {
   d: FreeDeparture;
@@ -106,12 +107,21 @@ function DepartureRow({
   ymd: string;
   /** The depot's services that drive this course today ("201"), from the scanned binders. */
   services: readonly string[] | undefined;
+  /** Each service's courses of the day, in order. */
+  suites: ReadonlyMap<string, readonly FreeDeparture[]>;
   onGo: (list: FreeDeparture[], simulate: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const first = d.trip.times[0];
   // What the same bus does next, worked out only once the row is opened.
-  const next = useMemo(() => (open ? busFollowing(packages, ymd, d) : []), [open, packages, ymd, d]);
+  // In the binders, what follows is the rest of the driver's service; elsewhere,
+  // the TEC roster of the bus (which follows the bus, not a driver).
+  const fromSheets = (services ?? []).flatMap((service) => {
+    const rest = (suites.get(service) ?? []).filter((x) => x.departure > d.departure);
+    return rest.length > 0 ? [{ service, rest }] : [];
+  });
+  const inSheets = (services ?? []).length > 0;
+  const next = useMemo(() => (open && !inSheets ? busFollowing(packages, ymd, d) : []), [open, inSheets, packages, ymd, d]);
   if (!first) return null;
   return (
     <li>
@@ -143,6 +153,22 @@ function DepartureRow({
                 ▶ Simuler (à l'arrêt)
               </button>
             </div>
+            {fromSheets.map(({ service, rest }) => (
+              <div key={service} className="free-actions">
+                <p className="free-actions-title">
+                  Avec la suite de ton {service} ({rest.length} course{rest.length > 1 ? "s" : ""} de plus)
+                </p>
+                <div className="free-pair">
+                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...rest], false)}>
+                    Guider pour de vrai
+                  </button>
+                  <button type="button" className="btn btn-big btn-ghost" onClick={() => onGo([d, ...rest], true)}>
+                    ▶ Simuler (à l'arrêt)
+                  </button>
+                </div>
+                <p className="muted small">D'après ta farde du {service} : {rest.map((n) => `${formatClock(n.departure)} ${freeCourseName(n)}`).join(", ")}.</p>
+              </div>
+            ))}
             {next.length > 0 && (
               <>
                 <p className="free-actions-title">
@@ -173,7 +199,7 @@ function DepartureRow({
                   <span className="clock">{formatClock(t.departure)}</span>
                   <span>
                     {displayStopName(t.stop.name)}
-                    {t.stop.quai && <span className="muted small"> · quai {t.stop.quai}</span>}
+                    {t.stop.quai && !/quai/iu.test(displayStopName(t.stop.name)) && <span className="muted small"> · quai {t.stop.quai}</span>}
                   </span>
                 </li>
               ))}
@@ -221,6 +247,15 @@ export function FreeCourse() {
     () => (network.state === "ok" && duties.state === "ok" ? depotTripServices(duties.versions, ymd, network, REGION, feedCovers(network.source, ymd)) : new Map<string, string[]>()),
     [network, duties, ymd],
   );
+  // Each service of the binders, its courses of the day in order: "the rest of my 201".
+  const serviceSuites = useMemo(() => {
+    const out = new Map<string, FreeDeparture[]>();
+    if (depotTrips.size === 0) return out;
+    for (const d of freeDepartures(packages, ymd)) {
+      for (const service of depotTrips.get(d.trip.id) ?? []) out.set(service, [...(out.get(service) ?? []), d]);
+    }
+    return out;
+  }, [packages, ymd, depotTrips]);
   const departures = useMemo(
     () =>
       freeDepartures(packages, ymd, { fromSec, graceS: time ? 15 * 60 : 0, routeIds: route ? [route] : undefined, query }).filter(
@@ -347,9 +382,19 @@ export function FreeCourse() {
           </form>
           <h2 className="eyebrow eyebrow-plain">Ou une course au choix</h2>
           {resume && (
-            <button type="button" className="btn btn-big free-resume" onClick={() => go(resume, false)}>
-              Reprendre : {resume.map((d) => `${formatClock(d.departure)} ${freeCourseName(d)}`).join(", ")}
-            </button>
+            <div className="free-resume">
+              <button type="button" className="btn btn-big" onClick={() => go(resume, false)}>
+                Reprendre la {freeCourseName(resume[0] as FreeDeparture)} de {formatClock((resume[0] as FreeDeparture).departure)}
+              </button>
+              {resume.length > 1 && (
+                <details className="muted small">
+                  <summary>
+                    et {resume.length - 1} course{resume.length > 2 ? "s" : ""} après
+                  </summary>
+                  {resume.slice(1).map((d) => `${formatClock(d.departure)} ${freeCourseName(d)}`).join(" · ")}
+                </details>
+              )}
+            </div>
           )}
           <div className="line-picker free-lines" role="group" aria-label="Quelles courses">
             <button type="button" className="line-chip" aria-pressed={onlyDepot} onClick={() => setOnlyDepot(true)}>
@@ -393,7 +438,7 @@ export function FreeCourse() {
           ) : (
             <ul className="trips free-list">
               {departures.slice(0, SHOWN).map((d) => (
-                <DepartureRow key={d.trip.id} d={d} packages={packages} ymd={ymd} services={depotTrips.get(d.trip.id)} onGo={go} />
+                <DepartureRow key={d.trip.id} d={d} packages={packages} ymd={ymd} services={depotTrips.get(d.trip.id)} suites={serviceSuites} onGo={go} />
               ))}
             </ul>
           )}

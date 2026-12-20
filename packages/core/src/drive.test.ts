@@ -283,8 +283,8 @@ describe("projectOnLine", () => {
   });
 
   it("never jumps further ahead than the bus can have driven since the last fix", () => {
-    // The old match: hint 500 m, 2 km window, the nearer way back wins (the Banneux bug).
-    expect(projectOnLine(outAndBack, noisy, 500)?.along).toBeGreaterThan(1500);
+    // Even without a time bound, the nearest pass ahead now wins over the way back (the Banneux bug).
+    expect(projectOnLine(outAndBack, noisy, 500)?.along).toBeCloseTo(556, -1);
     // One second later the bus is at most ~100 m further: it stays on the way out.
     expect(projectOnLine(outAndBack, noisy, 500, { maxAheadM: reachAhead(1, 10) })?.along).toBeCloseTo(556, -1);
   });

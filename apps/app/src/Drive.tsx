@@ -47,7 +47,9 @@ import {
   stopLabel,
   stopsAlong,
   spokenDistance,
-  splitLine,
+  routeRevisits,
+  nextStretchEnd,
+  splitRoute,
   streetViewUrl,
   type DayLeg,
   type DriveStep,
@@ -77,6 +79,8 @@ setWorkerUrl(workerUrl);
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
 const DONE_COLOR = "#8a94a6";
+/** What comes after the next stretch (the way back on the same road): pale and dashed, under the strong blue. */
+const LATER_COLOR = "#8fb0ff";
 const START_COLOR = "#16a34a";
 const END_COLOR = "#dc2626";
 
@@ -818,10 +822,15 @@ export default function Drive({
         ?.classList.remove("maplibregl-compact-show");
       map.addSource("route-done", { type: "geojson", data: featureCollection([]) });
       map.addSource("route", { type: "geojson", data: featureCollection([]) });
+      map.addSource("route-later", { type: "geojson", data: featureCollection([]) });
       map.addSource("stops", { type: "geojson", data: featureCollection([]) });
       map.addSource("bus", { type: "geojson", data: featureCollection([]) });
       // The part already driven, grey and thin, under the part still ahead.
       map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
+      // After the next stretch: the rest of the course, pale and dashed, so that
+      // a way back over the same street never hides which way the bus goes first.
+      map.addLayer({ id: "route-later-halo", type: "line", source: "route-later", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.8 } });
+      map.addLayer({ id: "route-later", type: "line", source: "route-later", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": LATER_COLOR, "line-width": 5, "line-dasharray": [2, 1.5] } });
       map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
       map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 } });
       // Chevrons along the part ahead show which way the course runs.
@@ -1008,17 +1017,21 @@ export default function Drive({
     );
   }, [mapReady, line, lineStops, nextIdx, step]);
 
-  // The route, cut where the bus is: driven part grey, the rest blue with chevrons.
-  // Rounded to 10 m so the map is not redrawn for every small GPS move.
+  // The route, cut where the bus is: driven part grey, the next stretch blue
+  // with chevrons, up to where the course comes back over its own road; what
+  // comes after is pale and dashed. Rounded to 10 m so the map is not redrawn
+  // for every small GPS move.
   const cutAt = step?.kind === "course" && along !== null ? Math.round(along / 10) * 10 : null;
-  const parts = useMemo(() => splitLine(line, cutAt), [line, cutAt]);
+  const revisits = useMemo(() => routeRevisits(line), [line]);
+  const parts = useMemo(() => splitRoute(line, cutAt, nextStretchEnd(revisits, cutAt)), [line, cutAt, revisits]);
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) return;
     const asLine = (pts: readonly LatLon[]) =>
       featureCollection(pts.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(lonLat) } }] : []);
     (map.getSource("route-done") as GeoJSONSource | undefined)?.setData(asLine(parts.done));
-    (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.ahead));
+    (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.next));
+    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(parts.later));
   }, [mapReady, parts]);
 
   useEffect(() => {

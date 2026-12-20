@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, TriangleAlert, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -78,7 +79,9 @@ import {
   chatMoment,
 } from "@copibus/core";
 import { useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, NIGHT_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
+import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
+import { mapIsDark, useMapTheme } from "./mapTheme.ts";
+import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { useAlerts } from "./alerts.ts";
@@ -144,6 +147,8 @@ function lineBadgeImage(line: string): ImageData | null {
 
 /** Off the route this long, the driver is offered another course. */
 const LONG_OFF_MS = 60_000;
+/** How long the map may take to show before the screen says it is unavailable. */
+const MAP_WAIT_MS = 3_000;
 /** A course counts as joined late only this long after its departure (seconds). */
 const JOIN_GRACE_S = 120;
 
@@ -472,7 +477,9 @@ export default function Drive({
   // Ève does not chat in the first minutes after the screen opens.
   const [mountedAt] = useState(() => Date.now());
   const [everyStop, setEveryStop] = useState(() => readFlag(EVERY_STOP_KEY));
-  const [night, setNight] = useState(() => readFlag(NIGHT_KEY));
+  const [mapTheme, setMapTheme] = useMapTheme();
+  // Auto follows the real sun (the cabin light), even in a simulation.
+  const night = mapIsDark(mapTheme, nowMs);
   const [menu, setMenu] = useState(false);
   const prep = usePrepareDay(legs, ymd, prepareSlot);
   // Ève says when a preparation asked from the menu is over.
@@ -489,6 +496,10 @@ export default function Drive({
   const [gps, setGps] = useState<GpsState>("waiting");
   const [fix, setFix] = useState<Fix | null>(null);
   const [mapError, setMapError] = useState(false);
+  /** The map has not loaded within MAP_WAIT_MS: guidance goes on without it. */
+  const [mapSlow, setMapSlow] = useState(false);
+  /** Bumped by "Réessayer": the map is built again. */
+  const [mapTry, setMapTry] = useState(0);
   /** A stop the driver tapped on the map, for its Street View preview (step index, stop index). */
   const [picked, setPicked] = useState<{ step: number; stop: number } | null>(null);
   /** "Guider à partir d'ici": the stop the driver starts this course from (step index, stop index). */
@@ -749,7 +760,6 @@ export default function Drive({
     if (muted) hushEve();
   }, [muted]);
   useEffect(() => writeFlag(EVERY_STOP_KEY, everyStop), [everyStop]);
-  useEffect(() => writeFlag(NIGHT_KEY, night), [night]);
   // Leaving the driving screen silences the voice.
   useEffect(() => () => hushEve(), []);
   // Each step is announced once: the key, not the object, says whether it is new,
@@ -947,6 +957,10 @@ export default function Drive({
     mapRef.current = map;
     framedRef.current = -1;
     let loaded = false;
+    // No light flash and no endless spinner: past this wait the screen says the map is missing.
+    const slowTimer = window.setTimeout(() => {
+      if (!loaded) setMapSlow(true);
+    }, MAP_WAIT_MS);
     // Log only the error kind: the message can hold a tile URL, which reveals the position.
     // Before the first load the style itself failed (offline, server down): say the map is unavailable.
     // Later errors are a missing tile here and there, which the map survives.
@@ -956,7 +970,9 @@ export default function Drive({
     });
     map.on("load", () => {
       loaded = true;
+      window.clearTimeout(slowTimer);
       setMapError(false);
+      setMapSlow(false);
       // MapLibre opens the compact attribution expanded; fold it to its (i) button so it does not cover the map.
       map
         .getContainer()
@@ -1047,11 +1063,12 @@ export default function Drive({
       if (typeof i === "number") setPicked({ step: ctxRef.current.idx, stop: i });
     });
     return () => {
+      window.clearTimeout(slowTimer);
       mapRef.current = null;
       setMapReady(false);
       map.remove();
     };
-  }, [night]);
+  }, [night, mapTry]);
 
   // Route and stops of the current step; the camera frames them when there is no bus to follow.
   const line = useMemo((): readonly LatLon[] => {
@@ -1328,7 +1345,8 @@ export default function Drive({
     }
   };
 
-  return (
+  // Rendered on the body: an animated card around the caller must never trap this full-screen view.
+  return createPortal(
     <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
       <header className={`drive-top tone-${mode.tone}`}>
         <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le mode conduite et revenir à l'accueil">
@@ -1341,7 +1359,8 @@ export default function Drive({
           </span>
         ) : (
           <span className="drive-badge drive-badge-empty" aria-hidden="true">
-            {step.kind === "end" ? "■" : "…"}
+            {/* An icon, not "…": three dots read as a menu button (test of 2026-12-20). */}
+            {step.kind === "end" ? <Flag className="ico" /> : step.kind === "depot" ? <Warehouse className="ico" /> : <Route className="ico" />}
           </span>
         )}
         <div className="drive-head">
@@ -1361,8 +1380,32 @@ export default function Drive({
       </header>
 
       <div className="drive-map">
-        <div ref={mapBox} className="drive-map-canvas" />
-        {mapError && <p className="drive-map-msg">Carte indisponible sur ce téléphone. Les arrêts et les heures restent affichés.</p>}
+        <div ref={mapBox} className={`drive-map-canvas${mapReady ? "" : " is-loading"}`} />
+        {!mapReady &&
+          (mapError || mapSlow ? (
+            <div className="drive-map-cover" role="status">
+              <p className="drive-map-cover-title">
+                <MapPinOff className="ico" aria-hidden="true" /> Carte indisponible · Guidage actif
+              </p>
+              <p className="drive-map-cover-help">Les arrêts, les heures et la voix continuent.</p>
+              <button
+                type="button"
+                className="btn drive-map-retry"
+                onClick={() => {
+                  setMapError(false);
+                  setMapSlow(false);
+                  setMapTry((n) => n + 1);
+                }}
+              >
+                <RotateCw className="ico" aria-hidden="true" /> Réessayer
+              </button>
+            </div>
+          ) : (
+            <div className="drive-map-cover" role="status">
+              <p className="drive-map-cover-title">Chargement du tracé…</p>
+              {badge && <p className="drive-map-cover-help">Ligne {badge.shortName} · {destination}</p>}
+            </div>
+          ))}
         {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
         {joining && firstStopOfLeg && (
           <p className="drive-off drive-joining">
@@ -1435,7 +1478,9 @@ export default function Drive({
           <>
             <p className="drive-label">{nextIdx === step.leg.stops.length - 1 ? "Terminus" : nextIdx === 0 ? "Premier arrêt" : "Prochain arrêt"}</p>
             <p className="drive-stop">{stopLabel(nextStop.stop)}</p>
-            <p className="drive-time clock">
+            {/* Orange only when the bus is really off its time (test of 2026-12-20: orange while "À l'heure"). */}
+            <p className={`drive-time clock${livePunct && livePunct.kind !== "on-time" ? " is-off" : ""}`}>
+              {livePunct && livePunct.kind !== "on-time" && <Clock className="ico drive-time-ico" aria-label={punctualityLabel(livePunct)} />}
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
               {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
             </p>
@@ -1540,6 +1585,7 @@ export default function Drive({
           type="button"
           className="drive-btn"
           aria-pressed={muted}
+          aria-label={muted ? "Voix coupée. Toucher pour remettre la voix" : "Son actif. Toucher pour couper la voix"}
           onClick={() => {
             if (!muted) {
               setMuted(true);
@@ -1552,8 +1598,9 @@ export default function Drive({
             say("Je reprends.");
           }}
         >
-          <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>
-          {muted ? "Voix coupée" : "Silence"}
+          {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}
+          {muted ? <VolumeX className="drive-ico" aria-hidden="true" /> : <Volume2 className="drive-ico" aria-hidden="true" />}
+          {muted ? "Muet" : "Son actif"}
         </button>
       </nav>
 
@@ -1593,9 +1640,10 @@ export default function Drive({
           <button type="button" role="menuitemcheckbox" aria-checked={everyStop} className="btn btn-ghost" onClick={() => { setMenu(false); setEveryStop((v) => !v); }}>
             {everyStop ? "Annoncer seulement l'essentiel" : "Annoncer chaque arrêt"}
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={night} className="btn btn-ghost" onClick={() => { setMenu(false); setNight((v) => !v); }}>
-            {night ? "Carte claire (jour)" : "Carte sombre (nuit)"}
-          </button>
+          <div className="drive-menu-group" role="group" aria-label="Carte">
+            <p className="drive-menu-label">Carte</p>
+            <MapThemeChoice value={mapTheme} onChange={(t) => { setMenu(false); setMapTheme(t); }} />
+          </div>
           <button type="button" role="menuitem" className="btn btn-ghost" disabled={manual === null} onClick={() => { setMenu(false); setManual(null); setFollow(true); }}>
             Suivre l'heure
           </button>
@@ -1621,6 +1669,7 @@ export default function Drive({
           </button>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

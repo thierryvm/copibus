@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 
 /** Remembered on the phone: whether every stop is announced, not only the terminus. */
 export const EVERY_STOP_KEY = "copibus.drive.everyStop";
-/** Remembered on the phone: the darker night map while driving. */
-export const NIGHT_KEY = "copibus.drive.night";
 /** Remembered on the phone: prepare the day for offline driving as soon as it is opened with network. */
 export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 

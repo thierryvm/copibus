@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Play } from "lucide-react";
 import {
   busFollowing,
   displayStopName,
@@ -373,7 +374,7 @@ export function FreeCourse() {
                   setSim({ ymd: codeOther.ymd, legs: codeOther.legs, name: `véhicule ${codeOther.code}` });
                 }}
               >
-                ▶ Voir le {codeOther.code} en simulation ({dayLabel.format(ymdToDate(codeOther.ymd))})
+                <Play className="ico" aria-hidden="true" /> Voir le {codeOther.code} en simulation ({dayLabel.format(ymdToDate(codeOther.ymd))})
               </button>
             )}
             <p className="muted small">Pour aujourd'hui seulement : ton planning et ton service prévu ne changent pas.</p>

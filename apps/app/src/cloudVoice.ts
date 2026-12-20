@@ -282,18 +282,28 @@ async function playNext(): Promise<void> {
     clearTimeout(stuck);
     el.onended = null;
     el.onerror = null;
+    el.onpause = null;
     el.onloadedmetadata = null;
-    releaseUrl();
     if (!ok) {
+      // Silence the element first: the phone's voice must never talk over it.
+      el.pause();
+      releaseUrl();
       failOver(item);
       return;
     }
+    releaseUrl();
     current = null;
     item.onDone();
     void playNext();
   };
   el.onended = () => finish(true);
   el.onerror = () => finish(false);
+  // iOS pauses the element on its own when something else takes the sound (a
+  // call, Siri, a notification, another app): before, the line stayed cut until
+  // the watchdog, seconds later. A natural end also pauses, just before "ended".
+  el.onpause = () => {
+    if (started) finish(playedToEnd());
+  };
   el.onloadedmetadata = () => {
     const seconds = Number(el.duration);
     if (Number.isFinite(seconds) && seconds > 0) watch((seconds * 1000) / (el.playbackRate || 1) + STUCK_MARGIN_MS);
@@ -339,6 +349,7 @@ export function hushCloud(): void {
   if (audio) {
     audio.onended = null;
     audio.onerror = null;
+    audio.onpause = null;
     audio.pause();
     audio.removeAttribute("src");
   }

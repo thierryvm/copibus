@@ -18,6 +18,25 @@ export interface TypedHours {
   readonly duty: string | null;
 }
 
+/**
+ * A duration as the driver may type it on a normal keyboard: "7:53", "7h53",
+ * "7.53", "753" or "0753" all give "07:53" (Thierry, 2026-12-20: the iPhone
+ * number pad has no colon). The wheel of a time field already gives "07:53".
+ * Null when it cannot be read.
+ */
+export function normalizeDuration(text: string): string | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, "");
+  if (t === "") return null;
+  const split = /^(\d{1,2})[:h.,](\d{2})$/.exec(t);
+  const packed = /^(\d{1,2})(\d{2})$/.exec(t);
+  const m = split ?? packed;
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (min > 59 || h > 24 || (h === 24 && min > 0)) return null;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
 export function readTypedHours(ymd: string): TypedHours | null {
   const raw = readStorage(HOURS_KEY_PREFIX + ymd);
   if (raw === null) return null;
@@ -35,8 +54,8 @@ export function readTypedHours(ymd: string): TypedHours | null {
 /** Saves TTE (and TD when given) for a day; null clears it. False when refused or unreadable. */
 export function saveTypedHours(ymd: string, hours: { work: string; duty: string } | null): boolean {
   if (hours === null) return writeStorage(HOURS_KEY_PREFIX + ymd, null);
-  const work = durationMinutes(hours.work);
-  const duty = hours.duty.trim() === "" ? null : durationMinutes(hours.duty);
+  const work = durationMinutes(normalizeDuration(hours.work));
+  const duty = hours.duty.trim() === "" ? null : durationMinutes(normalizeDuration(hours.duty));
   if (work === null || (hours.duty.trim() !== "" && duty === null) || (duty !== null && duty < work)) return false;
   const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   return writeStorage(HOURS_KEY_PREFIX + ymd, JSON.stringify({ work: hhmm(work), ...(duty === null ? {} : { duty: hhmm(duty) }) }));

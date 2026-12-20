@@ -1,3 +1,4 @@
+import { PastePlanningLink } from "./Week.tsx";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, CalendarDays, Check, FileText, PenLine, Smartphone, X } from "lucide-react";
 import {
@@ -430,6 +431,7 @@ export default function Scanner() {
               <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
                 <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
               </button>
+              <PastePlanningLink today={toServiceDate(new Date())} />
             </div>
           ) : mode === "farde" ? (
             <div className="card scan-howto">

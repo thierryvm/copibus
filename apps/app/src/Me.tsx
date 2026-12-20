@@ -564,10 +564,13 @@ export function Me() {
       )}
       <GuideCard />
       <nav className="me-links" aria-label="Compte et données personnelles">
-        <a className="card me-link" href="#/account">
-          <span className="toggle-label">Mon compte</span>
-          <span className="toggle-help">{accountsEnabled ? "Connexion, passkey, double authentification, profil" : "Bientôt : retrouver tes données sur un autre téléphone"}</span>
-        </a>
+        {/* Hidden until accounts are switched on: a "coming soon" screen hurts trust (test of 2026-12-20). */}
+        {accountsEnabled && (
+          <a className="card me-link" href="#/account">
+            <span className="toggle-label">Mon compte</span>
+            <span className="toggle-help">Connexion, passkey, double authentification, profil</span>
+          </a>
+        )}
         <a className="card me-link" href="#/vault">
           <span className="toggle-label">Mon coffre</span>
           <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>

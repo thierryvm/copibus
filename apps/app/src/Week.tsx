@@ -8,16 +8,12 @@ import {
   toServiceDate,
   type DutyVersion,
 } from "@copibus/core";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Camera, PenLine } from "lucide-react";
-import { parseWeekScreens, type WeekScreenDay } from "@copibus/core";
-import { OcrEngineError, readPictures, type OcrProgress } from "./ocr.ts";
-import { failureMessage } from "./ocrMessages.ts";
-import { PlanEditor, planRows } from "./PlanEditor.tsx";
+import { useMemo, useState } from "react";
+import { Camera } from "lucide-react";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
 import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
-import { importPlanningDays, importPlanningText, planHours, planningSavedText, readPlanDay, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
+import { importPlanningText, planHours, planningSavedText, readPlanDay, rememberImportedLast, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -100,65 +96,22 @@ const NOTES: Record<DayStatus, string> = {
   loading: "Chargement du calendrier TEC…",
 };
 
-type ShotStep =
-  | { name: "idle" }
-  | { name: "reading"; progress: OcrProgress | null }
-  | { name: "review"; days: WeekScreenDay[] }
-  | { name: "manual" }
-  | { name: "failed"; engine?: OcrEngineError["reason"]; picture?: number; total?: number }
-  | { name: "done"; result: PlanningImport };
-
 /**
- * The main way to give Copibus the week: a screenshot of the Keolis "Mon
- * planning" list, read on the phone (nothing leaves it), checked by the
- * driver, then saved with its history. A link stays possible below.
+ * A planning sent as a link, pasted by hand: on an iPhone the home-screen app
+ * does not share Safari's storage, so the link opened from a chat never
+ * reaches it. Lives in the Scanner, next to the screenshot import.
  */
-function PlanningUpdate({ today, onSaved, startOpen }: { readonly today: string; readonly onSaved: (last: string) => void; readonly startOpen: boolean }) {
-  const [step, setStep] = useState<ShotStep>({ name: "idle" });
-  // The how-to is for an empty week; once the planning is in, it waits behind one button.
-  const [open, setOpen] = useState(startOpen);
+export function PastePlanningLink({ today, onSaved }: { readonly today: string; readonly onSaved?: (last: string) => void }) {
   const [text, setText] = useState("");
   const [linkResult, setLinkResult] = useState<PlanningImport | "clipboard" | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  async function pick(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])].filter((f) => f.type.startsWith("image/") && f.size <= 15 * 1024 * 1024).slice(0, 4);
-    event.target.value = "";
-    if (files.length === 0) return;
-    files.sort((a, b) => a.lastModified - b.lastModified);
-    abortRef.current?.abort();
-    const abort = new AbortController();
-    abortRef.current = abort;
-    setStep({ name: "reading", progress: null });
-    try {
-      const texts = await readPictures(files, (progress) => setStep({ name: "reading", progress }), abort.signal);
-      if (abort.signal.aborted) return;
-      // Only the days are kept, never the picture's text.
-      const days = parseWeekScreens(texts, today);
-      setStep(days.length > 0 ? { name: "review", days } : { name: "failed" });
-    } catch (error) {
-      if (abort.signal.aborted) return;
-      console.error(error);
-      // The engine's own failures say what happened; "no day recognised" is only for a picture read to the end.
-      setStep(
-        error instanceof OcrEngineError
-          ? { name: "failed", engine: error.reason, total: files.length, ...(error.picture === undefined ? {} : { picture: error.picture }) }
-          : { name: "failed" },
-      );
-    }
-  }
-
-  function save(days: WeekScreenDay[]) {
-    const result = importPlanningDays(days, today);
-    setStep({ name: "done", result });
-    if (result.last) onSaved(result.last);
-  }
 
   const saveLink = (value: string) => {
     const got = importPlanningText(value, today);
     setLinkResult(got);
-    if (got.last) onSaved(got.last);
+    if (got.last) {
+      rememberImportedLast(got.last);
+      onSaved?.(got.last);
+    }
   };
   const fromClipboard = async () => {
     try {
@@ -170,85 +123,45 @@ function PlanningUpdate({ today, onSaved, startOpen }: { readonly today: string;
     }
   };
 
-  if (!open) {
-    return (
-      <button type="button" className="card plan-update-open" onClick={() => setOpen(true)}>
-        <span className="plan-update-open-title"><Camera className="ico" aria-hidden="true" /> Mettre à jour mon planning</span>
-        <span className="muted small">Une capture de « Mon planning » suffit</span>
-      </button>
-    );
-  }
-
   return (
-    <section className="card plan-update" aria-label="Mettre à jour mon planning">
-      <h2 className="plan-update-title">Mettre à jour mon planning</h2>
-      {(step.name === "idle" || step.name === "failed" || step.name === "done") && (
-        <>
-          <ol className="plan-steps small">
-            <li>Dans l'appli Keolis, ouvre « Mon planning » (la liste des jours).</li>
-            <li>Fais une capture d'écran (si la semaine ne tient pas, fais-en deux en faisant défiler).</li>
-            <li>Appuie ci-dessous et choisis la ou les captures.</li>
-          </ol>
-          <label className="btn btn-big btn-file plan-pick">
-            <Camera className="ico" aria-hidden="true" /> Choisir la capture de Mon planning
-            <input type="file" accept="image/*" multiple onChange={(e) => void pick(e)} />
-          </label>
-          <p className="muted small">La capture est lue sur ce téléphone : rien n'est envoyé. Tu pourras corriger chaque jour avant d'enregistrer.</p>
-          <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "manual" })}>
-            <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
-          </button>
-        </>
-      )}
-      {step.name === "reading" && (
-        <p role="status">
-          {step.progress?.phase === "reading" ? `Lecture de la capture ${Math.min(step.progress.done + 1, step.progress.total)} sur ${step.progress.total}…` : "Préparation de la lecture (la première fois, ça prend un peu)…"}
+    <details className="paste-plan">
+      <summary className="small">On m'a envoyé un lien de planning</summary>
+      <button type="button" className="btn" onClick={() => void fromClipboard()}>
+        Coller le lien copié
+      </button>
+      <label className="small">
+        Ou colle-le à la main :
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="…#/week?planning=…" />
+      </label>
+      <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => saveLink(text)}>
+        Enregistrer
+      </button>
+      {linkResult !== null && (
+        <p role="status" className={linkResult !== "clipboard" && linkResult.saved > 0 ? "" : "alert-text"}>
+          {linkResult === "clipboard" ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case." : planningSavedText(linkResult)}
+          {linkResult !== "clipboard" && linkResult.saved > 0 && (
+            <>
+              {" "}
+              <a href="#/week">Voir ma semaine</a>
+            </>
+          )}
         </p>
       )}
-      {step.name === "failed" && (
-        <p role="status" className="alert-text">
-          {failureMessage(step, "week")}
-        </p>
-      )}
-      {step.name === "review" && (
-        <PlanEditor
-          initial={planRows(step.days, today)}
-          intro="Vérifie et corrige si besoin avant d'enregistrer :"
-          onSave={save}
-          onCancel={() => setStep({ name: "idle" })}
-        />
-      )}
-      {step.name === "manual" && (
-        <PlanEditor
-          initial={planRows([], today)}
-          intro="Pour chaque jour, choisis Service (numéro et heures de Mon planning) ou Repos / congé. Copibus choisit tout seul la bonne feuille."
-          onSave={save}
-          onCancel={() => setStep({ name: "idle" })}
-        />
-      )}
-      {step.name === "done" && (
-        <p role="status" className={step.result.saved > 0 ? "" : "alert-text"}>
-          {planningSavedText(step.result)}
-        </p>
-      )}
-      <details className="paste-plan">
-        <summary className="small">On m'a envoyé un lien de planning</summary>
-        <button type="button" className="btn" onClick={() => void fromClipboard()}>
-          Coller le lien copié
-        </button>
-        <label className="small">
-          Ou colle-le à la main :
-          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="…#/week?planning=…" />
-        </label>
-        <button type="button" className="btn" disabled={text.trim() === ""} onClick={() => saveLink(text)}>
-          Enregistrer
-        </button>
-        {linkResult !== null && (
-          <p role="status" className={linkResult !== "clipboard" && linkResult.saved > 0 ? "" : "alert-text"}>
-            {linkResult === "clipboard" ? "Le téléphone n'a pas donné le presse-papiers : colle le lien dans la case." : planningSavedText(linkResult)}
-          </p>
-        )}
-      </details>
-    </section>
+    </details>
+  );
+}
+
+/**
+ * The week is only the grid: loading it is the Scanner's job (test of
+ * 2026-12-20: the same import blocks sat in both screens). One button leads
+ * there; it is the big call to action while the week is still empty.
+ */
+function PlanningLink({ empty }: { readonly empty: boolean }) {
+  return (
+    <a className={`card plan-update-open${empty ? " is-empty" : ""}`} href="#/scan">
+      <span className="plan-update-open-title"><Camera className="ico" aria-hidden="true" /> {empty ? "Charger mon planning" : "Mettre à jour mon planning"}</span>
+      <span className="muted small">Une capture de « Mon planning » dans le Scanner, ou la saisie à la main</span>
+    </a>
   );
 }
 
@@ -367,7 +280,7 @@ export function Week() {
       <p className="muted small week-help">
         Touche un jour pour lui donner un service. Copibus choisit seul la bonne version (jour, période scolaire), ou te dit qu'elle manque.
       </p>
-      <PlanningUpdate today={toServiceDate(now)} startOpen={!planned} onSaved={(last) => setOffset(weeksBetween(today, last))} />
+      <PlanningLink empty={!planned} />
       <DiscoverLink />
       {network.state === "ok" && (
         <p className="muted week-source">

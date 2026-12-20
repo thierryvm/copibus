@@ -10,6 +10,7 @@ import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 import { isAuthReturn } from "./authClient.ts";
+import { importPlanningFromUrl, todayForImport } from "./planning.ts";
 
 type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "course" | "account" | "vault" | "privacy";
 
@@ -74,10 +75,17 @@ function Icon({ d }: { d: string }) {
 
 export function App() {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Bumped when a planning link arrives while the app runs: the week opens afresh on it.
+  const [weekKey, setWeekKey] = useState(0);
   const online = useOnline();
 
   useEffect(() => {
     const onHash = () => {
+      // A planning link opened while Copibus is already running (test of 2026-12-20: it was ignored until a reload).
+      if (window.location.hash.includes("planning=")) {
+        importPlanningFromUrl(todayForImport());
+        setWeekKey((n) => n + 1);
+      }
       const id = window.location.hash.replace("#/", "").split("?")[0] ?? null;
       setTab(isTab(id) ? id : "today");
     };
@@ -98,7 +106,7 @@ export function App() {
         {/* Keyed by tab: a crash on one screen must not lock the driver out of the others. */}
         <ErrorBoundary key={tab}>
           {tab === "today" && <Today />}
-          {tab === "week" && <Week />}
+          {tab === "week" && <Week key={weekKey} />}
           {tab === "lines" && <Lines />}
           {tab === "discover" && <Discover />}
           {tab === "course" && <FreeCourse />}

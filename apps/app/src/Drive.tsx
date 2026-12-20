@@ -1353,9 +1353,8 @@ export default function Drive({
         </div>
         <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
           {sim ? (
-            <button type="button" className="drive-speed" onClick={changeSpeed} aria-label={sim.speed === 0 ? "Simulation en pause. Toucher pour reprendre plus vite" : `Simulation ${sim.speed} fois plus vite. Toucher pour changer la vitesse`}>
-              {sim.speed === 0 ? "Pause" : `Simulation ×${sim.speed}`}
-            </button>
+            // Speed and pause live in the simulation bar below: here only the mode (test of 2026-12-20: shown twice).
+            <span className="drive-speed">{sim.speed === 0 ? "Simulation en pause" : "Simulation"}</span>
           ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
           <span className="clock">{formatClock(wallClock(nowSec))}</span>
         </span>
@@ -1560,12 +1559,10 @@ export default function Drive({
 
       {menu && (
         <div className="drive-menu" role="menu">
-          <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); if (sim) stopSim(); else startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
-            {sim ? "Arrêter la simulation" : "Simuler cette étape (à l'arrêt)"}
-          </button>
-          {sim && (
-            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); togglePause(); }}>
-              {sim.speed === 0 ? "Reprendre la simulation" : "Mettre la simulation en pause"}
+          {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
+          {!sim && (
+            <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
+              Simuler cette étape (à l'arrêt)
             </button>
           )}
           {sim && (

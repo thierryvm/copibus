@@ -197,8 +197,9 @@ function silentWav(): Blob {
  * Called inside a tap: iOS only lets an audio element play later on its own
  * once it has played during a gesture, so it plays a short silence now.
  */
-export function unlockCloudAudio(): void {
-  if (unlocked || !canPlay(Date.now())) return;
+export function unlockCloudAudio(force = false): void {
+  if (force) unlocked = false;
+  if (unlocked || !canPlay(Date.now(), false)) return;
   unlocked = true;
   const el = element();
   if (current) return; // already playing, so already allowed

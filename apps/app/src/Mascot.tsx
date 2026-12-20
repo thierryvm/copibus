@@ -179,6 +179,19 @@ export function unlockPhoneVoice(synth: SpeechSynthesis | undefined): void {
   synth.speak(u);
 }
 
+/**
+ * Called inside a tap that gives Ève her voice back (Silence off, simulation
+ * resumed). After a cut, iOS could leave both voices locked or the speech
+ * engine paused, and she never spoke again (2026-12-20): unlock both afresh.
+ */
+export function wakeEve(): void {
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  synth?.resume();
+  unlockCloudAudio(true);
+  phoneVoiceUnlocked = false;
+  unlockPhoneVoice(synth);
+}
+
 /** Silences Ève at once, whichever voice is speaking. */
 export function hushEve(): void {
   hushCloud();

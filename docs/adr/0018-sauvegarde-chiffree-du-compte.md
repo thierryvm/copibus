@@ -18,10 +18,19 @@ Sur iPhone, une PWA installée a son propre stockage : supprimer l'icône efface
 6. **Déclenchement** : au lancement (après 4 s), toutes les 2 minutes écran allumé, et quand l'app part en arrière-plan. Écran « Mon compte › Sauvegarde » : activer (phrase du coffre), retrouver (après réinstallation), sauvegarder maintenant, arrêter (efface la copie du compte).
 7. **`navigator.storage.persist()`** demandé au démarrage : le navigateur évite de purger le stockage en cas de manque de place. Ça ne protège pas d'une suppression de l'icône : la sauvegarde du compte est le vrai filet.
 
+## Révision du 2026-12-21 (soir, après l'audit)
+
+1. **Le coffre peut changer.** Effacer puis recréer le coffre (ou garder celui du téléphone quand il y en a deux) laissait la sauvegarde fermée par l'ancien : elle semblait active, mais devenait illisible après une réinstallation. La ligne porte maintenant l'identifiant (aléatoire) du coffre qui l'ouvre. À chaque ouverture du coffre, Copibus contrôle qu'il rouvre la sauvegarde ; sinon il la referme avec une nouvelle clé, une fois le coffre bien copié dans le compte. La carte dit « à vérifier » ou « à réparer » tant que ce n'est pas sûr, et « Moi » le signale.
+2. **Services scannés : une entrée par version** (`backupDuties.ts`) au lieu d'un seul bloc. Un scan sur un nouveau téléphone s'ajoute aux autres. Deux scans de la même feuille : le plus récent reste, l'autre part dans l'historique.
+3. **Les suppressions suivent** : une clé effacée laisse une marque datée. Garde-fous : aucune marque pendant « Retrouver », ni si tout le stockage a disparu d'un coup, ni avec le suivi d'un autre compte ; un fichier de services abîmé n'est pas pris pour une suppression.
+4. **Format 2.** Les copies au format 1 sont lues et converties. Une ancienne version de l'app refuse le format 2 au lieu de l'écraser.
+
 ## Limites et risque résiduel
 
+- Pas de copie précédente côté serveur : une suppression confirmée est définitive.
+- Tant que le coffre n'a pas été recréé après un effacement, la sauvegarde n'est rouvrable que depuis ce téléphone (dit avant d'effacer et sur la carte).
+
 - Il faut un **compte** et un **coffre** (sa phrase protège aussi la sauvegarde). Phrase et code de secours perdus : sauvegarde illisible, par construction.
-- Les **suppressions** ne se propagent pas (une clé effacée sur un téléphone peut revenir depuis l'autre). Acceptable pour des réglages ; à revoir si on sauvegarde des listes.
 - Les écrans déjà ouverts ne se rafraîchissent pas seuls après une récupération : bouton « Recharger Copibus ».
 - Deux téléphones avec des horloges très décalées peuvent départager une clé du mauvais côté.
 - Quelqu'un qui tient le téléphone **déverrouillé** avec l'app ouverte peut déclencher une synchronisation, pas lire le coffre.
@@ -29,5 +38,6 @@ Sur iPhone, une PWA installée a son propre stockage : supprimer l'icône efface
 
 ## Tests
 
+- `backupSync.test.ts` : coffre recréé, scan avant « Retrouver », suppressions sur deux téléphones, ancien format, stockage perdu, autre compte.
 - 8 tests unitaires (`backup.test.ts`) : liste blanche, horodatage, fusion, restauration sur téléphone vide, chiffrement (rien de lisible dans la ligne, mauvaise clé et bloc échangé refusés).
 - `supabase/tests/backups_rls.test.sql` : 10 contrôles (propre ligne, refus pour autrui, objet JSON seulement, aal1/aal2, `anon` sans accès), rejoués sur un PostgreSQL 16 local avec les deux migrations ; non rejoués sur la pile Supabase complète ni sur le projet cloud (en pause).

@@ -11,12 +11,15 @@ import { MAX_SNAPSHOT_BYTES, gunzip, gzip, type Snapshot } from "./backupSnapsho
  * - The snapshot is gzipped, then sealed; both parts are bound to their role by AES-GCM additional data.
  */
 
-export const BACKUP_VERSION = 1;
+/** 2: erased keys and one entry per scanned version. A build that only knows 1 refuses it instead of losing them. */
+export const BACKUP_VERSION = 2;
 
 const AAD = { key: "copibus-backup-v1:key", data: "copibus-backup-v1:data" } as const;
 
 export interface BackupBlob {
-  v: typeof BACKUP_VERSION;
+  v: 1 | typeof BACKUP_VERSION;
+  /** Id of the vault that wrapped the key (random, says nothing of its content); absent in older rows. */
+  vaultId?: string;
   wrapped: Sealed;
   data: Sealed;
 }
@@ -50,7 +53,7 @@ export async function openSnapshot(key: CryptoKey, box: Sealed): Promise<Snapsho
   const out: Snapshot = {};
   for (const [k, e] of Object.entries(parsed as Record<string, unknown>)) {
     const o = e as { v?: unknown; t?: unknown } | null;
-    if (typeof o?.v === "string" && typeof o.t === "number") out[k] = { v: o.v, t: o.t };
+    if ((typeof o?.v === "string" || o?.v === null) && typeof o.t === "number") out[k] = { v: o.v, t: o.t };
   }
   return out;
 }
@@ -61,6 +64,7 @@ export function parseBackupBlob(x: unknown): BackupBlob | null {
   const o = x as Record<string, unknown>;
   const wrapped = parseSealed(o.wrapped);
   const data = parseSealed(o.data);
-  return o.v === BACKUP_VERSION && wrapped && data ? { v: BACKUP_VERSION, wrapped, data } : null;
+  if ((o.v !== 1 && o.v !== BACKUP_VERSION) || !wrapped || !data) return null;
+  return { v: o.v, wrapped, data, ...(typeof o.vaultId === "string" ? { vaultId: o.vaultId } : {}) };
 }
 

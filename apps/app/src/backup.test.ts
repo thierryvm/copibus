@@ -26,6 +26,9 @@ class MemStore {
   setItem(k: string, v: string) {
     this.m.set(k, v);
   }
+  removeItem(k: string) {
+    this.m.delete(k);
+  }
 }
 
 describe("what the backup keeps", () => {
@@ -113,7 +116,7 @@ describe("backup encryption", () => {
 
   it("refuses a blob of the wrong shape", () => {
     expect(parseBackupBlob(null)).toBeNull();
-    expect(parseBackupBlob({ v: 2, wrapped: { iv: "a", ct: "b" }, data: { iv: "a", ct: "b" } })).toBeNull();
+    expect(parseBackupBlob({ v: 3, wrapped: { iv: "a", ct: "b" }, data: { iv: "a", ct: "b" } })).toBeNull();
     expect(parseBackupBlob({ v: 1, wrapped: {}, data: {} })).toBeNull();
   });
 });

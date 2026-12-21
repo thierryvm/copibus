@@ -29,6 +29,9 @@ import {
 } from "./data.ts";
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 import { accountsEnabled } from "./authClient.ts";
+import { backupNeedsCare } from "./backup.ts";
+import { readMeta } from "./backupSnapshot.ts";
+import { useConfirm } from "./Confirm.tsx";
 
 export function ImportCard({
   duties,
@@ -45,6 +48,16 @@ export function ImportCard({
   onChange: (raw: string | null) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [ask, sheet] = useConfirm();
+
+  async function reset() {
+    const yes = await ask({
+      title: "Effacer tes services scannés ?",
+      text: "Toutes les feuilles que tu as scannées ou importées partent de ce téléphone et de ta sauvegarde. Seuls les services préchargés restent.",
+      ok: "Effacer mes services",
+    });
+    if (yes) onChange(null);
+  }
 
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -58,6 +71,7 @@ export function ImportCard({
       const text = await file.text();
       parseDutyFile(JSON.parse(text));
       setError(null);
+      if (imported && !(await ask({ title: "Remplacer tes services ?", text: "Les feuilles que tu as scannées ou importées sont remplacées par ce fichier, ici et dans ta sauvegarde.", ok: "Remplacer" }))) return;
       onChange(text);
     } catch {
       setError("Ce fichier n'est pas un fichier de services Copibus valide. Rien n'a été importé.");
@@ -66,6 +80,7 @@ export function ImportCard({
 
   return (
     <div className="card duty-import">
+      {sheet}
       {duties.state === "ok" && imported && (
         <p>
           {standalone
@@ -93,7 +108,7 @@ export function ImportCard({
           <input type="file" accept="application/json,.json" onChange={onFile} />
         </label>
         {imported && (
-          <button type="button" className="btn btn-ghost" onClick={() => onChange(null)}>
+          <button type="button" className="btn btn-ghost" onClick={() => void reset()}>
             Revenir aux services préchargés
           </button>
         )}
@@ -576,7 +591,11 @@ export function Me() {
         {accountsEnabled && (
           <a className="card me-link" href="#/account">
             <span className="toggle-label">Mon compte</span>
-            <span className="toggle-help">Connexion, passkey, double authentification, profil</span>
+            {backupNeedsCare(readMeta(window.localStorage)) ? (
+              <span className="toggle-help warn-text">Ta sauvegarde a besoin de toi : touche ici</span>
+            ) : (
+              <span className="toggle-help">Connexion, passkey, double authentification, profil</span>
+            )}
           </a>
         )}
         <a className="card me-link" href="#/vault">

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Pencil } from "lucide-react";
 import { FILMS, courseFront, findFilm, type DutyEntry } from "@copibus/core";
+import { useConfirm } from "./Confirm.tsx";
 import { type Correction, saveCorrection } from "./corrections.ts";
 
 /** Films of the course's own line, for the suggestion list. */
@@ -21,6 +22,7 @@ export function FixPanel({ versionId, index, sheet, fix }: { versionId: string; 
   const [platform, setPlatform] = useState(fix?.platform ?? "");
   const [note, setNote] = useState(fix?.note ?? "");
   const [failed, setFailed] = useState(false);
+  const [ask, confirmSheet] = useConfirm();
   const id = useId();
   const isCourse = sheet.kind === "COM";
   const sheetFront = isCourse ? courseFront(sheet) : null;
@@ -38,13 +40,15 @@ export function FixPanel({ versionId, index, sheet, fix }: { versionId: string; 
     setFailed(!ok);
     if (ok) setEditing(false);
   };
-  const undo = () => {
+  const undo = async () => {
+    if (!(await ask({ title: "Effacer ta correction ?", text: "Girouette, quai et note que tu as ajoutés sont effacés. Ève reprend ce que dit la feuille.", ok: "Effacer" }))) return;
     setFailed(!saveCorrection(versionId, index, sheet.start, null));
     setEditing(false);
   };
 
   return (
     <div className="fix">
+      {confirmSheet}
       {fix && !editing && (
         <div className="fix-card" role="note">
           <p className="fix-title"><Pencil className="ico" aria-hidden="true" /> Corrigé par toi</p>
@@ -108,7 +112,7 @@ export function FixPanel({ versionId, index, sheet, fix }: { versionId: string; 
             </button>
           </div>
           {fix && (
-            <button type="button" className="btn btn-ghost fix-undo" onClick={undo}>
+            <button type="button" className="btn btn-ghost fix-undo" onClick={() => void undo()}>
               Annuler ma correction (revenir à la feuille)
             </button>
           )}

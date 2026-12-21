@@ -35,12 +35,16 @@ function Field({ label, children, help }: { label: string; children: ReactNode; 
 }
 
 function PasswordInput({ value, onChange, autoComplete, label = "Mot de passe" }: { value: string; onChange: (v: string) => void; autoComplete: string; label?: string }) {
+  // `name` and `id` are what password managers (Dashlane, iCloud Keychain…) key on to offer saving the login.
+  const kind = autoComplete === "new-password" ? "new-password" : "current-password";
   const [shown, setShown] = useState(false);
   return (
     <Field label={label}>
       <span className="field-row">
         <input
           type={shown ? "text" : "password"}
+          name={kind === "new-password" ? "new-password" : "password"}
+          id={kind}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           autoComplete={autoComplete}
@@ -93,6 +97,8 @@ function SignedOut() {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "ok" | "info"; text: string } | null>(null);
+  /** Sign-up done, e-mail to confirm: the form goes away, which password managers read as "submitted". */
+  const [confirmMail, setConfirmMail] = useState(false);
 
   async function run(task: (sb: SupabaseClient) => Promise<void>) {
     setBusy(true);
@@ -144,11 +150,22 @@ function SignedOut() {
           options: { emailRedirectTo: returnUrl(), data: { privacy_version: PRIVACY_VERSION } },
         });
         if (error) throw error;
-        setPassword("");
-        if (!data.session) setMsg({ tone: "ok", text: "Presque fini : ouvre l'e-mail de Copibus et touche le lien pour confirmer ton adresse." });
+        // The password is NOT cleared here: unmounting the form lets the manager still read it and offer to save it.
+        if (!data.session) setConfirmMail(true);
       });
     }
   }
+
+  if (confirmMail)
+    return (
+      <div className="card me-card">
+        <Msg tone="ok">Presque fini : ouvre l'e-mail de Copibus et touche le lien pour confirmer ton adresse ({email.trim()}).</Msg>
+        <p className="small muted">Pas reçu ? Regarde les indésirables, puis reviens ici et réessaie.</p>
+        <button type="button" className="btn btn-ghost" onClick={() => (setConfirmMail(false), setPassword(""), setMode("in"))}>
+          Retour à la connexion
+        </button>
+      </div>
+    );
 
   return (
     <>
@@ -185,9 +202,22 @@ function SignedOut() {
         </div>
       )}
 
-      <form className="card me-card" onSubmit={submit}>
+      <form className="card me-card" onSubmit={submit} method="post" action="#/account" id={mode === "up" ? "signup-form" : "signin-form"}>
         <Field label="Adresse e-mail">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete={mode === "up" ? "email" : "username webauthn"} required inputMode="email" />
+          {/* "username" (not "email") in both modes: managers pair it with the password field below to save the login. */}
+          <input
+            type="email"
+            name="username"
+            id="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete={mode === "up" ? "username" : "username webauthn"}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            inputMode="email"
+          />
         </Field>
         {mode !== "forgot" && <PasswordInput value={password} onChange={setPassword} autoComplete={mode === "up" ? "new-password" : "current-password"} />}
         {mode === "up" && <StrengthMeter password={password} email={email} />}
@@ -290,6 +320,8 @@ function NewPassword({ email }: { email: string }) {
       <p>
         <strong>Nouveau mot de passe</strong>
       </p>
+      {/* Lets the password manager update the saved login of this account instead of making a new one. */}
+      <input type="email" name="username" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
       <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" label="Nouveau mot de passe" />
       <StrengthMeter password={password} email={email} />
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}

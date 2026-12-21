@@ -3,16 +3,16 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PassField } from "./Vault.tsx";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient } from "./authClient.ts";
-import { deleteBackupRow, fetchBackupRow, syncBackup, type BackupRow } from "./backup.ts";
+import { deleteBackupRow, exclusive, fetchBackupRow, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
 import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
-import { BACKUP_META_KEY, ok, readMeta, writeMeta } from "./backupSnapshot.ts";
+import { BACKUP_META_KEY, ok, readMeta, writeMeta, type VaultMatch } from "./backupSnapshot.ts";
 import { clearFailures, fetchAccountVault, planSync, pushAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
 import { WrongSecretError, unlockVault, unlockVaultWithRecovery, type VaultBlob } from "./vaultCrypto.ts";
 
 type View =
   | { s: "loading" }
-  | { s: "active"; at: number | null; error: string | null }
+  | { s: "active"; at: number | null; error: string | null; match: VaultMatch }
   /** The account holds a backup this phone cannot open yet. */
   | { s: "restore"; row: BackupRow; vault: VaultBlob | null }
   | { s: "setup"; vault: VaultBlob | null }
@@ -25,6 +25,13 @@ function when(ms: number): string {
 const ERRORS: Record<string, string> = {
   "wrong-key": "La sauvegarde a été recréée depuis un autre téléphone : retrouve-la avec ta phrase du coffre.",
   "backup too large": "Tes données sont trop volumineuses pour la sauvegarde.",
+};
+
+/** A backup is only worth something if the vault in the account opens it: said before a reinstall, not after. */
+const MATCH: Record<Exclude<VaultMatch, "ok">, string> = {
+  unknown: "Une vérification à faire une seule fois : ouvre ton coffre, Copibus contrôle qu'il rouvre bien cette sauvegarde.",
+  old: "Cette sauvegarde est encore fermée avec ton ancien coffre : ouvre ton coffre actuel, Copibus la refermera avec lui. D'ici là, ne supprime pas l'app.",
+  gone: "Ton compte n'a plus de coffre pour rouvrir cette sauvegarde : ouvre ou crée ton coffre. D'ici là, ne supprime pas l'app.",
 };
 
 /** Settings, services, planning and hours kept in the account, encrypted with the vault's passphrase (ADR 0018). */
@@ -45,14 +52,16 @@ export function BackupCard({ session }: { session: Session }) {
       const sb = await getClient();
       const [row, key] = await Promise.all([fetchBackupRow(sb, userId), loadBackupKey(userId)]);
       if (key && row) {
+        const match = matchVault(row, await fetchAccountVault(sb, userId));
+        setVaultMatch(match);
         const m = readMeta(window.localStorage);
-        return setView({ s: "active", at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
+        return setView({ s: "active", match, at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
       }
       const local = readLocalVault();
       const vault = local ?? (await fetchAccountVault(sb, userId));
       setView(row ? { s: "restore", row, vault } : { s: "setup", vault });
     } catch {
-      setView({ s: "active", at: null, error: "Pas de réseau ? Réessaie plus tard." });
+      setView({ s: "active", match: "ok", at: null, error: "Pas de réseau ? Réessaie plus tard." });
     }
   }, [userId]);
 
@@ -71,10 +80,11 @@ export function BackupCard({ session }: { session: Session }) {
       clearFailures();
       const sb = await getClient();
       let key: CryptoKey;
-      let wrapped = null;
+      let options: SyncOptions;
       if (v.s === "restore") {
         try {
           key = await openBackupKey(open.key, v.row.blob.wrapped);
+          options = { vaultId: v.vault.id, restoring: true };
         } catch {
           // The vault opened, but it is not the one that sealed this backup.
           setUnreadable(true);
@@ -86,13 +96,16 @@ export function BackupCard({ session }: { session: Session }) {
         const plan = planSync(readLocalVault(), await fetchAccountVault(sb, userId));
         if (plan.kind === "choose") throw new Error("two-vaults");
         if (plan.kind === "push") await pushAccountVault(sb, userId, v.vault);
-        ({ key, wrapped } = await newBackupKey(open.key));
+        const made = await newBackupKey(open.key);
+        key = made.key;
+        options = { rekey: { ...made, vaultId: v.vault.id }, restoring: true };
       }
       if (!(await saveBackupKey(userId, key))) throw new Error("storage");
       // The vault comes back with the backup, so the phone is whole again.
       if (!readLocalVault()) writeLocalVault(v.vault);
-      const res = await syncBackup(sb, userId, key, wrapped);
+      const res = await exclusive(() => syncBackup(sb, userId, key, options));
       if (res.kind === "wrong-key") throw new Error("wrong-key");
+      setVaultMatch("ok");
       setPass("");
       setCode("");
       setView({ s: "done", pulled: res.pulled });
@@ -114,7 +127,8 @@ export function BackupCard({ session }: { session: Session }) {
     try {
       const key = await loadBackupKey(userId);
       if (!key) return await load();
-      const res = await syncBackup(await getClient(), userId, key);
+      const sb = await getClient();
+      const res = await exclusive(() => syncBackup(sb, userId, key));
       if (res.kind === "wrong-key") await forgetBackupKey();
       else {
         const m = readMeta(window.localStorage);
@@ -183,8 +197,18 @@ export function BackupCard({ session }: { session: Session }) {
       <div className="card me-card">
         {sheet}
         <p>
-          <strong>Sauvegarde active</strong>
+          <strong>{view.match === "ok" ? "Sauvegarde active" : view.match === "unknown" ? "Sauvegarde active, à vérifier" : "Sauvegarde à réparer"}</strong>
         </p>
+        {view.match !== "ok" && (
+          <>
+            <p className="warn-text small" role="alert">
+              {MATCH[view.match]}
+            </p>
+            <a href="#/vault" className="btn">
+              Ouvrir mon coffre
+            </a>
+          </>
+        )}
         <p className="small muted">
           Tes réglages, services, planning et heures sont gardés chiffrés dans ton compte
           {view.at ? ` (dernière copie : ${when(view.at)})` : ""}. Si tu réinstalles l'app, connecte-toi puis retrouve-les ici.

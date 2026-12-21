@@ -12,7 +12,7 @@ import { DUTIES_KEY, DUTY_UPDATES_KEY, parseStored, readStorage, readUpdates, ve
 export const DUTIES_UNDO_KEY = "copibus.duties.before-scan";
 /** Versions a scan replaced (scanned earlier, or shipped and updated), newest first: nothing is lost. */
 export const DUTIES_HISTORY_KEY = "copibus.duties.history";
-const HISTORY_MAX = 30;
+export const HISTORY_MAX = 30;
 
 export interface HistoryItem {
   /** ISO time of the save that replaced it. */

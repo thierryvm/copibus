@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { getClient, hasStoredSession } from "./authClient.ts";
-import { BACKUP_VERSION, openSnapshot, parseBackupBlob, sealSnapshot, type BackupBlob } from "./backupCrypto.ts";
-import { loadBackupKey } from "./backupKeyStore.ts";
-import { applyRemote, covers, gatherSnapshot, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta } from "./backupSnapshot.ts";
-import type { Sealed } from "./vaultCrypto.ts";
+import { BACKUP_VERSION, newBackupKey, openBackupKey, openSnapshot, parseBackupBlob, sealSnapshot, type BackupBlob } from "./backupCrypto.ts";
+import { upgradeSnapshot } from "./backupDuties.ts";
+import { loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
+import { applyRemote, covers, gatherSnapshot, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta, type Snapshot, type VaultMatch } from "./backupSnapshot.ts";
+import { fetchAccountVault } from "./vault.ts";
+import type { Sealed, VaultBlob } from "./vaultCrypto.ts";
 
 /** The account copy: one opaque row per driver (table `backups`). The server cannot open it. */
 export interface BackupRow {
@@ -41,42 +43,58 @@ export type SyncResult =
   /** The key on this phone does not open the account copy (it was started over elsewhere). */
   | { kind: "wrong-key" };
 
+export interface SyncOptions {
+  /** A key just wrapped by the vault: seals the copy from now on (new backup, or a vault that changed). */
+  rekey?: { key: CryptoKey; wrapped: Sealed; vaultId: string };
+  /** The vault known to open this copy: recorded on the row when it is not yet. */
+  vaultId?: string;
+  /** « Retrouver »: what is missing on this phone comes back, it was not erased. */
+  restoring?: boolean;
+}
+
 /**
  * One round: read the account copy, take what is newer there, send what is newer here.
  * Retries when another phone wrote in between (the merge is key by key, so nothing is lost).
  */
-export async function syncBackup(sb: SupabaseClient, userId: string, key: CryptoKey, wrapped: Sealed | null = null): Promise<SyncResult> {
+export async function syncBackup(sb: SupabaseClient, userId: string, key: CryptoKey, options: SyncOptions = {}): Promise<SyncResult> {
+  const { rekey } = options;
   const store = window.localStorage;
   let pulled = 0;
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await fetchBackupRow(sb, userId);
-    let meta = readMeta(store);
-    const gathered = gatherSnapshot(store, meta);
-    meta = gathered.meta;
-    let merged = gathered.snap;
+    let remote: Snapshot | null = null;
     if (row) {
-      let remote;
       try {
-        remote = await openSnapshot(key, row.blob.data);
+        remote = upgradeSnapshot(await openSnapshot(key, row.blob.data));
       } catch {
         return { kind: "wrong-key" };
       }
+    }
+    // From reading the phone to writing on it, nothing is awaited: a scan saved meanwhile is never lost.
+    const known = readMeta(store);
+    let meta: BackupMeta = known.user && known.user !== userId ? { rev: null, keys: {}, user: userId } : { ...known, user: userId };
+    const gathered = gatherSnapshot(store, meta, Date.now(), options.restoring);
+    meta = gathered.meta;
+    let merged = gathered.snap;
+    const vaultId = rekey?.vaultId ?? options.vaultId ?? row?.blob.vaultId;
+    if (row && remote) {
       const m = mergeSnapshots(gathered.snap, remote);
       merged = m.merged;
       meta = applyRemote(store, meta, m.merged, m.take);
       pulled += m.take.length;
-      if (covers(remote, merged)) {
+      if (!rekey && vaultId === row.blob.vaultId && covers(remote, merged)) {
         writeMeta(store, ok(meta, row.updatedAt));
         return { kind: "ok", pulled, pushed: false };
       }
     }
-    const blob: BackupBlob = { v: BACKUP_VERSION, wrapped: row?.blob.wrapped ?? wrapped ?? fail(), data: await sealSnapshot(key, merged) };
+    writeMeta(store, meta);
+    const wrapped = rekey?.wrapped ?? row?.blob.wrapped ?? fail();
+    const blob: BackupBlob = { v: BACKUP_VERSION, ...(vaultId ? { vaultId } : {}), wrapped, data: await sealSnapshot(rekey?.key ?? key, merged) };
     const rev = await pushRow(sb, userId, blob, row?.updatedAt ?? null);
     if (rev !== "conflict") {
       writeMeta(store, ok(meta, rev));
       return { kind: "ok", pulled, pushed: true };
     }
-    writeMeta(store, meta);
   }
   throw new Error("backup busy");
 }
@@ -85,11 +103,65 @@ function fail(): never {
   throw new Error("no wrapped backup key");
 }
 
+let last: Promise<unknown> = Promise.resolve();
+
+/** One backup task at a time: a round with the old key must not cross a change of key. */
+export function exclusive<T>(task: () => Promise<T>): Promise<T> {
+  const run = last.then(task, task);
+  last = run.catch(() => undefined);
+  return run;
+}
+
+/** Can the vault kept in the account open this backup? Decided on ids: nothing is decrypted. */
+export function matchVault(row: BackupRow, account: Pick<VaultBlob, "id"> | null): VaultMatch {
+  if (!account) return "gone";
+  if (!row.blob.vaultId) return "unknown";
+  return row.blob.vaultId === account.id ? "ok" : "old";
+}
+
+export type AlignResult = "none" | "same" | "rekeyed" | "unreadable" | "not-ready";
+
+/**
+ * Called with an open vault: makes sure this vault opens the account backup. A vault erased and
+ * created again (or chosen over the account's) left the backup sealed by the old one: it looked fine
+ * until a reinstall, then nobody could read it. The phone still holds the backup key, so the copy is
+ * sealed again under a new key that the current vault wraps.
+ */
+export function alignBackup(sb: SupabaseClient, userId: string, vault: Pick<VaultBlob, "id">, vaultKey: CryptoKey): Promise<AlignResult> {
+  return exclusive(async () => {
+    const row = await fetchBackupRow(sb, userId);
+    if (!row) return "none";
+    // Never bind the backup to a vault that a reinstalled phone could not get back.
+    if ((await fetchAccountVault(sb, userId))?.id !== vault.id) return "not-ready";
+    let opened: CryptoKey | null = null;
+    try {
+      opened = await openBackupKey(vaultKey, row.blob.wrapped);
+    } catch {
+      // Wrapped by another vault.
+    }
+    if (opened) {
+      if (row.blob.vaultId !== vault.id) await pushRow(sb, userId, { ...row.blob, vaultId: vault.id }, row.updatedAt);
+      setVaultMatch("ok");
+      return "same";
+    }
+    const old = await loadBackupKey(userId);
+    if (!old) return "unreadable";
+    const next = await newBackupKey(vaultKey);
+    const res = await syncBackup(sb, userId, old, { rekey: { ...next, vaultId: vault.id } });
+    if (res.kind === "wrong-key") return "unreadable";
+    // Only once the account holds it: if this fails, the vault's passphrase still gets the key back.
+    await saveBackupKey(userId, next.key);
+    setVaultMatch("ok");
+    return "rekeyed";
+  });
+}
+
+let vaultChecked = false;
 let running: Promise<void> | null = null;
 
-/** Background round for a phone that already holds its key; silent on failure (the card shows it). */
+/** Background round for a phone that already holds its key; silent on failure (Moi and the card show it). */
 export function backgroundSync(): Promise<void> {
-  running ??= (async () => {
+  running ??= exclusive(async () => {
     try {
       if (!hasStoredSession() || navigator.onLine === false) return;
       const sb = await getClient();
@@ -99,13 +171,17 @@ export function backgroundSync(): Promise<void> {
       const key = await loadBackupKey(userId);
       if (!key) return;
       const res = await syncBackup(sb, userId, key);
-      if (res.kind === "wrong-key") setError("wrong-key");
+      if (res.kind === "wrong-key") return setError("wrong-key");
+      if (vaultChecked) return;
+      const row = await fetchBackupRow(sb, userId);
+      if (row) setVaultMatch(matchVault(row, await fetchAccountVault(sb, userId)));
+      vaultChecked = true;
     } catch (e) {
       setError(e instanceof Error ? e.message.slice(0, 80) : "error");
-    } finally {
-      running = null;
     }
-  })();
+  }).finally(() => {
+    running = null;
+  });
   return running;
 }
 
@@ -114,10 +190,23 @@ function setError(lastError: string): void {
   writeMeta(window.localStorage, { ...meta, lastError });
 }
 
+export function setVaultMatch(vault: VaultMatch): void {
+  writeMeta(window.localStorage, { ...readMeta(window.localStorage), vault });
+}
+
+/** No successful copy for this long: worth a word, a day without network is not. */
+const STALE_MS = 3 * 86_400_000;
+
+/** True when the backup needs the driver: shown in Moi, where a failure used to stay hidden. */
+export function backupNeedsCare(meta: BackupMeta, now = Date.now()): boolean {
+  if (meta.lastOkAt === undefined) return false;
+  return meta.vault === "unknown" || meta.vault === "old" || meta.vault === "gone" || meta.lastError === "wrong-key" || meta.lastError === "backup too large" || now - meta.lastOkAt > STALE_MS;
+}
+
 /** Keeps the backup current while the app is open: at start, every 2 minutes, and when it leaves the screen. */
 export function useBackupSync(): void {
   useEffect(() => {
-    if (!hasStoredSession()) return;
+    // Signed in later in the same visit: each round looks for the session itself.
     const start = setTimeout(() => void backgroundSync(), 4000);
     const every = setInterval(() => {
       if (document.visibilityState === "visible") void backgroundSync();

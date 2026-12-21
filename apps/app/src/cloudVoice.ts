@@ -11,6 +11,7 @@
  * rests a minute so a dead link costs no delay.
  */
 import { readOwnerCode, readVoiceChoice } from "./settings.ts";
+import { logVoiceCut, type CutCause } from "./voiceLog.ts";
 import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperLoaded, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
 
 export const CLOUD_PREFIX = "azure:";
@@ -149,6 +150,9 @@ export interface CloudLine {
 }
 
 interface Item extends CloudLine {
+  /** For the journal of voice cuts. */
+  text: string;
+  engine: string;
   clip: Promise<Blob | null>;
   /** Piper already spoke at the right speed: play as is. */
   paced: boolean;
@@ -160,6 +164,8 @@ let audio: HTMLAudioElement | null = null;
 let currentUrl: string | null = null;
 let generation = 0;
 let unlocked = false;
+/** Whether the current clip has started playing (a hush then cuts it). */
+let currentStarted = false;
 
 /** Lines waiting or playing. */
 export function cloudPending(): number {
@@ -222,7 +228,8 @@ function releaseUrl(): void {
 }
 
 /** Hands this line and every waiting one to the phone's voice, in order. */
-function failOver(item: Item): void {
+function failOver(item: Item, cause: CutCause, detail?: string): void {
+  logVoiceCut({ text: item.text, engine: item.engine, cause, retried: true, ...(detail !== undefined ? { detail } : {}) });
   restUntil = Date.now() + REST_AFTER_FAILURE_MS;
   const rest = queue.splice(0, queue.length);
   current = null;
@@ -239,6 +246,7 @@ async function playNext(): Promise<void> {
     return;
   }
   current = item;
+  currentStarted = false;
   const gen = generation;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const blob = await Promise.race([
@@ -250,7 +258,7 @@ async function playNext(): Promise<void> {
   clearTimeout(deadline);
   if (gen !== generation) return;
   if (!blob) {
-    failOver(item);
+    failOver(item, "clip-deadline", `${CLIP_DEADLINE_MS / 1000} s`);
     return;
   }
   const el = element();
@@ -266,7 +274,7 @@ async function playNext(): Promise<void> {
   // and Ève would fall mute (simulation x8, 2026-12-20). A watchdog ends it.
   const watch = (ms: number) => {
     clearTimeout(stuck);
-    stuck = setTimeout(() => finish(started && playedToEnd()), ms);
+    stuck = setTimeout(() => finish(started && playedToEnd(), "watchdog"), ms);
   };
   // A clip that started then stalled was not heard to the end: the phone's
   // voice says it again rather than drop it (and a broken element would
@@ -276,7 +284,7 @@ async function playNext(): Promise<void> {
     const at = Number(el.currentTime);
     return Number.isFinite(seconds) && seconds > 0 && Number.isFinite(at) && at >= seconds - END_SLACK_S;
   };
-  const finish = (ok: boolean) => {
+  const finish = (ok: boolean, why = "ended") => {
     if (settled || gen !== generation) return;
     settled = true;
     clearTimeout(stuck);
@@ -288,7 +296,7 @@ async function playNext(): Promise<void> {
       // Silence the element first: the phone's voice must never talk over it.
       el.pause();
       releaseUrl();
-      failOver(item);
+      failOver(item, "audio-failed", `${why}${started ? ", started" : ", not started"}`);
       return;
     }
     releaseUrl();
@@ -297,12 +305,12 @@ async function playNext(): Promise<void> {
     void playNext();
   };
   el.onended = () => finish(true);
-  el.onerror = () => finish(false);
+  el.onerror = () => finish(false, "error");
   // iOS pauses the element on its own when something else takes the sound (a
   // call, Siri, a notification, another app): before, the line stayed cut until
   // the watchdog, seconds later. A natural end also pauses, just before "ended".
   el.onpause = () => {
-    if (started) finish(playedToEnd());
+    if (started) finish(playedToEnd(), "pause");
   };
   el.onloadedmetadata = () => {
     const seconds = Number(el.duration);
@@ -313,9 +321,10 @@ async function playNext(): Promise<void> {
     () => {
       if (gen !== generation || settled) return;
       started = true;
+      currentStarted = true;
       item.onStart();
     },
-    () => finish(false),
+    () => finish(false, "play-rejected"),
   );
 }
 
@@ -336,13 +345,15 @@ export function cloudSay(text: string, line: CloudLine, now: number = Date.now()
     warmPiper(voice.voice);
     return false;
   }
-  queue.push({ ...line, clip: fetchClip(said, voice, line.rate), paced: voice.kind === "piper" });
+  queue.push({ ...line, text: said, engine: voice.kind, clip: fetchClip(said, voice, line.rate), paced: voice.kind === "piper" });
   if (!current) void playNext();
   return true;
 }
 
 /** Stops the cloud voice and forgets every waiting line. */
 export function hushCloud(): void {
+  if (current && currentStarted) logVoiceCut({ text: current.text, engine: current.engine, cause: "cut-by-app", detail: "hush" });
+  currentStarted = false;
   generation++;
   queue.length = 0;
   current = null;

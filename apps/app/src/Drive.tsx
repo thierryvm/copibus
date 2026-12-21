@@ -83,6 +83,7 @@ import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
+import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { useRoads } from "./roads.ts";
@@ -718,7 +719,10 @@ export default function Drive({
   // The last good fix (precise enough), the only one trusted to place the next.
   const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
   const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
+  const labelRef = useRef<string | null>(null);
   useEffect(() => {
+    const at = steps[Math.min(timeIdx, steps.length - 1)];
+    labelRef.current = `${service} · ${at && at.kind === "course" ? at.leg.title : (at?.kind ?? "étape")}`;
     ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
   });
 
@@ -743,6 +747,8 @@ export default function Drive({
         const track = trackRef.current?.step === stepIdx ? trackRef.current : null;
         const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
         if (proj && p.coords.accuracy <= POOR_ACCURACY_M) trackRef.current = { step: stepIdx, along: proj.along, time: now };
+        // For the journal of voice cuts: where and on which course Ève was speaking.
+        setVoiceContext(pos, labelRef.current);
         setGps("ok");
         setFix({
           pos,

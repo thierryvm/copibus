@@ -107,6 +107,9 @@ function voiceAssets(): Plugin {
 /** An id that changes with every build: the commit on Vercel, the build time elsewhere. */
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? `dev-${Date.now()}`;
 
+/** "21/12 14:05 · 1c51e7e": when this build was made (Brussels time) and its commit, readable in Moi. */
+const BUILD_LABEL = `${new Intl.DateTimeFormat("fr-BE", { timeZone: "Europe/Brussels", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date()).replace(",", "")} · ${BUILD_ID.startsWith("dev-") ? "local" : BUILD_ID.slice(0, 7)}`;
+
 /** /build.json: lets an installed app ask "am I the latest build?" without trusting its service worker. */
 function buildInfo(): Plugin {
   return {
@@ -118,7 +121,7 @@ function buildInfo(): Plugin {
 }
 
 export default defineConfig({
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`), __VOICE_BASE__: JSON.stringify(VOICE_BASE) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __BUILD_LABEL__: JSON.stringify(BUILD_LABEL), __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`), __VOICE_BASE__: JSON.stringify(VOICE_BASE) },
   worker: { format: "es", plugins: () => [phonemizerSource()] },
   plugins: [
     react(),

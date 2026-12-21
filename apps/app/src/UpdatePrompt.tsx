@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
+import { applyUpdate, type ApplyUpdateEnv } from "./applyUpdate.ts";
 import { reconcileBuild } from "./staleBuild.ts";
 import { browserUpdateWatchEnv, createUpdateWatcher } from "./updateWatch.ts";
 
@@ -19,6 +20,20 @@ async function latestBuildId(): Promise<string | null> {
     return null;
   }
 }
+
+const browserApplyEnv: ApplyUpdateEnv = {
+  waiting: async () => (await navigator.serviceWorker?.getRegistration())?.waiting ?? null,
+  onControllerChange(listener) {
+    navigator.serviceWorker?.addEventListener("controllerchange", listener);
+    return () => navigator.serviceWorker?.removeEventListener("controllerchange", listener);
+  },
+  reload: () => window.location.reload(),
+  hardReload: () => hardReload(),
+  after(ms, listener) {
+    const timer = window.setTimeout(listener, ms);
+    return () => window.clearTimeout(timer);
+  },
+};
 
 /** Drops the service workers and their caches, then reloads: the page comes back from the network. Local data (localStorage) stays. */
 async function hardReload(): Promise<void> {
@@ -40,7 +55,6 @@ export function UpdatePrompt() {
   const {
     offlineReady: [offlineReady, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
       if (registration) updates.watch(registration);
@@ -65,7 +79,7 @@ export function UpdatePrompt() {
           runningId: __BUILD_ID__,
           applyWaiting: () => {
             if (!needRefreshRef.current) return false;
-            void updateServiceWorker(true);
+            void applyUpdate(browserApplyEnv);
             return true;
           },
           hardReload,
@@ -80,7 +94,7 @@ export function UpdatePrompt() {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [updateServiceWorker]);
+  }, []);
 
   // Good news, not a task: a small note that leaves by itself instead of a banner on top of the day.
   useEffect(() => {
@@ -93,7 +107,7 @@ export function UpdatePrompt() {
     return (
       <div className="banner" role="status">
         <span>Nouvelle version prête.</span>
-        <button type="button" className="btn" onClick={() => void updateServiceWorker(true)}>
+        <button type="button" className="btn" onClick={() => void applyUpdate(browserApplyEnv)}>
           Mettre à jour
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => setNeedRefresh(false)}>

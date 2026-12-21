@@ -22,7 +22,7 @@ const valhalla = {
   },
 };
 
-function setup(opts: { status?: number; body?: unknown; limit?: number } = {}) {
+function setup(opts: { status?: number; body?: unknown; raw?: string; limit?: number } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   const logs: string[] = [];
   const slept: number[] = [];
@@ -31,7 +31,7 @@ function setup(opts: { status?: number; body?: unknown; limit?: number } = {}) {
     fetch: async (url, init) => {
       calls.push({ url, init });
       const body = opts.body ?? (url.startsWith(PHOTON_URL) ? photon : valhalla);
-      return new Response(JSON.stringify(body), { status: opts.status ?? 200 });
+      return new Response(opts.raw ?? JSON.stringify(body), { status: opts.status ?? 200 });
     },
     nowMs: () => now,
     sleep: async (ms) => {
@@ -139,5 +139,53 @@ describe("nav endpoint: refusals", () => {
     const down = setup({ status: 500 });
     expect((await down.handle(get("?q=rue%20secrete"))).status).toBe(502);
     expect(down.logs.join(" ")).not.toContain("secrete");
+  });
+
+  it("logs a status or an error name, never an answer that quotes the search", async () => {
+    const html = setup({ raw: "rue secrete 12: not found" });
+    expect((await html.handle(get("?q=rue%20secrete"))).status).toBe(502);
+    expect(html.logs).toEqual(["nav: SyntaxError"]);
+    const down = setup({ status: 500 });
+    await down.handle(get("?from=50.5413,5.7388&to=50.5262,5.7139"));
+    expect(down.logs).toEqual(["nav: valhalla status 500"]);
+  });
+
+  it("only answers the app's own pages", async () => {
+    const { handle, calls } = setup();
+    for (const [site, status] of [["cross-site", 403], ["same-site", 403], ["none", 403], ["same-origin", 200]] as const) {
+      const req = get("?q=theux");
+      req.headers.set("sec-fetch-site", site);
+      expect((await handle(req)).status).toBe(status);
+    }
+    expect(calls).toHaveLength(1);
+  });
+
+  it("counts malformed requests too", async () => {
+    const { handle } = setup({ limit: 3 });
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) statuses.push((await handle(get("?nope=1"))).status);
+    expect(statuses).toEqual([400, 400, 400, 429, 429]);
+  });
+
+  it("stops reading a body of undeclared size once it is too big", async () => {
+    const { handle } = setup();
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) {
+        sent += 1;
+        if (sent > 1_000) c.close();
+        else c.enqueue(new Uint8Array(1_000).fill(120));
+      },
+    });
+    const req = new Request("https://x.test/api/nav", { method: "POST", body, duplex: "half" } as RequestInit);
+    expect((await handle(req)).status).toBe(413);
+    expect(sent).toBeLessThan(10);
+  });
+
+  it("follows no redirect from the servers", async () => {
+    const { handle, calls } = setup();
+    await handle(get("?q=theux"));
+    await handle(get("?from=50.5413,5.7388&to=50.5262,5.7139"));
+    expect(calls.map((c) => c.init.redirect)).toEqual(["error", "error"]);
   });
 });

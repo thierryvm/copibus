@@ -27,6 +27,7 @@ import {
   type VehicleKind,
 } from "@copibus/core";
 import { clientAddress, type RateLimiter } from "./rateLimit.ts";
+import { readBounded } from "./readBounded.ts";
 
 export const PHOTON_URL = "https://photon.komoot.io/api/";
 export const VALHALLA_URL = "https://valhalla1.openstreetmap.de/route";
@@ -56,6 +57,16 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 
 class Busy extends Error {}
+
+/** An error status from a server. */
+class UpstreamStatus extends Error {
+  constructor(
+    readonly server: string,
+    readonly status: number,
+  ) {
+    super("upstream");
+  }
+}
 
 /** Spaces the calls to one server at least UPSTREAM_GAP_MS apart, within one warm instance. */
 function createGate(deps: NavDeps): () => Promise<void> {
@@ -98,8 +109,8 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
       url.searchParams.set("lon", near[1].toFixed(2));
     }
     await photonGate();
-    const res = await deps.fetch(url.toString(), { headers, signal: AbortSignal.timeout(6_000) });
-    if (!res.ok) throw new Error(`photon ${res.status}`);
+    const res = await deps.fetch(url.toString(), { headers, redirect: "error", signal: AbortSignal.timeout(6_000) });
+    if (!res.ok) throw new UpstreamStatus("photon", res.status);
     const found = parsePhotonPlaces(await res.json());
     if (places.size >= PLACE_CACHE_SIZE) places.delete(places.keys().next().value ?? "");
     places.set(key, { at: deps.nowMs(), places: found });
@@ -119,13 +130,14 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
     await valhallaGate();
     const res = await deps.fetch(VALHALLA_URL, {
       method: "POST",
+      redirect: "error",
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(9_000),
     });
     // Valhalla answers 400 when no road joins the two points (error 442 and its kin).
     if (res.status === 400) return json(404, { error: "no-route" });
-    if (!res.ok) throw new Error(`valhalla ${res.status}`);
+    if (!res.ok) throw new UpstreamStatus("valhalla", res.status);
     const r = valhallaToNavRoute(await res.json());
     if (!r) return json(404, { error: "no-route" });
     return json(200, {
@@ -136,9 +148,21 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
 
   return async (request) => {
     if (request.method !== "POST") return json(405, { error: "method" }, { allow: "POST" });
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return json(413, { error: "size" });
-    const body = await request.text();
-    if (body.length > MAX_BODY) return json(413, { error: "size" });
+
+    // Count every POST, valid or not, so bad requests are not free.
+    const wait = deps.rateLimit(clientAddress(request.headers), deps.nowMs());
+    if (wait > 0) return json(429, { error: "rate" }, { "retry-after": String(wait) });
+    // Only the app itself may call: a cross-site "simple" request skips CORS preflight.
+    const site = request.headers.get("sec-fetch-site");
+    if (site !== null && site !== "same-origin") return json(403, { error: "forbidden" });
+
+    let body: string | null;
+    try {
+      body = await readBounded(request, MAX_BODY);
+    } catch {
+      return json(400, { error: "body" });
+    }
+    if (body === null) return json(413, { error: "size" });
     const p = new URLSearchParams(body);
     const isSearch = p.has("q");
     const isRoute = p.has("from") || p.has("to");
@@ -161,14 +185,12 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
       }
       task = () => route(from, stops, heading, vehicle);
     }
-    const wait = deps.rateLimit(clientAddress(request.headers), deps.nowMs());
-    if (wait > 0) return json(429, { error: "rate" }, { "retry-after": String(wait) });
     try {
       return await task();
     } catch (e) {
       if (e instanceof Busy) return json(503, { error: "busy" }, { "retry-after": "3" });
-      // Only what failed: never the text searched nor a position.
-      deps.log(`nav: ${e instanceof Error ? e.message.slice(0, 40) : "error"}`);
+      // A status or an error name, never a message: a parse error quotes the answer, which can echo the search.
+      deps.log(e instanceof UpstreamStatus ? `nav: ${e.server} status ${e.status}` : `nav: ${e instanceof Error ? e.name : "error"}`);
       return json(502, { error: "upstream" });
     }
   };

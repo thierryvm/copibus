@@ -65,7 +65,8 @@ async function askNav(params: URLSearchParams): Promise<unknown> {
 
 export async function searchPlaces(query: string, near: LatLon | null): Promise<Place[]> {
   const p = new URLSearchParams({ q: query });
-  if (near) p.set("near", latLonParam(near));
+  // About 1 km: enough to favour nearby places. The exact position stays on the phone.
+  if (near) p.set("near", `${near[0].toFixed(2)},${near[1].toFixed(2)}`);
   const body = (await askNav(p)) as { places?: unknown };
   // The server already checked them; re-checked here, the same way, before display.
   return parsePhotonPlaces({ features: (Array.isArray(body.places) ? body.places : []).map(toFeature) });

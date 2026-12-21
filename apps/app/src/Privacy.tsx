@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * The controller's name and contact address are personal data: they come from
  * Vercel environment variables, never from this public repository.
  */
-export const PRIVACY_VERSION = "2026-12-21";
+export const PRIVACY_VERSION = "2026-12-22";
 
 const CONTROLLER = (import.meta.env.VITE_PRIVACY_CONTROLLER as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_CONTACT as string | undefined)?.trim();

@@ -35,6 +35,7 @@ import {
   displayStopName,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
+import { rememberDrive, wasDriving } from "./driveSession.ts";
 import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { Illustration } from "./Illustration.tsx";
@@ -333,6 +334,9 @@ function stepNow(entries: readonly DutyEntry[], ymd: string): number | null {
   return currentStepIndex(entries.map((e) => parse(e.start)), secondsSinceMidnight(ymd, Date.now()), end ? parse(end.start) : null);
 }
 
+/** Back after iOS closed the app: the button to go on must be on screen, not further down. */
+const showInterrupted = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center" });
+
 /**
  * One service version on a date, step by step. `matches` are its courses
  * found in the TEC timetable (see `courseMatches`).
@@ -364,7 +368,15 @@ export function DutySheet({
     [version, fixTick]);
   const entries = useMemo(() => applyCorrections(version.entries, fixes), [version, fixes]);
   const changes = useMemo(() => new Map(vehicleChanges(entries).map((c) => [c.index, c])), [entries]);
-  const [driving, setDriving] = useState<false | "road" | "sim">(false);
+  const [driving, setDrivingState] = useState<false | "road" | "sim">(false);
+  // iOS closes an app left in the background: the drive under way is offered again, one touch away.
+  const [interrupted, setInterrupted] = useState(() => !discover && wasDriving(version.id, ymd, entries));
+  const setDriving = (next: false | "road" | "sim") => {
+    if (next === "road" && !discover) rememberDrive({ ymd, version: version.id });
+    if (next === false && driving === "road") rememberDrive(null);
+    if (next === "road") setInterrupted(false);
+    setDrivingState(next);
+  };
   // One step open at a time: the one under way today, the first one otherwise.
   // It follows the clock until the driver opens or closes a step himself.
   const [open, setOpen] = useState<number | null>(() => stepNow(entries, ymd));
@@ -587,6 +599,33 @@ export function DutySheet({
 
   return (
     <div className="card duty">
+      {interrupted && legs.length > 0 && (
+        <div className="day-gpx" role="status" ref={showInterrupted}>
+          <p>
+            <strong>Ta conduite s'est interrompue.</strong>
+          </p>
+          <button
+            type="button"
+            className="btn btn-big btn-go"
+            onClick={() => {
+              sayNow("Je reprends le guidage.");
+              setDriving("road");
+            }}
+          >
+            Reprendre la conduite
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              rememberDrive(null);
+              setInterrupted(false);
+            }}
+          >
+            Non, j'ai fini
+          </button>
+        </div>
+      )}
       {legs.length > 0 && (
         <div className="day-gpx">
           {/* Discovery is a look, not a day to drive: nothing is downloaded for it behind the driver's back. */}

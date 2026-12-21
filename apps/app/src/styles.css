@@ -398,6 +398,8 @@ h2, h3 { font-family: var(--font-display); }
 /* Higher specificity than maplibre-gl.css (.maplibregl-map { position: relative }), which loads later with the lazy chunk. */
 .drive-map .drive-map-canvas { position: absolute; inset: 0; }
 .drive-off {
+  /* Above the "Carte indisponible" cover: without a map these words matter even more. */
+  z-index: 1;
   position: absolute; top: 12px; left: 12px; right: 12px; margin: 0; padding: 10px 14px;
   border-radius: 12px; background: var(--warn); color: #1a1200; font-weight: 800; font-size: 1.1rem; text-align: center;
 }

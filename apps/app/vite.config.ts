@@ -104,14 +104,28 @@ function voiceAssets(): Plugin {
   };
 }
 
+/** An id that changes with every build: the commit on Vercel, the build time elsewhere. */
+const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? `dev-${Date.now()}`;
+
+/** /build.json: lets an installed app ask "am I the latest build?" without trusting its service worker. */
+function buildInfo(): Plugin {
+  return {
+    name: "copibus-build-info",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: BUILD_ID }) });
+    },
+  };
+}
+
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`), __VOICE_BASE__: JSON.stringify(VOICE_BASE) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __APP_VERSION__: JSON.stringify(pkg.version), __OCR_BASE__: JSON.stringify(`/${OCR_BASE}`), __VOICE_BASE__: JSON.stringify(VOICE_BASE) },
   worker: { format: "es", plugins: () => [phonemizerSource()] },
   plugins: [
     react(),
     ocrAssets(),
     phonemizerSource(),
     voiceAssets(),
+    buildInfo(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
@@ -139,7 +153,7 @@ export default defineConfig({
         // The timetable data is not precached either: a precached copy outlived a data fix
         // (empty run to Remouchamps, 2026-12-13), so it goes through the network-first rule below.
         // Piper's engine and voices (about 80 MB a voice) are downloaded only by drivers who want them.
-        globIgnores: ["ocr/**", "data/**", "voix/**"],
+        globIgnores: ["ocr/**", "data/**", "voix/**", "build.json"],
         // The map library is large; precache it so driving mode opens without network.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [

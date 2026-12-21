@@ -1,32 +1,57 @@
-import { OFF_ROUTE_M, haversine, projectOnLine, type LatLon } from "@copibus/core";
+import { OFF_ROUTE_M, haversine, headingAlong, projectOnLine, type LatLon } from "@copibus/core";
 
 /** Leaves the driver time to look at the step he asked for before the guidance comes back by itself. */
 export const PEEK_MS = 15_000;
+/** Without a usable position this long, a late course is no longer held: the clock decides again. */
+export const BLIND_HOLD_MS = 180_000;
 /** Faster than this (m/s), the bus is driving, not waiting at a terminus. */
 const DRIVING_MS = 4;
-/** This close to the end of the line, the driver may well be done with the course. */
+/** This close to the end of the line, the driver may well be done with it. */
 const NEAR_END_M = 200;
+/** Heading and line further apart than this: the bus drives the road the other way. */
+const SAME_WAY_DEG = 90;
+/** GPS error allowed when checking that the bus is further along than it was. */
+const BACKWARD_M = 50;
 
 export interface PeekFix {
   readonly pos: LatLon;
   readonly speed: number | null;
+  /** Compass heading while moving, or null. */
+  readonly heading: number | null;
 }
 
-/** Metres to the line (infinite when there is none). */
-const offOf = (line: readonly LatLon[], pos: LatLon) => projectOnLine(line, pos)?.off ?? Infinity;
+/** Metres along `line` when the bus is driving it, in its direction; null otherwise or when unknown. */
+function drivenAlong(line: readonly LatLon[], fix: PeekFix, hint?: number): number | null {
+  if (fix.speed === null || fix.speed < DRIVING_MS || fix.heading === null) return null;
+  const at = projectOnLine(line, fix.pos, hint, { heading: fix.heading });
+  if (!at || at.off > OFF_ROUTE_M) return null;
+  const way = headingAlong(line, at.along);
+  if (way === null) return null;
+  const gap = Math.abs(((fix.heading - way + 540) % 360) - 180);
+  return gap <= SAME_WAY_DEG ? at.along : null;
+}
 
-/** The bus is on this course's line and still has road to do on it. */
-export function stillOnCourse(line: readonly LatLon[], pos: LatLon): boolean {
+const farFromEnd = (line: readonly LatLon[], pos: LatLon) => {
   const end = line.at(-1);
-  return end !== undefined && offOf(line, pos) <= OFF_ROUTE_M && haversine(pos, end) > NEAR_END_M;
-}
+  return end !== undefined && haversine(pos, end) > NEAR_END_M;
+};
 
 /**
  * "Suivant" touched by mistake on the road used to silence Ève for good. When the bus keeps driving
- * the course the driver left on screen, and not the one shown, the guidance takes it back.
+ * the step under way (`active`) and not only stands there, the guidance takes the screen back. An
+ * empty run back over the road just driven is not that course any more: the direction tells.
  */
-export function backToCourse(fix: PeekFix, left: readonly LatLon[], shown: readonly LatLon[] | null, sinceMs: number): boolean {
-  if (sinceMs < PEEK_MS || fix.speed === null || fix.speed < DRIVING_MS) return false;
-  // Out and back on the same streets: both fit, the driver decides.
-  return stillOnCourse(left, fix.pos) && !(shown && offOf(shown, fix.pos) <= OFF_ROUTE_M);
+export function backToGuidance(fix: PeekFix, active: readonly LatLon[], sinceMs: number): boolean {
+  return sinceMs >= PEEK_MS && farFromEnd(active, fix.pos) && drivenAlong(active, fix) !== null;
+}
+
+/**
+ * A late course is given up when the bus leaves its line after the planned end (a diversion, or the
+ * driver is done). Back on the line, going the right way and past the point where it left, and not
+ * on the way of the step the clock moved to: the course goes on.
+ */
+export function regainsCourse(fix: PeekFix, course: readonly LatLon[], leftAlong: number, now: readonly LatLon[] | null): boolean {
+  if (!farFromEnd(course, fix.pos)) return false;
+  const along = drivenAlong(course, fix, leftAlong);
+  return along !== null && along >= leftAlong - BACKWARD_M && !(now && drivenAlong(now, fix) !== null);
 }

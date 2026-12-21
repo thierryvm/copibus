@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { browserOfflineData } from "./offlineData.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
 import "./fonts.css";
 import "./styles.css";
@@ -11,6 +12,9 @@ importPlanningFromUrl(todayForImport());
 // Asks the browser not to clear this app's data when the phone is short on space (ADR 0018).
 // Installed apps usually get it; a refusal changes nothing, the account backup is the safety net.
 void navigator.storage?.persist?.().catch(() => undefined);
+
+// First visit: the services are kept for a dead zone before the service worker takes over.
+void browserOfflineData().catch(() => undefined);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

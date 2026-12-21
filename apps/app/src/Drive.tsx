@@ -47,6 +47,7 @@ import {
   withTurnarounds,
   lineLength,
   turnCall,
+  nextTurn,
   stepAt,
   activeStep,
   stopLabel,
@@ -82,6 +83,7 @@ import {
 import { useConfirm } from "./Confirm.tsx";
 import { backToCourse, stillOnCourse } from "./drivePeek.ts";
 import { useBackGesture } from "./driveSession.ts";
+import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
@@ -100,6 +102,11 @@ import { GPS_LOST_TIMING, OFF_ROUTE_TIMING, OPEN_LATCH, stepLatch, type Latch } 
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
+
+/** Above this (m/s) the bus is rolling. */
+const ROLLING_MS = 1.5;
+/** Standing still this long, the bus is at rest: longer than most stops and lights. */
+const REST_MS = 12_000;
 
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
@@ -247,6 +254,11 @@ function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], n
   }
   const last = alongs[alongs.length - 1];
   return last ?? null;
+}
+
+/** "Liège, Gare des Guillemins" is read as "Guillemins" at the wheel; any other name stays whole. */
+function shortDestination(name: string): string {
+  return name.replace(/^Liège, Gare des Guillemins/u, "Guillemins");
 }
 
 function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
@@ -1364,7 +1376,20 @@ export default function Drive({
     return () => clearTimeout(t);
   }, [comeBack]);
 
+  // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
+  // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
+  const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
+  const [atRest, setAtRest] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
+    return () => clearTimeout(t);
+  }, [onTheMove]);
+
   if (!step) return null;
+
+  // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
+  const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
+  const firstCourse = steps.find((s) => s.kind === "course");
 
   const pickedStop = picked && picked.step === idx ? lineStops[picked.stop] : undefined;
   const pickedAlong = pickedStop && leg && picked ? alongs[picked.stop] : undefined;
@@ -1376,7 +1401,7 @@ export default function Drive({
   const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
   const destination =
     step.kind === "course"
-      ? `→ ${displayStopName(step.leg.headsign)}`
+      ? shortDestination(displayStopName(step.leg.headsign))
       : step.kind === "transfer"
         ? `vers ${stopLabel(step.to.stop)}`
         : step.kind === "depot"
@@ -1448,7 +1473,6 @@ export default function Drive({
       <header className={`drive-top tone-${mode.tone}`}>
         <button type="button" className="drive-exit" onClick={() => void leave()} aria-label="Quitter le mode conduite et revenir à l'accueil">
           <ArrowLeft className="ico" aria-hidden="true" />
-          <span className="drive-exit-text">Retour</span>
         </button>
         {badge ? (
           <span className="drive-badge" style={{ background: `#${badge.color}`, color: `#${badge.textColor}` }}>
@@ -1461,21 +1485,30 @@ export default function Drive({
           </span>
         )}
         <div className="drive-head">
-          <p className="drive-mode">
-            {mode.label}
-            {punct && <span className={`drive-punct punct-${punct.kind}`}> · {punctualityLabel(punct)}</span>}
-          </p>
           <p className="drive-dest">{destination}</p>
+          <p className="drive-mode">
+            {/* On the line, on time or late says it all; the other modes keep their name. */}
+            {punct && mode.tone === "line" ? (
+              <span className={`drive-punct punct-${punct.kind}`}>{punctualityLabel(punct)}</span>
+            ) : (
+              <>
+                {mode.label}
+                {punct && <span className={`drive-punct punct-${punct.kind}`}> · {punctualityLabel(punct)}</span>}
+              </>
+            )}
+          </p>
         </div>
         <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
           {sim ? (
             // Speed and pause live in the simulation bar below: here only the mode (test of 2026-12-20: shown twice).
             <span className="drive-speed">{sim.speed === 0 ? "Simulation en pause" : "Simulation"}</span>
-          ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
+          ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : null) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
           <span className="clock">{formatClock(wallClock(nowSec))}</span>
         </span>
       </header>
 
+      <div className="drive-view">
+      {turnShown && <TurnBanner turn={turnShown} />}
       <div className="drive-map">
         <div ref={mapBox} className={`drive-map-canvas${mapReady ? "" : " is-loading"}`} />
         {!mapReady &&
@@ -1568,13 +1601,19 @@ export default function Drive({
           </button>
         )}
       </div>
+      </div>
 
       <section className="drive-next" aria-live="polite">
         {before && firstStart !== undefined ? (
           <>
-            <p className="drive-label">Premier départ · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
-            {step.kind === "course" && step.leg.stops[0] && <p className="drive-stop">{stopLabel(step.leg.stops[0].stop)}</p>}
+            <p className="drive-label">{step.kind === "course" ? "Premier départ" : "Prise de service"} · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
+            <p className="drive-stop">{step.kind === "course" ? step.leg.stops[0] && stopLabel(step.leg.stops[0].stop) : step.kind === "depot" ? depotLabel(step.at.stop) : ""}</p>
             <p className="drive-time clock">{formatClock(firstStart)}</p>
+            {step.kind !== "course" && firstCourse?.kind === "course" && firstCourse.leg.stops[0] && (
+              <p className="drive-first">
+                Premier départ {formatClock(firstCourse.leg.stops[0].departure)}, {stopLabel(firstCourse.leg.stops[0].stop)}
+              </p>
+            )}
           </>
         ) : step.kind === "course" && nextStop ? (
           <>
@@ -1584,7 +1623,7 @@ export default function Drive({
             <p className={`drive-time clock${livePunct && livePunct.kind !== "on-time" ? " is-off" : ""}`}>
               {livePunct && livePunct.kind !== "on-time" && <Clock className="ico drive-time-ico" aria-label={punctualityLabel(livePunct)} />}
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
-              {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
+              {nextDistance !== null && <span className="drive-dist">{formatDistance(nextDistance)}</span>}
             </p>
             {nearConnections.map((n) => {
               const { verdict, bus, motion } = verdictOf(n);
@@ -1633,7 +1672,7 @@ export default function Drive({
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
-        <div className="drive-eve">
+        {atRest && <div className="drive-eve">
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
           <EveAvatar
             className="drive-eve-face"
@@ -1648,7 +1687,7 @@ export default function Drive({
             })}
           />
           <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
-        </div>
+        </div>}
       </section>
 
       <nav className="drive-actions">

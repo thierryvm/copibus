@@ -43,7 +43,7 @@ import { useAlerts } from "./alerts.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -347,6 +347,7 @@ export function DutySheet({
   ymd,
   discover = false,
   liveYmd,
+  head,
 }: {
   version: DutyVersion;
   matches: readonly (CourseMatch | null)[];
@@ -359,6 +360,8 @@ export function DutySheet({
   liveYmd?: string | undefined;
   /** Discovery: the route is watched in simulation first, nothing of the driver's day changes. */
   discover?: boolean;
+  /** The cards above the sheet; they get the way to start the drive (null when no course was found). */
+  head?: ((start: DayStart | null) => ReactNode) | undefined;
 }) {
   // The driver's own corrections (film, platform, note) lie over the sheet.
   const fixTick = useCorrections();
@@ -597,7 +600,28 @@ export function DutySheet({
     );
   });
 
+  const go = () => {
+    // Speaking inside the tap unlocks speech on iOS for the whole drive.
+    sayNow(withSmile("depart", "C'est parti."), "detente");
+    setDriving("road");
+  };
+  const firstLeg = legs[0];
+  const first = firstLeg?.stops[0];
+  const opening = entries[0];
+  const start: DayStart | null =
+    firstLeg && first
+      ? {
+          times: [
+            ...(opening && opening.kind !== "COM" ? [{ time: clock(opening.start), label: "Prise de service", where: displayStopName(opening.place ?? "") }] : []),
+            { time: formatClock(first.departure), label: "Premier départ", where: `${firstLeg.route ? `ligne ${firstLeg.route.shortName}` : firstLeg.course}, ${stopLabel(first.stop)}` },
+          ],
+          go,
+        }
+      : null;
+
   return (
+    <>
+    {head?.(start)}
     <div className="card duty">
       {interrupted && legs.length > 0 && (
         <div className="day-gpx" role="status" ref={showInterrupted}>
@@ -649,17 +673,11 @@ export function DutySheet({
               « Pause » fige tout, la vitesse accélère et « Arrêter » coupe la voix et revient ici ; « Suivant » saute à l'étape suivante.
             </p>
           )}
-          <button
-            type="button"
-            className={`btn btn-big${discover ? " btn-ghost" : " btn-go"}`}
-            onClick={() => {
-              // Speaking inside the tap unlocks speech on iOS for the whole drive.
-              sayNow(withSmile("depart", "C'est parti."), "detente");
-              setDriving("road");
-            }}
-          >
-            {discover ? "Guider pour de vrai (GPS)" : "C'est parti"}
-          </button>
+          {(discover || !head) && (
+            <button type="button" className={`btn btn-big${discover ? " btn-ghost" : " btn-go"}`} onClick={go}>
+              {discover ? "Guider pour de vrai (GPS)" : "C'est parti"}
+            </button>
+          )}
           {!discover && (
             <button
               type="button"
@@ -710,6 +728,7 @@ export function DutySheet({
         plusieurs années.
       </p>
     </div>
+    </>
   );
 }
 
@@ -758,6 +777,21 @@ export function Today() {
   const plannedHours = planned && "service" in planned && planned.service === chosen ? planHours(planned) : null;
   const shownVersion = plan?.status === "ready" || plan?.status === "no-timetable" ? plan.version : null;
 
+  const card = (start: DayStart | null = null) => (
+    <ServiceCard
+      ymd={ymd}
+      service={chosen}
+      version={shownVersion}
+      status={status}
+      offCode={offCode}
+      plannedHours={plannedHours}
+      start={start}
+      onOpen={() => setSheetOpen(true)}
+    />
+  );
+  const freeCourse = ymd === todayYmd && <FreeCourseLink />;
+  const withSheet = status !== "missing" && duties.state === "ok" && chosen !== null && ready !== null && matches !== null;
+
   let body: ReactNode = null;
   if (duties.state === "ok" && chosen !== null) {
     if (network.state === "loading") body = <p className="muted">Chargement du calendrier TEC…</p>;
@@ -797,7 +831,7 @@ export function Today() {
       );
     else if (ready && matches) {
       const { version, timetableYmd } = ready;
-      body = (
+      const notes = (
         <>
           {ready.specialDay && (
             <div className="card note" role="status">
@@ -821,8 +855,22 @@ export function Today() {
               </p>
             </div>
           )}
-          <DutySheet key={`${ymd}:${version.id}`} version={version} matches={matches} ymd={ymd} />
         </>
+      );
+      body = (
+        <DutySheet
+          key={`${ymd}:${version.id}`}
+          version={version}
+          matches={matches}
+          ymd={ymd}
+          head={(start) => (
+            <>
+              {card(start)}
+              {freeCourse}
+              {notes}
+            </>
+          )}
+        />
       );
     }
   }
@@ -857,15 +905,7 @@ export function Today() {
         <>
           <DayNav ymd={ymd} todayYmd={todayYmd} onChange={setPickedYmd} />
           <WeekStrip ymd={ymd} todayYmd={todayYmd} serviceOn={(d) => savedOrPlannedService(duties.versions, services, d)} onChange={setPickedYmd} />
-          <ServiceCard
-            ymd={ymd}
-            service={chosen}
-            version={shownVersion}
-            status={status}
-            offCode={offCode}
-            plannedHours={plannedHours}
-            onOpen={() => setSheetOpen(true)}
-          />
+          {!withSheet && card()}
           {status === "missing" && chosen !== null && (
             <div className="card warn-card" role="alert">
               <p>
@@ -877,7 +917,7 @@ export function Today() {
               </p>
             </div>
           )}
-          {ymd === todayYmd && <FreeCourseLink />}
+          {!withSheet && freeCourse}
           {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
           {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (

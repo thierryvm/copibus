@@ -68,7 +68,7 @@ export const GUIDE: readonly GuideStep[] = [
     title: "Préparer ta journée",
     lines: [
       "Rien à faire en temps normal : dès que tu ouvres un jour avec du réseau, Copibus garde tout seul sa carte, ses tracés et la voix (réglage « Préparer tout seul » dans Moi). Si les tracés changent, il recommence de lui-même.",
-      "Pour le faire toi-même : dans Aujourd'hui, le bouton « Préparer ma journée » juste au-dessus de « C'est parti » ; ou en mode conduite, Menu puis « Préparer ma journée ».",
+      "Pour le faire toi-même : dans Aujourd'hui, le bouton « Préparer ma journée » sous la carte de ton service ; ou en mode conduite, Menu puis « Préparer ma journée ».",
       "Le mieux : en wifi à la maison, avant de partir.",
     ],
     go: { href: "#/today", label: "Aller à Aujourd'hui" },
@@ -88,7 +88,7 @@ export const GUIDE: readonly GuideStep[] = [
     lines: [
       "Dans Semaine, touche « Visionner un parcours » : choisis n'importe quel service et sa version (semaine, mercredi, samedi, vacances…), quel que soit le jour.",
       "« Visionner le parcours » fait rouler le bus tout seul sur la carte, à vide compris, et Ève annonce tout comme en vrai. Touche « Simulation ×8 » en haut à droite pour aller plus vite ou plus lentement.",
-      "Ton planning ne change pas : tu peux le montrer à un collègue. Sur ta propre journée, le même bouton est sous « C'est parti ».",
+      "Ton planning ne change pas : tu peux le montrer à un collègue. Sur ta propre journée, le même bouton est plus bas, sous « Préparer ma journée ».",
     ],
     go: { href: "#/discover", label: "Visionner un parcours" },
   },

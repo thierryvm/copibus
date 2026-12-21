@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TURNAROUND, dropContradictedTurns, isAnnounced, lineBend, maneuverPhrase, turnCall, type TurnManeuver } from "./guidance.ts";
+import { TURNAROUND, dropContradictedTurns, isAnnounced, lineBend, maneuverPhrase, nextTurn, turnCall, turnSign, type TurnManeuver } from "./guidance.ts";
 import type { LatLon } from "./geo.ts";
 
 const m = (type: number, along: number, street: string | null = null, exit?: number): TurnManeuver => ({
@@ -130,5 +130,27 @@ describe("turns checked against the bus's own line", () => {
   it("drops a turn said on the wrong side, keeps the rest", () => {
     const kept = dropContradictedTurns(lRight, [m(10, 556, "Rue juste"), m(15, 556, "Rue fausse"), m(26, 556, null, 2), m(16, 200)]);
     expect(kept.map((k) => k.street ?? k.type)).toEqual(["Rue juste", 26, 16]);
+  });
+});
+
+describe("nextTurn (what the driving screen shows)", () => {
+  const route = [m(1, 0), m(15, 1000), m(8, 1050), m(26, 1125, null, 1), m(10, 6000)];
+
+  it("shows the next turn, its distance and the one right behind it", () => {
+    expect(nextTurn(route, 820)).toEqual({
+      sign: { icon: "left", label: "À gauche" },
+      distance: 180,
+      then: { icon: "roundabout", label: "Rond-point, 1re\u00a0sortie", exit: 1 },
+    });
+  });
+
+  it("keeps the turn while the bus is in it, then moves on", () => {
+    expect(nextTurn(route, 1010)?.distance).toBe(0);
+    expect(nextTurn(route, 1020)).toMatchObject({ sign: { icon: "roundabout" }, distance: 105, then: null });
+    expect(nextTurn(route, 6100)).toBeNull();
+  });
+
+  it("never shows a turn Ève keeps silent, and shows every one she says", () => {
+    for (let type = 0; type <= TURNAROUND; type++) expect(turnSign(m(type, 0)) !== null).toBe(isAnnounced(m(type, 0)));
   });
 });

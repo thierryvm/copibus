@@ -117,7 +117,7 @@ function OwnerCode({ onChange }: { onChange: () => void }) {
   const [code, setCode] = useState("");
   const saved = readOwnerCode() !== null;
   return (
-    <details className="me-voice-owner small">
+    <details className="me-voice-owner small" open={!saved}>
       <summary>Charline, voix belge (réservée) : entrer le code</summary>
       {saved ? (
         <p>

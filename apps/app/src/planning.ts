@@ -320,6 +320,18 @@ function parseCsvLine(line: string): string[] {
 const CLOCK = /^\d{2}:\d{2}$/;
 
 /**
+ * Hours the driver typed from Mon planning's Synthèse come back with the file
+ * (source "Mon planning"); hours read from a service sheet are recomputed by
+ * the app and not stored. A day that already has typed hours keeps them.
+ */
+function restoreTypedHours(ymd: string, day: PlanDay, tte: string, td: string, source: string): void {
+  if (!("service" in day) || source !== "Mon planning" || !CLOCK.test(tte) || (td !== "" && !CLOCK.test(td))) return;
+  const key = "copibus.hours." + ymd;
+  if (readStorage(key) !== null) return;
+  writeStorage(key, JSON.stringify({ work: tte, ...(td === "" ? {} : { duty: td }) }));
+}
+
+/**
  * Takes back a history file made by planningHistoryCsv on another device (the
  * phone's file opened on the PC): days this device does not know are added,
  * older plannings join the day's log. A day already here is never overwritten;
@@ -330,7 +342,7 @@ export function restorePlanningHistoryCsv(text: string): number {
   let added = 0;
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).slice(1);
   for (const line of lines.slice(0, 5000)) {
-    const [date = "", service = "", start = "", end = "", , received = "", state = ""] = parseCsvLine(line.trim());
+    const [date = "", service = "", start = "", end = "", , received = "", state = "", tte = "", td = "", hoursSource = ""] = parseCsvLine(line.trim());
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
     if (!m || !/^[A-Za-z0-9]{1,8}$/.test(service)) continue;
     const ymd = `${m[3]}${m[2]}${m[1]}`;
@@ -349,6 +361,7 @@ export function restorePlanningHistoryCsv(text: string): number {
       if (writeStorage(PLAN_KEY_PREFIX + ymd, JSON.stringify({ ...day, received: receivedAt ? `${receivedAt}T00:00:00.000Z` : new Date().toISOString() }))) {
         if (saveDayService(ymd, "service" in day ? day.service : null)) added += 1;
       }
+      restoreTypedHours(ymd, day, tte, td, hoursSource);
       continue;
     }
     if (current !== null && state === "actuel" && sameDay(day, current)) continue;

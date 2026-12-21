@@ -118,4 +118,19 @@ describe("planning history between devices", () => {
     expect(restorePlanningHistoryCsv(csv)).toBe(0);
     expect(planningHistoryCsv([...store.keys()]).csv).toBe(csv);
   });
+
+  it("brings back typed hours, never over hours already typed", async () => {
+    const { restorePlanningHistoryCsv } = await import("./planning.ts");
+    const head = "Date;Service;Début;Fin;Amplitude;Reçu le;État;TTE;TD;Source des heures";
+    const csv = [head, "05/01/2027;202;05:44;11:15;05:31;;actuel;05:30;05:31;Mon planning", "06/01/2027;202;05:44;11:15;05:31;;actuel;05:30;05:31;fiche du service"].join("\r\n");
+    store.set("copibus.hours.20270105", JSON.stringify({ work: "01:00" }));
+    store.delete("copibus.plan.20270105");
+    restorePlanningHistoryCsv(csv);
+    expect(JSON.parse(store.get("copibus.hours.20270105") ?? "{}")).toEqual({ work: "01:00" });
+    store.delete("copibus.hours.20270105");
+    store.delete("copibus.plan.20270105");
+    restorePlanningHistoryCsv(csv);
+    expect(JSON.parse(store.get("copibus.hours.20270105") ?? "{}")).toEqual({ work: "05:30", duty: "05:31" });
+    expect(store.get("copibus.hours.20270106")).toBeUndefined();
+  });
 });

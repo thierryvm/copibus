@@ -472,7 +472,7 @@ export function Me() {
       <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
       <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
       <p className="muted small">
-        Version {__APP_VERSION__}
+        Version {__BUILD_LABEL__}
         {duties.state === "ok" && <> · services {dutyServices(duties.versions).join(", ")}</>}
       </p>
     </div>
@@ -607,7 +607,7 @@ export function Me() {
         </a>
         <a className="card me-link" href="#/me?s=apropos">
           <span className="toggle-label">À propos</span>
-          <span className="toggle-help">Version {__APP_VERSION__}, horaires TEC, mentions</span>
+          <span className="toggle-help">Version {__BUILD_LABEL__}, horaires TEC, mentions</span>
         </a>
       </nav>
     </section>

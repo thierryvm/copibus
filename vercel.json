@@ -78,6 +78,9 @@
     },
     "api/alerts.js": {
       "maxDuration": 15
+    },
+    "api/nav.js": {
+      "maxDuration": 15
     }
   }
 }

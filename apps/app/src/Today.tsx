@@ -43,7 +43,7 @@ import { useAlerts } from "./alerts.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, FreeCourseLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, DiscoverLink, FreeCourseLink, GoToLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -789,7 +789,12 @@ export function Today() {
       onOpen={() => setSheetOpen(true)}
     />
   );
-  const freeCourse = ymd === todayYmd && <FreeCourseLink />;
+  const freeCourse = ymd === todayYmd && (
+    <>
+      <FreeCourseLink />
+      <GoToLink />
+    </>
+  );
   const withSheet = status !== "missing" && duties.state === "ok" && chosen !== null && ready !== null && matches !== null;
 
   let body: ReactNode = null;

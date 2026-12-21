@@ -1,6 +1,6 @@
 -- ADR 0014: every policy on profiles and vaults, allowed and refused.
 begin;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, email, aud, role) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', 'authenticated', 'authenticated'),
@@ -34,6 +34,7 @@ insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, c
 set local role authenticated;
 select pg_temp.act_as('11111111-1111-1111-1111-111111111111', 'aal1');
 select is((select count(*) from public.vaults), 0::bigint, 'aal1 cannot read the vault once two-step is on');
+select throws_ok($$ select public.delete_my_account() $$, '42501', null, 'aal1 cannot delete the account once two-step is on');
 select pg_temp.act_as('11111111-1111-1111-1111-111111111111', 'aal2');
 select is((select count(*) from public.vaults), 1::bigint, 'aal2 reads it');
 

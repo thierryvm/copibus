@@ -205,3 +205,28 @@ export type { Revisit, RouteParts } from "./routeStretch.ts";
 export { blendRoad, simplifyRoad, splitRoad, roadSteps, roadFromFile, roadLength, encodePolyline, ROAD_MAX_OFF_M } from "./road.ts";
 export type { Road, RoadFile } from "./road.ts";
 export { BUS_DIMENSIONS, BUS_COSTING_OPTIONS } from "./busProfile.ts";
+export {
+  NAV_AREA,
+  NAV_MAX_KM,
+  NAV_MAX_STOPS,
+  NAV_ARRIVED_M,
+  PLACE_QUERY_MIN,
+  PLACE_QUERY_MAX,
+  REROUTE_OFF_M,
+  REROUTE_AFTER_MS,
+  REROUTE_MIN_GAP_MS,
+  inNavArea,
+  parseLatLonParam,
+  latLonParam,
+  cleanPlaceQuery,
+  parsePhotonPlaces,
+  valhallaToNavRoute,
+  remainingSeconds,
+  shouldReroute,
+  searchKnownPlaces,
+  upcomingTurn,
+  stopsReached,
+} from "./navRoute.ts";
+export type { Place, NavRoute } from "./navRoute.ts";
+export { VEHICLES, DEFAULT_VEHICLE, parseVehicle, vehicleCosting, vehicleLimits } from "./vehicle.ts";
+export type { VehicleKind, Vehicle } from "./vehicle.ts";

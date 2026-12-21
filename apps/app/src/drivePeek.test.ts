@@ -1,25 +1,44 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DutyEntry, LatLon } from "@copibus/core";
-import { PEEK_MS, backToCourse } from "./drivePeek.ts";
+import { PEEK_MS, backToGuidance, regainsCourse, type PeekFix } from "./drivePeek.ts";
 import { rememberDrive, wasDriving } from "./driveSession.ts";
 
 const out: LatLon[] = [[50.5, 5.7], [50.55, 5.7], [50.6, 5.7]];
-const other: LatLon[] = [[50.6, 5.7], [50.6, 5.8]];
-const bus = (lat: number, lon = 5.7, speed: number | null = 10) => ({ pos: [lat, lon] as LatLon, speed });
+const back = [...out].reverse();
+/** A bus on the way north, unless told otherwise. */
+const bus = (lat: number, lon = 5.7, speed: number | null = 10, heading: number | null = 0): PeekFix => ({ pos: [lat, lon], speed, heading });
 
 describe("« Suivant » touched by mistake", () => {
-  it("comes back alone when the bus keeps driving the course left", () => {
-    expect(backToCourse(bus(50.53), out, null, PEEK_MS)).toBe(true);
-    expect(backToCourse(bus(50.53), out, other, PEEK_MS)).toBe(true);
+  it("comes back alone when the bus keeps driving the step under way", () => {
+    expect(backToGuidance(bus(50.53), out, PEEK_MS)).toBe(true);
   });
   it("leaves the driver his choice in every other case", () => {
-    expect(backToCourse(bus(50.53), out, null, PEEK_MS - 1)).toBe(false);
-    expect(backToCourse(bus(50.53, 5.7, 0), out, null, PEEK_MS)).toBe(false);
-    expect(backToCourse(bus(50.53, 5.7, null), out, null, PEEK_MS)).toBe(false);
-    // Elsewhere, at the end of the line, or on streets both courses use.
-    expect(backToCourse(bus(50.53, 5.75), out, null, PEEK_MS)).toBe(false);
-    expect(backToCourse(bus(50.5995), out, null, PEEK_MS)).toBe(false);
-    expect(backToCourse(bus(50.53), out, [...out].reverse(), PEEK_MS)).toBe(false);
+    expect(backToGuidance(bus(50.53), out, PEEK_MS - 1)).toBe(false);
+    expect(backToGuidance(bus(50.53, 5.7, 0), out, PEEK_MS)).toBe(false);
+    expect(backToGuidance(bus(50.53, 5.7, null), out, PEEK_MS)).toBe(false);
+    expect(backToGuidance(bus(50.53, 5.7, 10, null), out, PEEK_MS)).toBe(false);
+    // Elsewhere, or at the end of the line.
+    expect(backToGuidance(bus(50.53, 5.75), out, PEEK_MS)).toBe(false);
+    expect(backToGuidance(bus(50.5995), out, PEEK_MS)).toBe(false);
+  });
+  it("never takes the way back over the same road for the course just finished", () => {
+    expect(backToGuidance(bus(50.53, 5.7, 10, 180), out, PEEK_MS)).toBe(false);
+    expect(backToGuidance(bus(50.53, 5.7, 10, 180), back, PEEK_MS)).toBe(true);
+  });
+});
+
+describe("a late course left for a diversion", () => {
+  const leftAt = 3000;
+  it("goes on once the bus is back on the line, further along", () => {
+    expect(regainsCourse(bus(50.54), out, leftAt, null)).toBe(true);
+    expect(regainsCourse(bus(50.54), out, leftAt, back)).toBe(true);
+  });
+  it("stays given up when the bus is behind, elsewhere, turned round, arrived, or on the next step's road", () => {
+    expect(regainsCourse(bus(50.51), out, leftAt, null)).toBe(false);
+    expect(regainsCourse(bus(50.54, 5.75), out, leftAt, null)).toBe(false);
+    expect(regainsCourse(bus(50.54, 5.7, 10, 180), out, leftAt, null)).toBe(false);
+    expect(regainsCourse(bus(50.5995), out, leftAt, null)).toBe(false);
+    expect(regainsCourse(bus(50.54), out, leftAt, out)).toBe(false);
   });
 });
 

@@ -7,6 +7,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { SIM_SPEED, nextSimSpeed, simSeconds, withSpeed, type SimClock } from "./simClock.ts";
 import {
   BANNEUX_DEPOT,
+  HOLD_MAX_S,
   SPRIMONT_DEPOT,
   depotLabel,
   OFF_ROUTE_M,
@@ -40,7 +41,6 @@ import {
   nextStopIndex,
   isApproaching,
   pointAlong,
-  matchFix,
   forwardNextStop,
   dropContradictedTurns,
   courseTurnarounds,
@@ -81,7 +81,7 @@ import {
   chatMoment,
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
-import { backToCourse, stillOnCourse } from "./drivePeek.ts";
+import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
 import { useBackGesture } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
@@ -314,6 +314,16 @@ function parseTurns(raw: unknown): TurnManeuver[] {
   return out.sort((a, b) => a.along - b.along);
 }
 
+/**
+ * The road of a step: a course follows its GTFS line; an empty run follows its bus-profile route, so
+ * its turns are matched with the same care (hint, heading, plausible reach).
+ */
+function guideLine(step: DriveStep<DriveLeg> | undefined, deadheads: ReadonlyMap<string, Deadhead>): readonly LatLon[] | null {
+  if (step?.kind === "course") return step.leg.line;
+  if (step?.kind === "transfer") return deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`)?.line ?? null;
+  return null;
+}
+
 /** A course's turns: Valhalla's precomputed ones plus the U-turns of its school spurs. */
 function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnManeuver[]>): readonly TurnManeuver[] | undefined {
   const raw = leg.turns ? maneuvers.get(`${leg.turns.routeId}:${leg.turns.pattern}`) : undefined;
@@ -496,6 +506,8 @@ export default function Drive({
   // Paused: the speed to go back to.
   const [pausedSpeed, setPausedSpeed] = useState<number | null>(null);
   const [manual, setManual] = useState<number | null>(startAt ?? null);
+  /** Since when the driver looks at another step, and the one he left. */
+  const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
   const [muted, setMuted] = useState(false);
   const eveSpeaking = useEveSpeaking();
   // Ève does not chat in the first minutes after the screen opens.
@@ -519,6 +531,8 @@ export default function Drive({
   const [follow, setFollow] = useState(true);
   const [gps, setGps] = useState<GpsState>("waiting");
   const [fix, setFix] = useState<Fix | null>(null);
+  /** The last precise fix: one vague or missing position must not make a late bus lose its course. */
+  const [goodFix, setGoodFix] = useState<Fix | null>(null);
   const [mapError, setMapError] = useState(false);
   /** The map has not loaded within MAP_WAIT_MS: guidance goes on without it. */
   const [mapSlow, setMapSlow] = useState(false);
@@ -536,10 +550,12 @@ export default function Drive({
   const clockIdx = otherDay ? 0 : stepAt(steps, nowSec);
   // A late bus is still on its course when the clock says it should be done:
   // the course keeps the screen (and the GPS) until it reaches its last stop.
-  const heldStep = fix !== null && !sim ? steps[fix.step] : undefined;
+  const blind = fix === null || fix.accuracy > POOR_ACCURACY_M;
+  const held = !sim && goodFix !== null && (!blind || nowMs - goodFix.time <= BLIND_HOLD_MS) ? goodFix : null;
+  const heldStep = held ? steps[held.step] : undefined;
   const heldEnd = heldStep?.kind === "course" ? alongsByLeg.get(heldStep.leg)?.at(-1) : undefined;
-  const timeIdx = activeStep(steps, nowSec, clockIdx, fix && fix.accuracy <= POOR_ACCURACY_M
-    ? { step: fix.step, offM: fix.off, remainingM: heldEnd !== undefined && fix.along !== null ? heldEnd - fix.along : null }
+  const timeIdx = activeStep(steps, nowSec, clockIdx, held
+    ? { step: held.step, offM: held.off, remainingM: heldEnd !== undefined && held.along !== null ? heldEnd - held.along : null }
     : null);
   const idx = Math.min(manual ?? timeIdx, steps.length - 1);
   const step = steps[idx];
@@ -660,6 +676,7 @@ export default function Drive({
   // guidance is live again: no more stuck preview, the camera follows the bus.
   if (manual !== null && !sim && manual === timeIdx) {
     setManual(null);
+    setPeek(null);
     setFollow(true);
   }
   const afterCourse = manual === null && step?.kind === "transfer" && lastCourse?.idx === idx - 1 ? lastCourse : null;
@@ -669,16 +686,13 @@ export default function Drive({
 
   // Looking at another step on a real drive: nothing is announced for the road any more. Said on
   // screen, with one touch to come back; and if the bus keeps driving the course left, it comes back alone.
-  const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
   const liveDrive = !sim && !otherDay && firstStart !== undefined && nowSec >= firstStart;
-  const peekStep = peek ? steps[peek.from] : undefined;
-  const leftLine = peek && peek.from !== idx && peekStep?.kind === "course" ? peekStep.leg.line : null;
-  const freshFix = !rough && !stale ? fix : null;
-  const onLeft = leftLine !== null && freshFix !== null && stillOnCourse(leftLine, freshFix.pos);
-  // Driving the step chosen by hand (service changed on the way): that is guidance, not a look ahead.
-  const guidedHere = fromHere !== null || (leg !== null && usable && !offLine && !onLeft);
-  const peeking = liveDrive && (onLeft || (manual !== null && manual !== timeIdx)) && !guidedHere;
-  const comeBack = liveDrive && peek !== null && leftLine !== null && freshFix !== null && backToCourse(freshFix, leftLine, leg?.line ?? null, nowMs - peek.at);
+  // The step to go back to: the one under way, or the one started by hand ("Guider à partir d'ici").
+  const backIdx = peek !== null && fromStop !== null && fromStop.step === peek.from ? peek.from : timeIdx;
+  const backLine = guideLine(steps[backIdx], deadheads);
+  const peeking = liveDrive && manual !== null && manual !== timeIdx && fromHere === null;
+  const backArrived = lastCourse?.idx === backIdx && lastCourse.arrived;
+  const comeBack = peeking && peek !== null && backLine !== null && fix !== null && !rough && !stale && backToGuidance(fix, backLine, nowMs - peek.at, backArrived);
 
   // Leaving in the middle of a service asks first: a brush on "Retour" or the back gesture stopped Ève.
   const [ask, confirmSheet] = useConfirm();
@@ -749,22 +763,17 @@ export default function Drive({
   // The GPS callback needs the step the clock says is running, and its line, without
   // restarting the watch. A step the driver only previews never receives the fixes.
   const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
-  // A course follows its GTFS line; an empty run follows its bus-profile route, so
-  // its turns are matched with the same care (hint, heading, plausible reach).
-  const timeLine =
-    timeStep?.kind === "course"
-      ? timeStep.leg.line
-      : timeStep?.kind === "transfer"
-        ? (deadheads.get(`${timeStep.from.stop.id}>${timeStep.to.stop.id}`)?.line ?? null)
-        : null;
+  const timeLine = guideLine(timeStep, deadheads);
   // The last good fix (precise enough), the only one trusted to place the next.
   const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
-  const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
+  const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null; steps: readonly DriveStep<DriveLeg>[]; ymd: string }>({ idx, timeIdx, line: null, fix: null, steps, ymd });
+  // Where the bus last was on a course's line, to take a late course up again after a diversion.
+  const courseRef = useRef<{ step: number; along: number; time: number } | null>(null);
   const labelRef = useRef<string | null>(null);
   useEffect(() => {
     const at = steps[Math.min(timeIdx, steps.length - 1)];
     labelRef.current = `${service} · ${at && at.kind === "course" ? at.leg.title : (at?.kind ?? "étape")}`;
-    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
+    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix, steps, ymd };
   });
 
   useEffect(() => {
@@ -776,7 +785,7 @@ export default function Drive({
     }
     const id = geo.watchPosition(
       (p) => {
-        const { timeIdx: stepIdx, line } = ctxRef.current;
+        const ctx = ctxRef.current;
         const now = Date.now();
         const pos: LatLon = [p.coords.latitude, p.coords.longitude];
         const moving = p.coords.speed !== null && p.coords.speed > 2;
@@ -785,13 +794,30 @@ export default function Drive({
         // and back) must not swap passes: the match stays near the last good fix,
         // no further ahead than the bus can have driven since, and on the side of
         // the street that runs the way the bus is heading.
-        const track = trackRef.current?.step === stepIdx ? trackRef.current : null;
-        const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
-        if (proj && p.coords.accuracy <= POOR_ACCURACY_M) trackRef.current = { step: stepIdx, along: proj.along, time: now };
+        const precise = p.coords.accuracy <= POOR_ACCURACY_M;
+        const left = courseRef.current;
+        const leftStep = left && left.step < ctx.timeIdx ? ctx.steps[left.step] : undefined;
+        const regained =
+          precise &&
+          left !== null &&
+          leftStep?.kind === "course" &&
+          secondsSinceMidnight(ctx.ymd, now) <= leftStep.end + HOLD_MAX_S &&
+          regainsCourse({ pos, speed: p.coords.speed, heading }, leftStep.leg.line, left.along, ctx.line)
+            ? { step: left.step, line: leftStep.leg.line }
+            : null;
+        const stepIdx = regained?.step ?? ctx.timeIdx;
+        const line = regained?.line ?? ctx.line;
+        const track = regained ? left : trackRef.current?.step === stepIdx ? trackRef.current : null;
+        const proj = line ? placeOnLine(line, pos, track, heading, p.coords.accuracy, now) : null;
+        // Off the line, the last place on it stays the reference: the bus joins the line again from there.
+        if (proj && precise && proj.off <= OFF_ROUTE_M) {
+          trackRef.current = { step: stepIdx, along: proj.along, time: now };
+          if (ctx.steps[stepIdx]?.kind === "course") courseRef.current = trackRef.current;
+        }
         // For the journal of voice cuts: where and on which course Ève was speaking.
         setVoiceContext(pos, labelRef.current);
         setGps("ok");
-        setFix({
+        const next: Fix = {
           pos,
           accuracy: p.coords.accuracy,
           heading,
@@ -800,7 +826,9 @@ export default function Drive({
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
           time: now,
-        });
+        };
+        setFix(next);
+        if (precise) setGoodFix(next);
       },
       (err) => {
         // A fix kept after the GPS is lost would freeze the bus on the map as if it were live.
@@ -1361,13 +1389,13 @@ export default function Drive({
   }, [mapReady, busLat, busLon, busHeading, following, sim]);
 
   const resumeGuidance = () => {
-    setManual(onLeft && peek ? peek.from : null);
+    setManual(backIdx === timeIdx ? null : backIdx);
     setPeek(null);
     setFollow(true);
     framedRef.current = -1;
   };
   const comeBackAlone = useEffectEvent(() => {
-    if (!muted) say("Tu roules toujours sur la même course : je reprends le guidage.");
+    if (!muted) say("Tu roules toujours : je reprends le guidage.");
     resumeGuidance();
   });
   useEffect(() => {

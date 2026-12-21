@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
@@ -79,6 +79,9 @@ import {
   chatLine,
   chatMoment,
 } from "@copibus/core";
+import { useConfirm } from "./Confirm.tsx";
+import { backToCourse, stillOnCourse } from "./drivePeek.ts";
+import { useBackGesture } from "./driveSession.ts";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
@@ -651,6 +654,32 @@ export default function Drive({
   const punct = livePunct ?? afterCourse?.punct ?? null;
   // The time really left at the terminus is known only once the bus was seen there.
   const liveLayover = afterCourse?.arrived === true;
+
+  // Looking at another step on a real drive: nothing is announced for the road any more. Said on
+  // screen, with one touch to come back; and if the bus keeps driving the course left, it comes back alone.
+  const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
+  const liveDrive = !sim && !otherDay && firstStart !== undefined && nowSec >= firstStart;
+  const peekStep = peek ? steps[peek.from] : undefined;
+  const leftLine = peek && peek.from !== idx && peekStep?.kind === "course" ? peekStep.leg.line : null;
+  const freshFix = !rough && !stale ? fix : null;
+  const onLeft = leftLine !== null && freshFix !== null && stillOnCourse(leftLine, freshFix.pos);
+  // Driving the step chosen by hand (service changed on the way): that is guidance, not a look ahead.
+  const guidedHere = fromHere !== null || (leg !== null && usable && !offLine && !onLeft);
+  const peeking = liveDrive && (onLeft || (manual !== null && manual !== timeIdx)) && !guidedHere;
+  const comeBack = liveDrive && peek !== null && leftLine !== null && freshFix !== null && backToCourse(freshFix, leftLine, leg?.line ?? null, nowMs - peek.at);
+
+  // Leaving in the middle of a service asks first: a brush on "Retour" or the back gesture stopped Ève.
+  const [ask, confirmSheet] = useConfirm();
+  const asking = useRef(false);
+  const leave = async () => {
+    if (!liveDrive || step?.kind === "end") return onClose();
+    if (asking.current) return;
+    asking.current = true;
+    const yes = await ask({ title: "Arrêter le guidage ?", text: "Ève n'annoncera plus rien. Tu pourras reprendre depuis Aujourd'hui.", ok: "Arrêter" });
+    asking.current = false;
+    if (yes) onClose();
+  };
+  useBackGesture(() => void leave());
 
   const busPos: LatLon | null = !sim
     ? (fix?.pos ?? null)
@@ -1319,6 +1348,22 @@ export default function Drive({
     });
   }, [mapReady, busLat, busLon, busHeading, following, sim]);
 
+  const resumeGuidance = () => {
+    setManual(onLeft && peek ? peek.from : null);
+    setPeek(null);
+    setFollow(true);
+    framedRef.current = -1;
+  };
+  const comeBackAlone = useEffectEvent(() => {
+    if (!muted) say("Tu roules toujours sur la même course : je reprends le guidage.");
+    resumeGuidance();
+  });
+  useEffect(() => {
+    if (!comeBack) return;
+    const t = setTimeout(comeBackAlone, 0);
+    return () => clearTimeout(t);
+  }, [comeBack]);
+
   if (!step) return null;
 
   const pickedStop = picked && picked.step === idx ? lineStops[picked.stop] : undefined;
@@ -1388,6 +1433,8 @@ export default function Drive({
       // Looking ahead or back: the camera follows the bus when it is near that
       // step (at the terminus, "Suivant" shows the next course from where the bus
       // stands), otherwise it frames that step's route and stops.
+      const at = Date.now();
+      setPeek((p) => ({ from: p && peeking ? p.from : idx, at }));
       setManual(steps.indexOf(t));
       setFollow(true);
       framedRef.current = -1;
@@ -1397,8 +1444,9 @@ export default function Drive({
   // Rendered on the body: an animated card around the caller must never trap this full-screen view.
   return createPortal(
     <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
+      {confirmSheet}
       <header className={`drive-top tone-${mode.tone}`}>
-        <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le mode conduite et revenir à l'accueil">
+        <button type="button" className="drive-exit" onClick={() => void leave()} aria-label="Quitter le mode conduite et revenir à l'accueil">
           <ArrowLeft className="ico" aria-hidden="true" />
           <span className="drive-exit-text">Retour</span>
         </button>
@@ -1455,8 +1503,13 @@ export default function Drive({
               {badge && <p className="drive-map-cover-help">Ligne {badge.shortName} · {destination}</p>}
             </div>
           ))}
-        {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
-        {joining && firstStopOfLeg && (
+        {peeking && (
+          <p className="drive-off drive-joining" role="status">
+            Tu regardes une autre étape : Ève ne guide plus
+          </p>
+        )}
+        {!peeking && offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {!peeking && joining && firstStopOfLeg && (
           <p className="drive-off drive-joining">
             Rejoins le départ : {stopLabel(firstStopOfLeg.stop)} à {formatClock(firstStopOfLeg.departure)}
           </p>
@@ -1509,8 +1562,8 @@ export default function Drive({
             )}
           </div>
         )}
-        {!following && nearHere && !before && (
-          <button type="button" className="btn drive-recenter" onClick={() => { setManual(null); setFollow(true); }}>
+        {!following && nearHere && !before && !peeking && (
+          <button type="button" className="btn drive-recenter" onClick={resumeGuidance}>
             Recentrer
           </button>
         )}
@@ -1627,9 +1680,16 @@ export default function Drive({
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
         </button>
-        <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
-          Suivant
-        </button>
+        {/* Same place as "Suivant": a second touch undoes the first. Further steps are in the menu. */}
+        {peeking ? (
+          <button type="button" className="drive-btn drive-btn-main" onClick={resumeGuidance}>
+            Reprendre
+          </button>
+        ) : (
+          <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
+            Suivant
+          </button>
+        )}
         <button
           type="button"
           className="drive-btn"
@@ -1655,12 +1715,20 @@ export default function Drive({
 
       {menu && (
         <div className="drive-menu" role="menu">
-          {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {!sim && (
-            <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
-              Simuler cette étape (à l'arrêt)
+            <button type="button" role="menuitem" className="btn btn-big" disabled={manual === null && !peeking} onClick={() => { setMenu(false); resumeGuidance(); }}>
+              Reprendre le guidage
             </button>
           )}
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+            Étape précédente
+          </button>
+          {!sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
+              Étape suivante
+            </button>
+          )}
+          {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {sim && (
             <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>
               Recommencer la journée depuis le début
@@ -1693,12 +1761,6 @@ export default function Drive({
             <p className="drive-menu-label">Carte</p>
             <MapThemeChoice value={mapTheme} onChange={(t) => { setMenu(false); setMapTheme(t); }} />
           </div>
-          <button type="button" role="menuitem" className="btn btn-ghost" disabled={manual === null} onClick={() => { setMenu(false); setManual(null); setFollow(true); }}>
-            Suivre l'heure
-          </button>
-          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
-            Étape précédente
-          </button>
           {!sim && (
             <button
               type="button"
@@ -1713,7 +1775,12 @@ export default function Drive({
               Rouler une autre course
             </button>
           )}
-          <button type="button" role="menuitem" className="btn btn-ghost" onClick={onClose}>
+          {!sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
+              Simuler cette étape (à l'arrêt)
+            </button>
+          )}
+          <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); void leave(); }}>
             Quitter le mode conduite
           </button>
         </div>

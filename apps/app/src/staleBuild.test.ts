@@ -5,7 +5,7 @@ function env(over: Partial<StaleBuildEnv> = {}): StaleBuildEnv {
   let tried: string | null = null;
   return {
     latestId: async () => "new",
-    isDriving: () => false,
+    isBusy: () => false,
     runningId: "old",
     applyWaiting: () => false,
     hardReload: vi.fn(async () => undefined),
@@ -25,8 +25,8 @@ describe("reconcileBuild", () => {
     expect(await reconcileBuild(env({ latestId: async () => null }))).toBe("unknown");
   });
   it("never reloads under a driving screen", async () => {
-    const e = env({ isDriving: () => true });
-    expect(await reconcileBuild(e)).toBe("driving");
+    const e = env({ isBusy: () => true });
+    expect(await reconcileBuild(e)).toBe("busy");
     expect(e.hardReload).not.toHaveBeenCalled();
   });
   it("takes the waiting version when there is one", async () => {

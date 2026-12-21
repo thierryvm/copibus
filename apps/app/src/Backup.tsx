@@ -7,7 +7,7 @@ import { deleteBackupRow, fetchBackupRow, syncBackup, type BackupRow } from "./b
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
 import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
 import { BACKUP_META_KEY, ok, readMeta, writeMeta } from "./backupSnapshot.ts";
-import { clearFailures, fetchAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
+import { clearFailures, fetchAccountVault, planSync, pushAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
 import { WrongSecretError, unlockVault, unlockVaultWithRecovery, type VaultBlob } from "./vaultCrypto.ts";
 
 type View =
@@ -37,6 +37,8 @@ export function BackupCard({ session }: { session: Session }) {
   const [useCode, setUseCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The account holds a backup that no vault on hand can open: offer to start over. */
+  const [unreadable, setUnreadable] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -70,8 +72,22 @@ export function BackupCard({ session }: { session: Session }) {
       const sb = await getClient();
       let key: CryptoKey;
       let wrapped = null;
-      if (v.s === "restore") key = await openBackupKey(open.key, v.row.blob.wrapped);
-      else ({ key, wrapped } = await newBackupKey(open.key));
+      if (v.s === "restore") {
+        try {
+          key = await openBackupKey(open.key, v.row.blob.wrapped);
+        } catch {
+          // The vault opened, but it is not the one that sealed this backup.
+          setUnreadable(true);
+          throw new Error("unreadable");
+        }
+      } else {
+        // The backup key is wrapped by the vault's key: the vault itself must be safe in the account first,
+        // or a reinstalled phone would find a backup it can never open.
+        const plan = planSync(readLocalVault(), await fetchAccountVault(sb, userId));
+        if (plan.kind === "choose") throw new Error("two-vaults");
+        if (plan.kind === "push") await pushAccountVault(sb, userId, v.vault);
+        ({ key, wrapped } = await newBackupKey(open.key));
+      }
       if (!(await saveBackupKey(userId, key))) throw new Error("storage");
       // The vault comes back with the backup, so the phone is whole again.
       if (!readLocalVault()) writeLocalVault(v.vault);
@@ -85,6 +101,8 @@ export function BackupCard({ session }: { session: Session }) {
         recordFailure();
         setError(useCode ? "Code de secours incorrect." : "Phrase incorrecte.");
       } else if (err instanceof Error && err.message === "storage") setError("Ce téléphone refuse de garder la clé (navigation privée ?).");
+      else if (err instanceof Error && err.message === "unreadable") setError("Cette sauvegarde a été faite avec un autre coffre : elle est illisible.");
+      else if (err instanceof Error && err.message === "two-vaults") setError("Le coffre de ce téléphone et celui de ton compte sont différents : ouvre d'abord Mon coffre pour choisir lequel garder.");
       else setError("Ça n'a pas marché. Réessaie avec du réseau.");
     } finally {
       setBusy(false);
@@ -121,6 +139,23 @@ export function BackupCard({ session }: { session: Session }) {
       await deleteBackupRow(await getClient(), userId);
       await forgetBackupKey();
       window.localStorage.removeItem(BACKUP_META_KEY);
+      await load();
+    } catch {
+      setError("Pas de réseau ? Réessaie plus tard.");
+    }
+  }
+
+  async function startOver() {
+    const yes = await ask({
+      title: "Repartir de zéro ?",
+      text: "La sauvegarde du compte est illisible : elle est effacée du compte, puis tu en crées une nouvelle. Ce qui est sur ce téléphone ne bouge pas.",
+      ok: "Effacer et repartir",
+    });
+    if (!yes) return;
+    try {
+      await deleteBackupRow(await getClient(), userId);
+      setUnreadable(false);
+      setError(null);
       await load();
     } catch {
       setError("Pas de réseau ? Réessaie plus tard.");
@@ -181,10 +216,24 @@ export function BackupCard({ session }: { session: Session }) {
           ? "Ton compte garde une sauvegarde chiffrée. Donne la phrase de ton coffre pour la rouvrir sur ce téléphone."
           : "Réglages, voix, services, planning et heures : une copie chiffrée dans ton compte, que seule la phrase de ton coffre ouvre. Personne d'autre ne peut la lire, pas même l'éditeur."}
       </p>
+      {sheet}
       {!view.vault ? (
-        <p className="small">
-          Il faut d'abord <a href="#/vault">créer ton coffre</a> : sa phrase protège aussi la sauvegarde.
-        </p>
+        <>
+          {restoring ? (
+            <>
+              <p className="small warn-text">
+                Ton compte garde une sauvegarde, mais pas le coffre qui l'ouvre (il n'a jamais été copié dans le compte). Elle ne peut pas être lue.
+              </p>
+              <button type="button" className="btn btn-ghost danger" onClick={() => void startOver()}>
+                Repartir de zéro
+              </button>
+            </>
+          ) : (
+            <p className="small">
+              Il faut d'abord <a href="#/vault">créer ton coffre</a> : sa phrase protège aussi la sauvegarde.
+            </p>
+          )}
+        </>
       ) : (
         <>
           {useCode ? (
@@ -207,6 +256,11 @@ export function BackupCard({ session }: { session: Session }) {
           <button type="button" className="btn btn-ghost" onClick={() => (setUseCode(!useCode), setError(null))}>
             {useCode ? "Utiliser ma phrase" : "Phrase oubliée ? Code de secours"}
           </button>
+          {restoring && unreadable && (
+            <button type="button" className="btn btn-ghost danger" onClick={() => void startOver()}>
+              Repartir de zéro
+            </button>
+          )}
         </>
       )}
     </form>

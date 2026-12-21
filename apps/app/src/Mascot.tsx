@@ -2,6 +2,7 @@ import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncEx
 import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
 import { readPresence, readVoiceChoice } from "./settings.ts";
 import { cloudPending, cloudSay, hushCloud, unlockCloudAudio } from "./cloudVoice.ts";
+import { logVoiceCut, type CutCause } from "./voiceLog.ts";
 
 export type MascotState = EveMood;
 
@@ -56,11 +57,24 @@ export function speechChunks(text: string): string[] {
 const MAX_QUEUED = 4;
 /** Nothing heard from the engine for this long while it claims to talk: it is stuck. */
 const STALL_MS = 30_000;
+/** A quiet engine for this long, with sentences still listed, has dropped their events. */
+const IDLE_GAP_MS = 1_500;
 /**
  * Utterances not yet finished. Kept referenced so the browser cannot collect
  * one mid-sentence (a known WebKit and Blink bug that silences the voice).
  */
 const live = new Set<SpeechSynthesisUtterance>();
+/** What each unfinished sentence is, for the journal of voice cuts. */
+const liveMeta = new WeakMap<SpeechSynthesisUtterance, { text: string; engine: string; started: boolean }>();
+
+/** Notes every unfinished sentence in the journal of voice cuts. */
+function logLive(cause: CutCause, detail?: string, onlyStarted = false): void {
+  for (const u of live) {
+    const m = liveMeta.get(u);
+    if (m && (m.started || !onlyStarted)) logVoiceCut({ text: m.text, engine: m.engine, cause, ...(detail !== undefined ? { detail } : {}) });
+  }
+}
+
 /** Last sign of life from the speech engine (a sentence queued, started or ended). */
 let lastActivity = 0;
 
@@ -114,17 +128,28 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   const { rate, pitch } = voiceSettings(tone);
   u.rate = rate;
   u.pitch = pitch;
+  const meta = { text: said, engine: `phone:${voice?.name ?? "default"}`, started: false };
+  liveMeta.set(u, meta);
   const done = () => {
     live.delete(u);
     lastActivity = Date.now();
     if (live.size === 0) setSpeaking(null);
   };
   u.onstart = () => {
+    meta.started = true;
     lastActivity = Date.now();
     if (live.has(u)) setSpeaking(tone);
   };
-  u.onend = done;
+  u.onend = () => {
+    // A sentence that ends without ever starting was not heard.
+    if (live.has(u) && !meta.started) logVoiceCut({ text: said, engine: meta.engine, cause: "ended-without-start" });
+    done();
+  };
   u.onerror = (event?: SpeechSynthesisErrorEvent) => {
+    // Our own cancel already noted its sentence (the journal) and emptied the set.
+    const wasLive = live.has(u);
+    const willRetry = !retried && !!voice && !!event && VOICE_FAILURES.has(event.error);
+    if (wasLive) logVoiceCut({ text: said, engine: meta.engine, cause: "engine-error", detail: event?.error ?? "unknown", retried: willRetry });
     done();
     // An online voice without network: never again this session, and this
     // sentence is said once more with the next voice, so nothing is lost.
@@ -135,6 +160,12 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   };
   live.add(u);
   lastActivity = Date.now();
+  // After an interruption (a call, Siri) iOS can leave the engine paused:
+  // every later sentence then waited in silence.
+  if (synth.paused) {
+    logVoiceCut({ text: said, engine: meta.engine, cause: "system-paused", detail: "resumed before speaking", retried: true });
+    synth.resume();
+  }
   synth.speak(u);
 }
 
@@ -142,7 +173,7 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
  * Tries the online neural voice first; it falls back on its own to the phone voice
  * when the clip cannot be fetched or played. Returns false when it did not take the line.
  */
-function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined, now: number): boolean {
+function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined, now: number, valid?: () => boolean): boolean {
   return cloudSay(
     naturalPhrasing(spokenText(text)),
     {
@@ -156,8 +187,9 @@ function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined
         if (cloudPending() === 0 && live.size === 0) setSpeaking(null);
       },
       fallback: () => {
-        if (synth) for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
+        if (synth && (!valid || valid())) for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
       },
+      ...(valid ? { valid } : {}),
     },
     now,
   );
@@ -196,6 +228,7 @@ export function wakeEve(): void {
 export function hushEve(): void {
   hushCloud();
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  logLive("cut-by-app", "hush", true);
   synth?.cancel();
   live.clear();
   setSpeaking(null);
@@ -220,14 +253,21 @@ export function sayNow(text: string, tone: Tone = "info"): void {
  * Returns false when the text was not queued (no voice, or the queue is full),
  * so the caller can try again rather than mark it as said.
  */
-export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
+export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info", valid?: () => boolean): boolean {
+  // Pointless by now (a stop already passed in a fast simulation): handled, never said.
+  if (valid && !valid()) return true;
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  if (synth && live.size > 0 && !synth.speaking && !synth.pending) {
+  // Between two sentences iOS briefly reports neither speaking nor pending:
+  // only a quiet engine for a moment means the sentences ended without events
+  // (otherwise the natural voice started over the phone's, which cut it).
+  if (synth && live.size > 0 && !synth.speaking && !synth.pending && now - lastActivity > IDLE_GAP_MS) {
+    logLive("events-lost");
     live.clear(); // ended without events
     setSpeaking(null);
   }
   if (synth && live.size > 0 && now - lastActivity > STALL_MS) {
     // The engine claims to talk but has said nothing for a long while: restart it.
+    logLive("engine-stalled", `${Math.round((now - lastActivity) / 1000)} s`);
     synth.cancel();
     live.clear();
     setSpeaking(null);
@@ -236,7 +276,7 @@ export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "i
     // The phone voice is quiet, so the online voice may take the line.
     // A cloud line counts as one queued sentence.
     if (cloudPending() + 1 > MAX_QUEUED) return false;
-    if (sayInCloud(text, tone, synth, now)) return true;
+    if (sayInCloud(text, tone, synth, now, valid)) return true;
   }
   // Never talk over a cloud clip with the phone voice: let the caller retry.
   if (!synth || cloudPending() > 0) return false;

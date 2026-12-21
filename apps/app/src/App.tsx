@@ -12,6 +12,7 @@ import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 import { isAuthReturn } from "./authClient.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
+import { useBackupSync } from "./backup.ts";
 
 type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "course" | "gps" | "account" | "vault" | "privacy";
 
@@ -79,6 +80,7 @@ export function App() {
   // Bumped when a planning link arrives while the app runs: the week opens afresh on it.
   const [weekKey, setWeekKey] = useState(0);
   const online = useOnline();
+  useBackupSync();
 
   useEffect(() => {
     const onHash = () => {

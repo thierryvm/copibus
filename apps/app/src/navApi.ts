@@ -47,11 +47,12 @@ export function navErrorText(kind: NavError): string {
   }
 }
 
-async function getJson(url: string): Promise<unknown> {
+/** Sent in the body, never in the URL: a host logs URLs, and this holds a position or an address. */
+async function askNav(params: URLSearchParams): Promise<unknown> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) throw new NavFetchError("offline");
   let res: Response;
   try {
-    res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    res = await fetch("/api/nav", { method: "POST", body: params, headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
   } catch {
     throw new NavFetchError("offline");
   }
@@ -65,7 +66,7 @@ async function getJson(url: string): Promise<unknown> {
 export async function searchPlaces(query: string, near: LatLon | null): Promise<Place[]> {
   const p = new URLSearchParams({ q: query });
   if (near) p.set("near", latLonParam(near));
-  const body = (await getJson(`/api/nav?${p.toString()}`)) as { places?: unknown };
+  const body = (await askNav(p)) as { places?: unknown };
   // The server already checked them; re-checked here, the same way, before display.
   return parsePhotonPlaces({ features: (Array.isArray(body.places) ? body.places : []).map(toFeature) });
 }
@@ -93,7 +94,7 @@ export async function fetchRoute(from: LatLon, stops: readonly LatLon[], heading
   const p = new URLSearchParams({ from: latLonParam(from), vehicle });
   for (const s of stops) p.append("to", latLonParam(s));
   if (heading !== null) p.set("heading", String(Math.round(heading) % 360));
-  const body = (await getJson(`/api/nav?${p.toString()}`)) as { route?: Record<string, unknown> };
+  const body = (await askNav(p)) as { route?: Record<string, unknown> };
   const r = body.route;
   if (!r || typeof r.polyline !== "string" || typeof r.lengthM !== "number" || typeof r.durationS !== "number") throw new NavFetchError("failed");
   let line: LatLon[];

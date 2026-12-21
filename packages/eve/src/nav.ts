@@ -1,7 +1,8 @@
 /**
- * GET /api/nav : the free GPS ("aller à une adresse").
- *   ?q=rue+haftay&near=50.51,5.71  → places (Photon, komoot's public server)
- *   ?from=lat,lon&to=lat,lon[&to=…][&heading=deg][&vehicle=bus] → a route
+ * POST /api/nav, form-encoded body : the free GPS ("aller à une adresse").
+ * A body and not a URL: hosts log URLs, and these hold a position or an address.
+ *   q=rue+haftay&near=50.51,5.71  → places (Photon, komoot's public server)
+ *   from=lat,lon&to=lat,lon[&to=…][&heading=deg][&vehicle=bus] → a route
  *     for the bus through each stop in order (Valhalla, FOSSGIS public server,
  *     bus costing with the vehicle's dimensions)
  *
@@ -29,6 +30,8 @@ import { clientAddress, type RateLimiter } from "./rateLimit.ts";
 
 export const PHOTON_URL = "https://photon.komoot.io/api/";
 export const VALHALLA_URL = "https://valhalla1.openstreetmap.de/route";
+/** Nine stops and a long search fit well within this. */
+const MAX_BODY = 2_000;
 export const USER_AGENT = "Copibus/1.0 (+https://copibus.vercel.app)";
 /** The servers' rule: one request a second at most. */
 export const UPSTREAM_GAP_MS = 1_100;
@@ -132,9 +135,11 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
   }
 
   return async (request) => {
-    if (request.method !== "GET") return json(405, { error: "method" }, { allow: "GET" });
-    const url = new URL(request.url);
-    const p = url.searchParams;
+    if (request.method !== "POST") return json(405, { error: "method" }, { allow: "POST" });
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return json(413, { error: "size" });
+    const body = await request.text();
+    if (body.length > MAX_BODY) return json(413, { error: "size" });
+    const p = new URLSearchParams(body);
     const isSearch = p.has("q");
     const isRoute = p.has("from") || p.has("to");
     if (isSearch === isRoute) return json(400, { error: "query" });
@@ -144,12 +149,7 @@ export function createNavHandler(deps: NavDeps): (request: Request) => Promise<R
       const near = p.has("near") ? parseLatLonParam(p.get("near")) : null;
       if (!q || (p.has("near") && !near)) return json(400, { error: "query" });
       task = async () =>
-        json(
-          200,
-          { places: await searchPlaces(q, near), source: "© OpenStreetMap contributors, Photon (komoot)" },
-          // Same text, same answer: the CDN keeps it a day and spares the server.
-          { "cache-control": "public, max-age=3600, s-maxage=86400" },
-        );
+        json(200, { places: await searchPlaces(q, near), source: "© OpenStreetMap contributors, Photon (komoot)" });
     } else {
       const from = parseLatLonParam(p.get("from"));
       const raw = p.getAll("to");

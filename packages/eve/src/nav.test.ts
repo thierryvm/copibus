@@ -44,7 +44,7 @@ function setup(opts: { status?: number; body?: unknown; limit?: number } = {}) {
   return { handle, calls, logs, slept, tick: (ms: number) => (now += ms) };
 }
 
-const get = (q: string, ip = "1.1.1.1") => new Request(`https://x.test/api/nav${q}`, { headers: { "x-forwarded-for": ip } });
+const get = (q: string, ip = "1.1.1.1") => new Request("https://x.test/api/nav", { method: "POST", body: q.replace(/^\?/, ""), headers: { "x-forwarded-for": ip } });
 
 function at<T>(list: readonly T[], i: number): T {
   const v = list[i];
@@ -57,7 +57,7 @@ describe("nav endpoint: places", () => {
     const { handle, calls } = setup();
     const res = await handle(get("?q=rue%20haftay&near=50.51034,5.71162"));
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toContain("s-maxage");
+    expect(res.headers.get("cache-control")).toBe("no-store");
     const body = (await res.json()) as { places: { name: string }[] };
     expect(body.places[0]?.name).toBe("Rue Haftay");
     const url = new URL(at(calls, 0).url);
@@ -127,7 +127,9 @@ describe("nav endpoint: refusals", () => {
     expect((await handle(get("?from=48.85,2.35&to=50.5,5.7"))).status).toBe(400);
     expect((await handle(get("?from=50.5,5.7&to=50.6,5.6&heading=400"))).status).toBe(400);
     expect((await handle(get("?q=theux&near=abc"))).status).toBe(400);
-    expect((await handle(new Request("https://x.test/api/nav?q=theux", { method: "POST" }))).status).toBe(405);
+    expect((await handle(new Request("https://x.test/api/nav?q=theux"))).status).toBe(405);
+
+    expect((await handle(get(`?q=${"x".repeat(3000)}`))).status).toBe(413);
 
     const flood = setup({ limit: 2 });
     await flood.handle(get("?q=aaa"));

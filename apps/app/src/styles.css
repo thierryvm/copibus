@@ -279,7 +279,7 @@ h2, h3 { font-family: var(--font-display); }
 .step-head .kind { line-height: 1.3; padding: 0; background: none; }
 .tec-notice { border-left-color: var(--warn); margin: 8px 0; }
 .tec-notice p { margin: 2px 0; }
-.drive-detour { color: var(--warn); font-weight: 700; margin: 4px 0 0; }
+.drive-detour { grid-column: 1 / -1; color: var(--warn); font-weight: 700; margin: 4px 0 0; }
 .step-alert { color: var(--warn); font-size: 0.85rem; font-weight: 600; line-height: 1.3; }
 .step-head .step-chevron { grid-column: 4; }
 .step-chevron { width: 10px; height: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; margin: 0 4px; }
@@ -354,7 +354,6 @@ h2, h3 { font-family: var(--font-display); }
   background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
   font: inherit; font-size: 1.3rem; font-weight: 700; cursor: pointer;
 }
-.drive-exit-text { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .drive-badge {
   flex: none; min-width: 64px; height: 56px; padding: 0 10px; border-radius: 12px;
   display: grid; place-items: center; font-size: 1.7rem; font-weight: 800;
@@ -363,7 +362,7 @@ h2, h3 { font-family: var(--font-display); }
 .drive-badge-empty .ico { width: 30px; height: 30px; }
 .drive-head { flex: 1; min-width: 0; }
 .drive-head p { margin: 0; }
-.drive-mode { font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.drive-mode { font-size: 1.1rem; font-weight: 700; line-height: 1.2; color: var(--muted); }
 .tone-line .drive-mode { color: var(--accent); }
 .tone-empty .drive-mode { color: var(--warn); }
 .drive-punct { text-transform: none; letter-spacing: 0; }
@@ -372,17 +371,39 @@ h2, h3 { font-family: var(--font-display); }
 .punct-early { color: var(--warn); }
 /* Wraps in full: a stop name is never cut ("Liège Gui…" would be useless at the wheel). */
 .drive-dest {
-  font-size: 1.35rem; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+  font-size: 1.3rem; font-weight: 700; line-height: 1.15; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
 }
 .drive-gps { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.875rem; color: var(--muted); }
 .drive-speed { padding: 2px 0; color: var(--accent, #3FD8FF); font-weight: 600; }
-.drive-gps .clock { font-size: 1.35rem; color: var(--text); text-align: right; }
+.drive-gps .clock { font-size: 2rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; color: var(--text); text-align: right; }
 .gps-ok { color: var(--ok); }
 .gps-denied, .gps-unavailable { color: var(--danger); }
 .gps-sim { color: var(--warn); }
 .gps-rough { color: var(--warn); font-weight: 700; }
 
-.drive-map { position: relative; margin: 8px 12px 0; border-radius: var(--radius); overflow: hidden; background: var(--bg-drive); min-height: 0; isolation: isolate; }
+.drive-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin: 8px 12px 0; }
+/* The next turn: arrow and distance first, bright when it is there. */
+.turn {
+  flex: none; padding: 12px 16px; border-radius: 24px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center;
+  background: var(--surface-open); border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--text);
+}
+.turn p { margin: 0; }
+.turn-ico { width: 76px; height: 76px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.turn-ico text { font: 800 10.5px Inter, system-ui, sans-serif; fill: currentColor; stroke: none; }
+.turn-dist { font-family: var(--font-display); font-size: 3rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.turn-label { font-size: 1.55rem; font-weight: 700; line-height: 1.15; overflow-wrap: break-word; }
+.turn-dist + .turn-label { margin-top: 5px; }
+.turn-then { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 8px !important; padding-top: 8px; border-top: 1px solid var(--line); font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+.turn-then .turn-ico { flex: none; width: 28px; height: 28px; }
+.turn.is-near { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.turn.is-near .turn-ico { color: var(--accent-ink); }
+.turn.is-near .turn-then { border-top-color: color-mix(in srgb, var(--accent-ink) 35%, transparent); }
+.turn-far { padding: 8px 16px; background: rgb(12 20 34 / 0.86); border: 1px solid #1a2538; }
+.turn-far .turn-ico { width: 44px; height: 44px; }
+.turn-far .turn-label { font-size: 1.35rem; }
+.turn-later { font-size: 1.2rem; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
+.drive-map { position: relative; flex: 1; margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--bg-drive); min-height: 0; isolation: isolate; }
 /* Until the style is drawn the canvas stays hidden: no light flash in a dark cabin. */
 .drive-map .drive-map-canvas.is-loading { visibility: hidden; }
 .drive-map-cover {
@@ -398,6 +419,8 @@ h2, h3 { font-family: var(--font-display); }
 /* Higher specificity than maplibre-gl.css (.maplibregl-map { position: relative }), which loads later with the lazy chunk. */
 .drive-map .drive-map-canvas { position: absolute; inset: 0; }
 .drive-off {
+  /* Above the "Carte indisponible" cover: without a map these words matter even more. */
+  z-index: 1;
   position: absolute; top: 12px; left: 12px; right: 12px; margin: 0; padding: 10px 14px;
   border-radius: 12px; background: var(--warn); color: #1a1200; font-weight: 800; font-size: 1.1rem; text-align: center;
 }
@@ -424,13 +447,14 @@ h2, h3 { font-family: var(--font-display); }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: end;
 }
 .drive-next p { margin: 0; }
-.drive-label { grid-column: 1 / -1; font-size: 0.95rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.drive-stop { font-size: 1.7rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-.drive-time { font-size: 1.7rem; color: var(--text); }
+.drive-label { grid-column: 1 / -1; font-size: 1.1rem; font-weight: 700; color: var(--sub); }
+.drive-stop { font-size: 1.85rem; font-weight: 800; line-height: 1.1; overflow-wrap: break-word; }
+.drive-time { font-size: 2.2rem; font-weight: 700; line-height: 1.05; text-align: right; color: var(--text); }
+.drive-first { grid-column: 1 / -1; margin-top: 6px !important; font-size: 1.15rem; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
 /* Orange is kept for a bus off its time, with a clock icon so the colour is never the only sign. */
 .drive-time.is-off { color: var(--warn); }
-.drive-time-ico { width: 0.8em; height: 0.8em; margin-right: 6px; vertical-align: -0.05em; }
-.drive-dist { color: var(--text); font-variant-numeric: tabular-nums; }
+.drive-time .drive-time-ico { width: 0.6em; height: 0.6em; margin-right: 5px; vertical-align: 0.02em; }
+.drive-dist { display: block; font-size: 1.6rem; line-height: 1.2; color: var(--sub); font-variant-numeric: tabular-nums; }
 .drive-eve { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #1a2538; }
 .drive-eve-face {
   flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; overflow: hidden;
@@ -493,22 +517,45 @@ h2, h3 { font-family: var(--font-display); }
 .drive-loading { display: grid; place-items: center; color: var(--muted); font-size: 1.2rem; }
 
 /* Narrow phones (iPhone SE, small windows): shrink the top bar so the destination keeps room. */
+/* A phone upright: the same big sizes, tighter margins. */
 @media (max-width: 420px) {
-  .drive-top { gap: 8px; padding: 10px; margin: 6px 8px 0; }
-  .drive-exit { min-width: 48px; min-height: 48px; padding: 2px 4px; }
-  .drive-badge { min-width: 48px; height: 48px; padding: 0 6px; font-size: 1.35rem; }
-  .drive-mode { font-size: 0.875rem; }
-  .drive-dest { font-size: 1.1rem; }
+  .drive-top { gap: 9px; padding: 8px 12px 8px 8px; }
+  .drive-exit { min-width: 50px; }
+  .drive-badge { min-width: 54px; padding: 0 6px; }
+  .drive-dest { font-size: 1.25rem; }
+  .drive-mode { font-size: 1rem; }
+  .drive-gps .clock { font-size: 1.75rem; }
+  .drive-actions { padding: 10px 12px 12px; }
+}
+/* A short phone (iPhone SE, or Safari with its bars): one step down, so the map keeps its place. */
+@media (max-width: 420px) and (max-height: 720px) {
+  .drive-top { margin: 6px 8px 0; padding: 6px 10px 6px 6px; }
+  .drive-exit { min-width: 48px; min-height: 48px; }
+  .drive-badge { min-width: 50px; height: 48px; font-size: 1.45rem; }
+  .drive-mode { font-size: 1rem; }
+  .drive-dest { font-size: 1.15rem; }
+  .drive-gps .clock { font-size: 1.6rem; }
   .drive-eve { margin-top: 8px; padding-top: 8px; gap: 10px; }
-  .drive-eve-face { width: 52px; height: 52px; }
-  .drive-eve-line { font-size: 0.9rem; }
-  .drive-gps .clock { font-size: 1.15rem; }
-  .drive-map { margin: 6px 8px 0; }
-  .drive-next { margin: 6px 8px 0; padding: 12px; }
-  .drive-stop, .drive-time { font-size: 1.4rem; }
-  .drive-actions { gap: 8px; padding: 8px 8px 10px; }
-  .drive-btn { min-height: 76px; font-size: 1.05rem; }
-  .drive-btn-main { font-size: 1.25rem; }
+  .drive-eve-face { width: 44px; height: 44px; }
+  .drive-eve-line { font-size: 0.95rem; }
+  .drive-view { margin: 6px 8px 0; gap: 6px; }
+  .turn { padding: 6px 12px; column-gap: 12px; border-radius: 20px; }
+  .turn-ico { width: 56px; height: 56px; }
+  .turn-dist { font-size: 2.3rem; }
+  .turn-label { font-size: 1.3rem; }
+  .turn-dist + .turn-label { margin-top: 2px; }
+  .turn-then { margin-top: 4px !important; padding-top: 4px; font-size: 1.1rem; }
+  .turn-far { padding: 4px 12px; }
+  .turn-far .turn-ico { width: 34px; height: 34px; }
+  .turn-far .turn-label { font-size: 1.15rem; }
+  .turn-later { font-size: 1.05rem; }
+  .drive-next { margin: 6px 8px 0; padding: 8px 12px; }
+  .drive-stop { font-size: 1.55rem; }
+  .drive-time { font-size: 1.75rem; }
+  .drive-dist { font-size: 1.35rem; }
+  .drive-actions { gap: 8px; padding: 6px 8px 8px; }
+  .drive-btn { min-height: 72px; font-size: 1.1rem; }
+  .drive-btn-main { font-size: 1.35rem; }
 }
 
 /* Wide screens (tablet landscape, PC): map on the left, a driver-sized column on the right. */
@@ -517,7 +564,7 @@ h2, h3 { font-family: var(--font-display); }
     grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
     grid-template-rows: auto 1fr auto;
   }
-  .drive-map { grid-column: 1; grid-row: 1 / -1; margin: 12px 0 12px 12px; }
+  .drive-view { grid-column: 1; grid-row: 1 / -1; margin: 12px 0 12px 12px; }
   .drive-top { grid-column: 2; grid-row: 1; margin-top: 12px; }
   .drive-next { grid-column: 2; grid-row: 2; align-self: start; }
   .drive-actions { grid-column: 2; grid-row: 3; }
@@ -529,17 +576,23 @@ h2, h3 { font-family: var(--font-display); }
     grid-template-columns: minmax(0, 1fr) minmax(260px, 44%);
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .drive-map { grid-column: 1; grid-row: 1 / -1; margin: 6px 0 6px 6px; }
+  .drive-view { grid-column: 1; grid-row: 1 / -1; margin: 6px 0 6px 6px; }
+  .turn { padding: 6px 12px; border-radius: 18px; }
+  .turn-ico { width: 48px; height: 48px; }
+  .turn-dist { font-size: 2rem; }
+  .turn-label { font-size: 1.2rem; }
+  .turn-then { display: none; }
   .drive-top { grid-column: 2; grid-row: 1; gap: 8px; padding: 6px 8px; margin: 6px 6px 0; border-radius: 18px; }
   .drive-exit { min-width: 44px; min-height: 44px; padding: 2px 4px; }
-  .drive-exit-text { display: none; }
   .drive-badge { min-width: 44px; height: 44px; padding: 0 6px; font-size: 1.2rem; }
   .drive-mode { font-size: 0.875rem; }
   .drive-dest { font-size: 1rem; }
   .drive-gps .clock { font-size: 1.05rem; }
   .drive-next { grid-column: 2; grid-row: 2; align-self: start; margin: 6px 6px 0; padding: 8px 12px; border-radius: 20px; overflow: auto; max-height: 100%; }
   .drive-label { font-size: 0.875rem; }
-  .drive-stop, .drive-time { font-size: 1.25rem; }
+  .drive-stop { font-size: 1.5rem; }
+  .drive-time { font-size: 1.6rem; }
+  .drive-dist { font-size: 1.25rem; }
   .drive-eve { margin-top: 6px; padding-top: 6px; gap: 8px; }
   .drive-eve-face { width: 40px; height: 40px; }
   .drive-eve-line { font-size: 0.9rem; }
@@ -658,6 +711,14 @@ h2, h3 { font-family: var(--font-display); }
 .svc-hours { font-variant-numeric: tabular-nums; color: var(--sub); }
 .svc-hours strong { color: var(--text); font-size: 1.1rem; }
 .svc-foot { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+/* The day card once it can be driven: two times, the way to go, the rest under it. */
+div.svc-card { cursor: default; }
+div.svc-card:active { transform: none; }
+.svc-times { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; align-items: baseline; font-size: 1.05rem; line-height: 1.3; }
+.svc-time { font-family: var(--font-display); font-size: 1.65rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.svc-foot-day { flex-wrap: nowrap; justify-content: space-between; }
+.svc-rest { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 0.95rem; color: var(--sub); font-variant-numeric: tabular-nums; }
+button.svc-change { flex: none; min-height: 48px; background: transparent; font: inherit; font-weight: 600; }
 .svc-change { margin-left: auto; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); font-weight: 600; color: var(--accent); }
 .mask-cells { display: flex; gap: 4px; }
 .duty-mask { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -722,7 +783,14 @@ h2, h3 { font-family: var(--font-display); }
 .me-voice-download { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; }
 .me-voice-progress { display: block; width: 100%; height: 10px; accent-color: var(--accent); }
 .me-voice-owner { flex: 1 1 100%; }
-.me-voice-owner summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+/* A real button, not a bare line of text (Thierry could not find it, 2026-12-21). */
+.me-voice-owner summary {
+  min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; color: var(--text);
+}
+.me-voice-owner summary::-webkit-details-marker { display: none; }
+.me-voice-owner summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.me-voice-owner[open] summary::after { transform: rotate(-135deg); }
 .me-voice-owner form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .me-voice-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .me-voice .muted { flex: 1 1 100%; }
@@ -782,7 +850,7 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .scan-actions .btn { flex: 1; min-height: 52px; }
 .btn:disabled { opacity: 0.5; }
 /* Connection: the verdict ("tu peux y aller", "attends") big, the sheet's line under it. */
-.drive-connection { margin-top: 8px; padding: 8px 12px; border-radius: 10px; border-left: 4px solid var(--accent); background: var(--surface-2); color: var(--text); }
+.drive-connection { grid-column: 1 / -1; margin-top: 8px; padding: 8px 12px; border-radius: 10px; border-left: 4px solid var(--accent); background: var(--surface-2); color: var(--text); }
 .drive-connection p { margin: 0; }
 .drive-connection-verdict { font-weight: 700; font-size: 1.2rem; line-height: 1.25; }
 .drive-connection-bus { margin-top: 2px; font-weight: 600; font-size: 0.95rem; }

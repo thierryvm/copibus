@@ -245,7 +245,7 @@ export function GoTo() {
       )}
 
       <p className="muted small">
-        Tes trajets et dernières destinations restent sur ce téléphone. La recherche et l'itinéraire passent par Copibus (ta position exacte n'est jamais gardée) vers des services
+        Tes trajets et dernières destinations restent sur ce téléphone. La recherche et l'itinéraire passent par Copibus (qui n'enregistre pas ta position) vers des services
         libres : Photon (komoot) et Valhalla (FOSSGIS), données © OpenStreetMap. Vérifie toujours la signalisation : la carte peut ignorer un chantier ou une limite récente.
       </p>
 

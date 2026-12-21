@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
@@ -47,6 +47,7 @@ import {
   withTurnarounds,
   lineLength,
   turnCall,
+  nextTurn,
   stepAt,
   activeStep,
   stopLabel,
@@ -79,10 +80,15 @@ import {
   chatLine,
   chatMoment,
 } from "@copibus/core";
+import { useConfirm } from "./Confirm.tsx";
+import { backToCourse, stillOnCourse } from "./drivePeek.ts";
+import { useBackGesture } from "./driveSession.ts";
+import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
+import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses } from "./live.ts";
 import { useRoads } from "./roads.ts";
@@ -92,9 +98,15 @@ import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
 import { warmVoice } from "./cloudVoice.ts";
+import { GPS_LOST_TIMING, OFF_ROUTE_TIMING, OPEN_LATCH, stepLatch, type Latch } from "./voiceLatch.ts";
 
 // The map worker is served from our own origin (CSP worker-src 'self').
 setWorkerUrl(workerUrl);
+
+/** Above this (m/s) the bus is rolling. */
+const ROLLING_MS = 1.5;
+/** Standing still this long, the bus is at rest: longer than most stops and lights. */
+const REST_MS = 12_000;
 
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
@@ -103,6 +115,8 @@ const DONE_COLOR = "#8a94a6";
 const LATER_COLOR = "#8fb0ff";
 const START_COLOR = "#16a34a";
 const END_COLOR = "#dc2626";
+/** The depot: where the day starts, pauses and ends. */
+const DEPOT_COLOR = "#f59e0b";
 
 /** A white chevron pointing east, drawn on a canvas: MapLibre turns it along the line. */
 function arrowImage(): ImageData | null {
@@ -153,6 +167,8 @@ const LONG_OFF_MS = 60_000;
 const MAP_WAIT_MS = 3_000;
 /** A course counts as joined late only this long after its departure (seconds). */
 const JOIN_GRACE_S = 120;
+/** Within this distance of a course's first stop, the bus counts as in place. */
+const AT_START_M = 150;
 
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
@@ -238,6 +254,11 @@ function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], n
   }
   const last = alongs[alongs.length - 1];
   return last ?? null;
+}
+
+/** "Liège, Gare des Guillemins" is read as "Guillemins" at the wheel; any other name stays whole. */
+function shortDestination(name: string): string {
+  return name.replace(/^Liège, Gare des Guillemins/u, "Guillemins");
 }
 
 function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
@@ -541,8 +562,12 @@ export default function Drive({
   const [onLineSeen, setOnLineSeen] = useState(-1);
   if (usable && leg !== null && fix.off !== null && fix.off <= OFF_ROUTE_M && onLineSeen !== idx) setOnLineSeen(idx);
   const firstStopOfLeg = leg?.stops[0];
-  const joining = offLine && onLineSeen !== idx && firstStopOfLeg !== undefined && nowSec < firstStopOfLeg.departure + JOIN_GRACE_S;
-  const offRoute = offLine && !joining;
+  const beforeDeparture = offLine && onLineSeen !== idx && firstStopOfLeg !== undefined && nowSec < firstStopOfLeg.departure + JOIN_GRACE_S;
+  // Parked at the start (a few tens of metres from the first stop, on the station forecourt):
+  // in place, nothing to say; only a bus really away from it is told to join the start.
+  const atStart = beforeDeparture && fix !== null && firstStopOfLeg !== undefined && haversine(fix.pos, [firstStopOfLeg.stop.lat, firstStopOfLeg.stop.lon]) <= AT_START_M;
+  const joining = beforeDeparture && !atStart;
+  const offRoute = offLine && !beforeDeparture;
   const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offLine ? fix.along : null) : null;
   // Started by hand from a stop: that stop is the next one until the bus passes it.
   const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
@@ -642,6 +667,32 @@ export default function Drive({
   // The time really left at the terminus is known only once the bus was seen there.
   const liveLayover = afterCourse?.arrived === true;
 
+  // Looking at another step on a real drive: nothing is announced for the road any more. Said on
+  // screen, with one touch to come back; and if the bus keeps driving the course left, it comes back alone.
+  const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
+  const liveDrive = !sim && !otherDay && firstStart !== undefined && nowSec >= firstStart;
+  const peekStep = peek ? steps[peek.from] : undefined;
+  const leftLine = peek && peek.from !== idx && peekStep?.kind === "course" ? peekStep.leg.line : null;
+  const freshFix = !rough && !stale ? fix : null;
+  const onLeft = leftLine !== null && freshFix !== null && stillOnCourse(leftLine, freshFix.pos);
+  // Driving the step chosen by hand (service changed on the way): that is guidance, not a look ahead.
+  const guidedHere = fromHere !== null || (leg !== null && usable && !offLine && !onLeft);
+  const peeking = liveDrive && (onLeft || (manual !== null && manual !== timeIdx)) && !guidedHere;
+  const comeBack = liveDrive && peek !== null && leftLine !== null && freshFix !== null && backToCourse(freshFix, leftLine, leg?.line ?? null, nowMs - peek.at);
+
+  // Leaving in the middle of a service asks first: a brush on "Retour" or the back gesture stopped Ève.
+  const [ask, confirmSheet] = useConfirm();
+  const asking = useRef(false);
+  const leave = async () => {
+    if (!liveDrive || step?.kind === "end") return onClose();
+    if (asking.current) return;
+    asking.current = true;
+    const yes = await ask({ title: "Arrêter le guidage ?", text: "Ève n'annoncera plus rien. Tu pourras reprendre depuis Aujourd'hui.", ok: "Arrêter" });
+    asking.current = false;
+    if (yes) onClose();
+  };
+  useBackGesture(() => void leave());
+
   const busPos: LatLon | null = !sim
     ? (fix?.pos ?? null)
     : leg && along !== null
@@ -654,7 +705,10 @@ export default function Drive({
   // Effects key on the coordinates, not on a fresh array each render.
   const busLat = busPos ? busPos[0] : null;
   const busLon = busPos ? busPos[1] : null;
-  const busHeading = sim ? (leg && along !== null ? headingAlong(leg.line, along) : null) : (fix?.heading ?? (leg && along !== null ? headingAlong(leg.line, along) : null));
+  // Standing still gives no GPS heading: face the way the course goes from where the bus is
+  // (its start when it is not on the line yet), so the map points down the road to take.
+  const standAlong = along ?? (fix !== null && fix.step === idx && fix.along !== null ? fix.along : 0);
+  const busHeading = sim ? (leg && along !== null ? headingAlong(leg.line, along) : null) : (fix?.heading ?? (leg ? headingAlong(leg.line, standAlong) : null));
 
   // Clock: once a second, or faster while simulating so the bus glides.
   useEffect(() => {
@@ -706,7 +760,10 @@ export default function Drive({
   // The last good fix (precise enough), the only one trusted to place the next.
   const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
   const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null }>({ idx, timeIdx, line: null, fix: null });
+  const labelRef = useRef<string | null>(null);
   useEffect(() => {
+    const at = steps[Math.min(timeIdx, steps.length - 1)];
+    labelRef.current = `${service} · ${at && at.kind === "course" ? at.leg.title : (at?.kind ?? "étape")}`;
     ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix };
   });
 
@@ -731,6 +788,8 @@ export default function Drive({
         const track = trackRef.current?.step === stepIdx ? trackRef.current : null;
         const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
         if (proj && p.coords.accuracy <= POOR_ACCURACY_M) trackRef.current = { step: stepIdx, along: proj.along, time: now };
+        // For the journal of voice cuts: where and on which course Ève was speaking.
+        setVoiceContext(pos, labelRef.current);
         setGps("ok");
         setFix({
           pos,
@@ -758,6 +817,8 @@ export default function Drive({
   // A stop announcement never cuts or queues behind another one, and keeps a gap.
   const muteRef = useRef(muted);
   const lastStopSaidRef = useRef("");
+  // Where the bus is now, for an announcement that waited too long (see stopStillAhead).
+  const aheadRef = useRef("");
   useEffect(() => {
     muteRef.current = muted;
     if (muted) hushEve();
@@ -830,16 +891,14 @@ export default function Drive({
   // 200 to 600 m depending on the road). The terminus always; other stops on demand.
   // While the voice is busy it waits, so nothing piles up.
   // Off the route, no stop is announced: the driver hears once that the bus left it.
-  const offRouteSaidRef = useRef(false);
+  // Said only once it lasts a few seconds, and again only after the bus was back
+  // on its route a while: a flickering fix cut Ève's sentences (2026-12-20).
+  const offRouteLatch = useRef<Latch>(OPEN_LATCH);
   useEffect(() => {
-    if (!offRoute) {
-      offRouteSaidRef.current = false;
-      return;
-    }
-    if (offRouteSaidRef.current || muteRef.current || inDetour) return;
-    offRouteSaidRef.current = true;
-    sayNow("Hors itinéraire.", "alerte");
-  }, [offRoute, inDetour]);
+    const r = stepLatch(offRouteLatch.current, offRoute && !inDetour, nowMs, OFF_ROUTE_TIMING);
+    offRouteLatch.current = r.latch;
+    if (r.announce && !muteRef.current) sayNow("Hors itinéraire.", "alerte");
+  }, [offRoute, inDetour, nowMs]);
   // On the way to the first stop: said once per course, after the step itself.
   const joinSaidRef = useRef(-1);
   useEffect(() => {
@@ -849,16 +908,17 @@ export default function Drive({
   // A GPS that turns vague or freezes after it had placed the bus: Ève says once
   // that she stops calling stops and turns, rather than call them wrong.
   const lost = !sim && !otherDay && manual === null && (step?.kind === "course" || step?.kind === "transfer") && fix !== null && fix.step === idx && (rough || stale);
-  const lostSaidRef = useRef(false);
+  // Queued, never cutting: a fix vague for a few seconds (trees, a valley, a long
+  // stop) used to cut whatever Ève was saying, again and again (2026-12-20).
+  const lostLatch = useRef<Latch>(OPEN_LATCH);
+  const lostPending = useRef(false);
   useEffect(() => {
-    if (!lost) {
-      lostSaidRef.current = false;
-      return;
-    }
-    if (lostSaidRef.current || muteRef.current || trackRef.current?.step !== idx) return;
-    lostSaidRef.current = true;
-    sayNow("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.");
-  }, [lost, idx]);
+    const r = stepLatch(lostLatch.current, lost && trackRef.current?.step === idx, nowMs, GPS_LOST_TIMING);
+    lostLatch.current = r.latch;
+    if (r.announce) lostPending.current = true;
+    if (!lost) lostPending.current = false;
+    if (lostPending.current && !muteRef.current && say("Signal GPS incertain : je n'annonce plus les arrêts ni les virages jusqu'à son retour.")) lostPending.current = false;
+  }, [lost, idx, nowMs]);
   // Off the route for a while (service changed, detour, day over): offer to switch course in one tap.
   const [offSince, setOffSince] = useState<number | null>(null);
   if (offRoute && offSince === null) setOffSince(nowMs);
@@ -868,6 +928,9 @@ export default function Drive({
   // from the timetable: a late or early bus would hear a stop it already passed.
   const approaching = !offLine && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
+    aheadRef.current = nextIdx === null ? "" : `${idx}:${nextIdx}`;
+  }, [idx, nextIdx]);
+  useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current || nextInDetour) return;
     const key = `${idx}:${nextIdx}`;
     if (lastStopSaidRef.current === key) return;
@@ -876,8 +939,12 @@ export default function Drive({
     const metres = distanceToStop(alongs, nextIdx, along);
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
-    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour]);
+    // In a fast simulation the bus runs ahead of the voice and a queued stop is
+    // already behind it when its turn comes: it is dropped. On the road never
+    // (no check), a late announcement is still useful there.
+    const stillAhead = sim !== null ? () => aheadRef.current === key : undefined;
+    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim]);
 
   // A course with a TEC notice: Ève reads it once when the course comes up,
   // then warns on entering the zone and says when the normal route resumes.
@@ -1016,7 +1083,7 @@ export default function Drive({
       // Stops: first in green, terminus in red, the next one in yellow; the
       // others shrink to small dots when the map is zoomed out, and the ones
       // already served turn grey.
-      const big: ExpressionSpecification = ["any", ["get", "next"], ["==", ["get", "role"], "start"], ["==", ["get", "role"], "end"]];
+      const big: ExpressionSpecification = ["any", ["get", "next"], ["==", ["get", "role"], "start"], ["==", ["get", "role"], "end"], ["==", ["get", "role"], "depot"]];
       map.addLayer({
         id: "stops",
         type: "circle",
@@ -1031,6 +1098,8 @@ export default function Drive({
             START_COLOR,
             ["==", ["get", "role"], "end"],
             END_COLOR,
+            ["==", ["get", "role"], "depot"],
+            DEPOT_COLOR,
             ["get", "passed"],
             DONE_COLOR,
             "#05070d",
@@ -1082,6 +1151,15 @@ export default function Drive({
     }
     return [];
   }, [step, deadheads]);
+  // At the depot the map shows where the bus goes next (or came from): the empty run beside the step.
+  const preview = useMemo((): { readonly line: readonly LatLon[]; readonly routed: boolean } => {
+    const near = step?.kind === "depot" ? steps[idx + 1] : step?.kind === "end" ? steps[idx - 1] : undefined;
+    if (near?.kind !== "transfer") return { line: [], routed: false };
+    const routed = deadheads.get(`${near.from.stop.id}>${near.to.stop.id}`)?.line;
+    if (routed && routed.length > 1) return { line: routed, routed: true };
+    return { line: [[near.from.stop.lat, near.from.stop.lon], [near.to.stop.lat, near.to.stop.lon]], routed: false };
+  }, [step, steps, idx, deadheads]);
+  const previewLine = preview.line;
   const deadhead = step?.kind === "transfer" ? deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`) : undefined;
 
   // Turn-by-turn: the maneuvers of the current course (map-matched GTFS shape)
@@ -1178,7 +1256,7 @@ export default function Drive({
           properties: {
             i,
             next: step?.kind === "transfer" || i === nextIdx,
-            role: step?.kind !== "course" ? "stop" : i === 0 ? "start" : i === lineStops.length - 1 ? "end" : "stop",
+            role: step?.kind === "depot" || step?.kind === "end" ? "depot" : step?.kind !== "course" ? "stop" : i === 0 ? "start" : i === lineStops.length - 1 ? "end" : "stop",
             passed: nextIdx !== null && i < nextIdx,
           },
           geometry: { type: "Point", coordinates: [s.stop.lon, s.stop.lat] },
@@ -1207,21 +1285,24 @@ export default function Drive({
       featureCollection(pts.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pts.map(lonLat) } }] : []);
     (map.getSource("route-done") as GeoJSONSource | undefined)?.setData(asLine(parts.done));
     (map.getSource("route") as GeoJSONSource | undefined)?.setData(asLine(parts.next));
-    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(parts.later));
-  }, [mapReady, parts]);
+    (map.getSource("route-later") as GeoJSONSource | undefined)?.setData(asLine(step?.kind === "depot" || step?.kind === "end" ? previewLine : parts.later));
+  }, [mapReady, parts, previewLine, step?.kind]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!mapReady || !map || framedRef.current === idx) return;
+    // The empty run beside a depot may arrive after the step: frame again once it is there.
+    const frameKey = idx * 10 + (preview.routed ? 2 : previewLine.length > 0 ? 1 : 0);
+    if (!mapReady || !map || framedRef.current === frameKey) return;
     // While the camera follows the bus, the step counts as framed: a later pan
     // by the driver must not be undone by a jump to the whole route.
     if (following) {
-      framedRef.current = idx;
+      framedRef.current = frameKey;
       return;
     }
-    const pts = line.length > 0 ? line : lineStops.map((s): LatLon => [s.stop.lat, s.stop.lon]);
+    const own = line.length > 0 ? line : [];
+    const pts = [...own, ...previewLine, ...lineStops.map((s): LatLon => [s.stop.lat, s.stop.lon])];
     if (pts.length === 0) return;
-    framedRef.current = idx;
+    framedRef.current = frameKey;
     let [s, w, n, e] = [90, 180, -90, -180];
     for (const [lat, lon] of pts) {
       s = Math.min(s, lat);
@@ -1233,7 +1314,7 @@ export default function Drive({
     // them, or the whole route is framed from far away (zoomed out to the Netherlands).
     map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map.fitBounds([w, s, e, n], { padding: 48, maxZoom: 16, duration: 0, bearing: 0, pitch: 0 });
-  }, [mapReady, idx, line, lineStops, following]);
+  }, [mapReady, idx, line, lineStops, following, previewLine, preview.routed]);
 
   // The colleagues' buses of the connections near, where the live feed puts them.
   const connectionBuses = nearConnections.flatMap((n) => {
@@ -1279,7 +1360,36 @@ export default function Drive({
     });
   }, [mapReady, busLat, busLon, busHeading, following, sim]);
 
+  const resumeGuidance = () => {
+    setManual(onLeft && peek ? peek.from : null);
+    setPeek(null);
+    setFollow(true);
+    framedRef.current = -1;
+  };
+  const comeBackAlone = useEffectEvent(() => {
+    if (!muted) say("Tu roules toujours sur la même course : je reprends le guidage.");
+    resumeGuidance();
+  });
+  useEffect(() => {
+    if (!comeBack) return;
+    const t = setTimeout(comeBackAlone, 0);
+    return () => clearTimeout(t);
+  }, [comeBack]);
+
+  // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
+  // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
+  const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
+  const [atRest, setAtRest] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
+    return () => clearTimeout(t);
+  }, [onTheMove]);
+
   if (!step) return null;
+
+  // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
+  const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
+  const firstCourse = steps.find((s) => s.kind === "course");
 
   const pickedStop = picked && picked.step === idx ? lineStops[picked.stop] : undefined;
   const pickedAlong = pickedStop && leg && picked ? alongs[picked.stop] : undefined;
@@ -1291,7 +1401,7 @@ export default function Drive({
   const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
   const destination =
     step.kind === "course"
-      ? `→ ${displayStopName(step.leg.headsign)}`
+      ? shortDestination(displayStopName(step.leg.headsign))
       : step.kind === "transfer"
         ? `vers ${stopLabel(step.to.stop)}`
         : step.kind === "depot"
@@ -1348,6 +1458,8 @@ export default function Drive({
       // Looking ahead or back: the camera follows the bus when it is near that
       // step (at the terminus, "Suivant" shows the next course from where the bus
       // stands), otherwise it frames that step's route and stops.
+      const at = Date.now();
+      setPeek((p) => ({ from: p && peeking ? p.from : idx, at }));
       setManual(steps.indexOf(t));
       setFollow(true);
       framedRef.current = -1;
@@ -1357,10 +1469,10 @@ export default function Drive({
   // Rendered on the body: an animated card around the caller must never trap this full-screen view.
   return createPortal(
     <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
+      {confirmSheet}
       <header className={`drive-top tone-${mode.tone}`}>
-        <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le mode conduite et revenir à l'accueil">
+        <button type="button" className="drive-exit" onClick={() => void leave()} aria-label="Quitter le mode conduite et revenir à l'accueil">
           <ArrowLeft className="ico" aria-hidden="true" />
-          <span className="drive-exit-text">Retour</span>
         </button>
         {badge ? (
           <span className="drive-badge" style={{ background: `#${badge.color}`, color: `#${badge.textColor}` }}>
@@ -1373,21 +1485,30 @@ export default function Drive({
           </span>
         )}
         <div className="drive-head">
-          <p className="drive-mode">
-            {mode.label}
-            {punct && <span className={`drive-punct punct-${punct.kind}`}> · {punctualityLabel(punct)}</span>}
-          </p>
           <p className="drive-dest">{destination}</p>
+          <p className="drive-mode">
+            {/* On the line, on time or late says it all; the other modes keep their name. */}
+            {punct && mode.tone === "line" ? (
+              <span className={`drive-punct punct-${punct.kind}`}>{punctualityLabel(punct)}</span>
+            ) : (
+              <>
+                {mode.label}
+                {punct && <span className={`drive-punct punct-${punct.kind}`}> · {punctualityLabel(punct)}</span>}
+              </>
+            )}
+          </p>
         </div>
         <span className={`drive-gps gps-${sim ? "sim" : rough ? "rough" : gps}`}>
           {sim ? (
             // Speed and pause live in the simulation bar below: here only the mode (test of 2026-12-20: shown twice).
             <span className="drive-speed">{sim.speed === 0 ? "Simulation en pause" : "Simulation"}</span>
-          ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : `GPS ±${Math.round(fix.accuracy)} m`) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
+          ) : gps === "ok" && fix ? (rough ? `Approx. ±${Math.round(fix.accuracy)} m` : null) : gps === "denied" ? "GPS refusé" : gps === "unavailable" ? "GPS absent" : "GPS…"}
           <span className="clock">{formatClock(wallClock(nowSec))}</span>
         </span>
       </header>
 
+      <div className="drive-view">
+      {turnShown && <TurnBanner turn={turnShown} />}
       <div className="drive-map">
         <div ref={mapBox} className={`drive-map-canvas${mapReady ? "" : " is-loading"}`} />
         {!mapReady &&
@@ -1415,8 +1536,13 @@ export default function Drive({
               {badge && <p className="drive-map-cover-help">Ligne {badge.shortName} · {destination}</p>}
             </div>
           ))}
-        {offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
-        {joining && firstStopOfLeg && (
+        {peeking && (
+          <p className="drive-off drive-joining" role="status">
+            Tu regardes une autre étape : Ève ne guide plus
+          </p>
+        )}
+        {!peeking && offRoute && <p className="drive-off">Hors du tracé de la ligne</p>}
+        {!peeking && joining && firstStopOfLeg && (
           <p className="drive-off drive-joining">
             Rejoins le départ : {stopLabel(firstStopOfLeg.stop)} à {formatClock(firstStopOfLeg.departure)}
           </p>
@@ -1469,19 +1595,25 @@ export default function Drive({
             )}
           </div>
         )}
-        {!following && nearHere && !before && (
-          <button type="button" className="btn drive-recenter" onClick={() => { setManual(null); setFollow(true); }}>
+        {!following && nearHere && !before && !peeking && (
+          <button type="button" className="btn drive-recenter" onClick={resumeGuidance}>
             Recentrer
           </button>
         )}
+      </div>
       </div>
 
       <section className="drive-next" aria-live="polite">
         {before && firstStart !== undefined ? (
           <>
-            <p className="drive-label">Premier départ · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
-            {step.kind === "course" && step.leg.stops[0] && <p className="drive-stop">{stopLabel(step.leg.stops[0].stop)}</p>}
+            <p className="drive-label">{step.kind === "course" ? "Premier départ" : "Prise de service"} · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
+            <p className="drive-stop">{step.kind === "course" ? step.leg.stops[0] && stopLabel(step.leg.stops[0].stop) : step.kind === "depot" ? depotLabel(step.at.stop) : ""}</p>
             <p className="drive-time clock">{formatClock(firstStart)}</p>
+            {step.kind !== "course" && firstCourse?.kind === "course" && firstCourse.leg.stops[0] && (
+              <p className="drive-first">
+                Premier départ {formatClock(firstCourse.leg.stops[0].departure)}, {stopLabel(firstCourse.leg.stops[0].stop)}
+              </p>
+            )}
           </>
         ) : step.kind === "course" && nextStop ? (
           <>
@@ -1491,7 +1623,7 @@ export default function Drive({
             <p className={`drive-time clock${livePunct && livePunct.kind !== "on-time" ? " is-off" : ""}`}>
               {livePunct && livePunct.kind !== "on-time" && <Clock className="ico drive-time-ico" aria-label={punctualityLabel(livePunct)} />}
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
-              {nextDistance !== null && <span className="drive-dist"> · {formatDistance(nextDistance)}</span>}
+              {nextDistance !== null && <span className="drive-dist">{formatDistance(nextDistance)}</span>}
             </p>
             {nearConnections.map((n) => {
               const { verdict, bus, motion } = verdictOf(n);
@@ -1540,7 +1672,7 @@ export default function Drive({
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
-        <div className="drive-eve">
+        {atRest && <div className="drive-eve">
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
           <EveAvatar
             className="drive-eve-face"
@@ -1555,7 +1687,7 @@ export default function Drive({
             })}
           />
           <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
-        </div>
+        </div>}
       </section>
 
       <nav className="drive-actions">
@@ -1587,9 +1719,16 @@ export default function Drive({
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
         </button>
-        <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
-          Suivant
-        </button>
+        {/* Same place as "Suivant": a second touch undoes the first. Further steps are in the menu. */}
+        {peeking ? (
+          <button type="button" className="drive-btn drive-btn-main" onClick={resumeGuidance}>
+            Reprendre
+          </button>
+        ) : (
+          <button type="button" className="drive-btn drive-btn-main" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
+            Suivant
+          </button>
+        )}
         <button
           type="button"
           className="drive-btn"
@@ -1615,12 +1754,20 @@ export default function Drive({
 
       {menu && (
         <div className="drive-menu" role="menu">
-          {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {!sim && (
-            <button type="button" role="menuitem" className="btn btn-big" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
-              Simuler cette étape (à l'arrêt)
+            <button type="button" role="menuitem" className="btn btn-big" disabled={manual === null && !peeking} onClick={() => { setMenu(false); resumeGuidance(); }}>
+              Reprendre le guidage
             </button>
           )}
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+            Étape précédente
+          </button>
+          {!sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
+              Étape suivante
+            </button>
+          )}
+          {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {sim && (
             <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>
               Recommencer la journée depuis le début
@@ -1653,12 +1800,6 @@ export default function Drive({
             <p className="drive-menu-label">Carte</p>
             <MapThemeChoice value={mapTheme} onChange={(t) => { setMenu(false); setMapTheme(t); }} />
           </div>
-          <button type="button" role="menuitem" className="btn btn-ghost" disabled={manual === null} onClick={() => { setMenu(false); setManual(null); setFollow(true); }}>
-            Suivre l'heure
-          </button>
-          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
-            Étape précédente
-          </button>
           {!sim && (
             <button
               type="button"
@@ -1673,7 +1814,12 @@ export default function Drive({
               Rouler une autre course
             </button>
           )}
-          <button type="button" role="menuitem" className="btn btn-ghost" onClick={onClose}>
+          {!sim && (
+            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
+              Simuler cette étape (à l'arrêt)
+            </button>
+          )}
+          <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); void leave(); }}>
             Quitter le mode conduite
           </button>
         </div>

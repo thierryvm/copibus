@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatDuration, isSundayOrHoliday, totalHours, weeksOfMonth, type DayHours, type DutyVersion, type HoursTotal } from "@copibus/core";
 import { allDayHours, normalizeDuration, readTypedHours, saveTypedHours } from "./hours.ts";
+import { useConfirm } from "./Confirm.tsx";
 import { formatYmd, useStorageChanges } from "./data.ts";
 import { PLAN_KEY_PREFIX } from "./planning.ts";
 
@@ -70,6 +71,7 @@ function Totals({ t }: { t: HoursTotal }) {
 
 function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [ask, sheet] = useConfirm();
   const typed = readTypedHours(d.ymd);
   const [work, setWork] = useState(typed?.work ?? hhmm(d.work));
   const [duty, setDuty] = useState(typed?.duty ?? hhmm(d.duty));
@@ -82,7 +84,9 @@ function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
       onSaved();
     } else setError(work.trim() === "" ? "Mets au moins le TTE de la Synthèse." : "TD ne peut pas être plus petit que TTE : vérifie les deux heures de la Synthèse.");
   };
-  const clear = () => {
+  const clear = async () => {
+    const yes = await ask({ title: "Effacer tes heures de ce jour ?", text: "Le TTE et le TD que tu as recopiés sont effacés. Copibus reprend les heures de la feuille, s'il les connaît.", ok: "Effacer" });
+    if (!yes) return;
     saveTypedHours(d.ymd, null);
     setEditing(false);
     onSaved();
@@ -110,6 +114,7 @@ function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
       {d.source && <p className="muted small hours-source">Source : {SOURCE_LABEL[d.source]}</p>}
       {editing && (
         <div className="hours-edit">
+          {sheet}
           <p className="small">Dans Mon planning, touche ce jour puis « Synthèse », et recopie (touche une case pour tourner les heures et les minutes) :</p>
           <div className="hours-fields">
             <label>
@@ -132,7 +137,7 @@ function DayRow({ d, onSaved }: { d: DayHours; onSaved: () => void }) {
               Enregistrer
             </button>
             {typed && (
-              <button type="button" className="btn btn-ghost" onClick={clear}>
+              <button type="button" className="btn btn-ghost" onClick={() => void clear()}>
                 Revenir à la feuille
               </button>
             )}

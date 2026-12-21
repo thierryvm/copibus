@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient, useAuth } from "./authClient.ts";
+import { alignBackup } from "./backup.ts";
 import {
   CLIPBOARD_MS,
   IDLE_LOCK_MS,
@@ -48,7 +49,7 @@ function secondsText(ms: number): string {
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 }
 
-function PassField({ label, value, onChange, autoComplete, help }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; help?: string }) {
+export function PassField({ label, value, onChange, autoComplete, help }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; help?: string }) {
   const [shown, setShown] = useState(false);
   return (
     <label className="field">
@@ -441,13 +442,29 @@ function useVaultSync(blob: VaultBlob | null, setBlob: (b: VaultBlob | null) => 
     setNote({ tone: "ok", text: "Copie chiffrée gardée dans ton compte." });
   }
 
+  /** With the vault open: the account backup must be one this vault opens (see alignBackup). */
+  const align = useCallback(
+    async (open: VaultBlob, key: CryptoKey) => {
+      if (!userId) return;
+      await sync(open);
+      try {
+        const res = await alignBackup(await getClient(), userId, open, key);
+        if (res === "rekeyed") setNote({ tone: "ok", text: "Ta sauvegarde est maintenant fermée avec ce coffre : il la rouvrira sur un autre téléphone." });
+        if (res === "unreadable") setNote({ tone: "warn", text: "La sauvegarde de ton compte vient d'un autre coffre : va dans Mon compte, « Sauvegarde »." });
+      } catch {
+        setNote({ tone: "warn", text: "Sauvegarde pas encore contrôlée (pas de réseau ?). Rouvre ton coffre plus tard." });
+      }
+    },
+    [userId, sync],
+  );
+
   /** Erasing the vault erases the account's copy too, or the next sync would bring it back. */
   async function erase() {
     if (!userId) return;
     await deleteAccountVault(await getClient(), userId);
   }
 
-  return { note: shown, conflict, choose, push: sync, erase, signedIn: Boolean(userId) };
+  return { note: shown, conflict, choose, push: sync, align, erase, signedIn: Boolean(userId) };
 }
 
 export function Vault() {
@@ -458,7 +475,7 @@ export function Vault() {
   const [editing, setEditing] = useState<VaultItem | "new" | null>(null);
   const [settings, setSettings] = useState<"none" | "pass" | "code" | "delete">("none");
   const [error, setError] = useState<string | null>(null);
-  const { note, conflict, choose, push, erase, signedIn } = useVaultSync(blob, setBlob);
+  const { note, conflict, choose, push, align, erase, signedIn } = useVaultSync(blob, setBlob);
   const lastTouch = useRef(0);
 
   const lock = useCallback(() => {
@@ -484,6 +501,20 @@ export function Vault() {
       window.removeEventListener("keydown", touch);
     };
   }, [vault, lock]);
+
+  // Once per opening (and once two vaults have been told apart): a later save keeps the same key.
+  const openKey = vault?.key;
+  const latest = useRef(blob);
+  useEffect(() => {
+    latest.current = blob;
+  }, [blob]);
+  useEffect(() => {
+    if (!openKey || conflict || !signedIn) return;
+    const t = setTimeout(() => {
+      if (latest.current) void align(latest.current, openKey);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [openKey, conflict, signedIn, align]);
 
   async function store(items: VaultItem[]) {
     if (!blob || !vault) return;
@@ -520,7 +551,7 @@ export function Vault() {
             {new Date(conflict.remote.updatedAt).toLocaleString("fr-BE")}). Lequel garder ? L'autre sera remplacé.
           </p>
           <div className="duty-actions">
-            <button type="button" className="btn" onClick={() => void choose("remote")}>
+            <button type="button" className="btn" onClick={() => (lock(), void choose("remote"))}>
               Celui du compte
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => void choose("local")}>
@@ -538,7 +569,6 @@ export function Vault() {
             setBlob(b);
             setVault(v);
             setRecovery(code);
-            void push(b);
           }}
         />
       ) : !vault ? (
@@ -690,6 +720,12 @@ function VaultSettings({
       <p>
         <strong>{mode === "pass" ? "Changer la phrase du coffre" : mode === "code" ? "Nouveau code de secours" : "Effacer le coffre"}</strong>
       </p>
+      {mode === "delete" && signedIn && (
+        <p className="small danger">
+          Ta sauvegarde (planning, heures, services, réglages) ne pourra plus être rouverte sur un autre téléphone tant que tu n'auras pas créé un
+          nouveau coffre ici. Ne supprime pas l'app entre-temps.
+        </p>
+      )}
       {mode === "delete" && <p className="small danger">{signedIn ? "Tous tes codes seront perdus, sur ce téléphone et dans ton compte." : "Tous les codes de ce téléphone seront perdus."}</p>}
       <PassField label="Phrase actuelle" value={old} onChange={setOld} autoComplete="current-password" />
       {mode === "pass" && <PassField label="Nouvelle phrase" value={next} onChange={setNext} autoComplete="new-password" />}

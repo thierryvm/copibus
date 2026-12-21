@@ -40,6 +40,10 @@ describe("week screen", () => {
     expect(parseWeekScreens(["vendredi 1 janvier RH"], "20261230")).toEqual([{ ymd: "20270101", off: "RH" }]);
     // A public holiday off keeps its number.
     expect(parseWeekScreens(["vendredi 1 janvier | JF12"], "20261230")).toEqual([{ ymd: "20270101", off: "JF12" }]);
+    // The OCR may lowercase it, turn the J into a bar or split the number off.
+    for (const raw of ["Jf 38", "|F38", "jf38", "| F 38"]) {
+      expect(parseWeekScreens([`vendredi 25 décembre ${raw}`], "20261221")).toEqual([{ ymd: "20261225", off: "JF38" }]);
+    }
   });
 
   it("keeps the latest screenshot when two show the same day", () => {

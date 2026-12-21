@@ -3,6 +3,7 @@ import { chatLine, rankVoices, voiceLabel, type EveMood, type Presence, type Ton
 import { CLOUD_VOICES, cloudVoiceLabel, naturalVoice, unlockCloudAudio } from "./cloudVoice.ts";
 import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
 import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperLoaded, piperReady, piperSupported, piperVoiceOf, preparePiper, removePiper } from "./piperVoice.ts";
+import { VoiceLogCard } from "./VoiceLogCard.tsx";
 import { VOICE_KEY, VOICE_SPEED_KEY, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
 
 /** What Ève says to let the driver judge a voice: a real announcement, with a pause and a place name. */
@@ -116,7 +117,7 @@ function OwnerCode({ onChange }: { onChange: () => void }) {
   const [code, setCode] = useState("");
   const saved = readOwnerCode() !== null;
   return (
-    <details className="me-voice-owner small">
+    <details className="me-voice-owner small" open={!saved}>
       <summary>Charline, voix belge (réservée) : entrer le code</summary>
       {saved ? (
         <p>
@@ -282,6 +283,7 @@ export function VoiceCard() {
         </button>
       )}
       {owner && <OwnerCode onChange={refresh} />}
+      <VoiceLogCard />
       <p className="muted small">
         Présence : Ève ne plaisante jamais pendant une alerte, un virage, une correspondance ou à l'approche d'un arrêt. Bavarde, elle parle après environ
         7 minutes de calme ; normale, après 15 minutes ; discrète, jamais.

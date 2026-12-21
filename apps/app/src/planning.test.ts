@@ -138,12 +138,13 @@ describe("planning history between devices", () => {
     const { importPlanningText, readPlanDay } = await import("./planning.ts");
     store.clear();
     store.set("copibus.plan.20261208", JSON.stringify({ service: "999", start: null, end: null }));
-    const link = "#/week?planning=20261207.202.0544.1115.0530.0531,20261208.203.0548.1757.0713.0753,20261209.RH,20261125.202.0544.1115&history=1";
+    const link = "#/week?planning=20261207.202.0544.1115.0530.0531,20261208.203.0548.1757.0713.0753,20261209.RH,20261125.202.0544.1115,20261225.JF38&history=1";
     const r = importPlanningText(link, "20261221");
-    expect(r).toMatchObject({ found: 3, saved: 3 });
+    expect(r).toMatchObject({ found: 4, saved: 4 });
     expect(readPlanDay("20261207")).toMatchObject({ service: "202", start: "05:44" });
     expect(readPlanDay("20261208")).toMatchObject({ service: "999" });
     expect(readPlanDay("20261209")).toMatchObject({ off: "RH" });
+    expect(readPlanDay("20261225")).toMatchObject({ off: "JF38" });
     expect(JSON.parse(store.get("copibus.hours.20261207") ?? "{}")).toEqual({ work: "05:30", duty: "05:31" });
     expect(store.get("copibus.hours.20261208")).toBeUndefined();
   });

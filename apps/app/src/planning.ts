@@ -294,7 +294,7 @@ export function importHistoryText(input: string, today: string): PlanningImport 
   for (const part of text.split(",").slice(0, 62)) {
     const m = HISTORY_DAY.exec(part.trim());
     const ymd = m?.[1];
-    if (!m || !ymd || ymd < "20261201" || ymd > today) continue;
+    if (!m || !ymd || ymd < "20261201" || !withinWindow(ymd, today, 400, 62)) continue;
     try {
       isoWeekdayOfYmd(ymd);
     } catch {

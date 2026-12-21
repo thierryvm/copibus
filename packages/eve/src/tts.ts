@@ -1,6 +1,8 @@
 // Text-to-speech proxy: turns a short French sentence into an mp3 spoken by an
 // Azure neural voice. The key stays on the server; the client only sends text.
 
+import { readBounded } from "./readBounded.ts";
+
 export const TTS_VOICES = ["fr-BE-CharlineNeural", "fr-BE-GerardNeural"] as const;
 export type TtsVoice = (typeof TTS_VOICES)[number];
 export const DEFAULT_VOICE: TtsVoice = "fr-BE-CharlineNeural";
@@ -89,33 +91,6 @@ export function sameCode(given: string, expected: string): boolean {
 
 function isVoice(value: unknown): value is TtsVoice {
   return typeof value === "string" && (TTS_VOICES as readonly string[]).includes(value);
-}
-
-/** Reads the body as UTF-8, refusing it once it grows past `max` bytes. */
-async function readBounded(request: Request, max: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (!Number.isFinite(declared) || declared > max) return null;
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
 }
 
 /**

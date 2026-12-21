@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * The controller's name and contact address are personal data: they come from
  * Vercel environment variables, never from this public repository.
  */
-export const PRIVACY_VERSION = "2026-12-21";
+export const PRIVACY_VERSION = "2026-12-22";
 
 const CONTROLLER = (import.meta.env.VITE_PRIVACY_CONTROLLER as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_CONTACT as string | undefined)?.trim();
@@ -73,7 +73,11 @@ export function Privacy() {
           l'icône de l'app sur iPhone. Sans compte, ils ne partent nulle part. Avec un compte, voir « La sauvegarde chiffrée ».
         </p>
         <p className="small">
-          La position GPS sert seulement au guidage, sur le téléphone, pendant que l'écran est ouvert. Elle n'est ni envoyée ni enregistrée.
+          La position GPS sert seulement au guidage, pendant que l'écran est ouvert. Pour tes services, elle reste sur le téléphone. Seul « Aller à une adresse » l'envoie,
+          pour calculer l'itinéraire (voir « Les services qui interviennent »). Copibus ne l'enregistre jamais.
+        </p>
+        <p className="small">
+          Tes trajets enregistrés et tes dernières destinations restent sur ce téléphone, hors de la sauvegarde chiffrée.
         </p>
         <p className="small">Les photos du Scanner sont lues sur le téléphone. Elles ne sont envoyées à personne.</p>
       </Part>
@@ -139,6 +143,11 @@ export function Privacy() {
         <p className="small">
           <strong>Cartes :</strong> les fonds de carte viennent d'OpenFreeMap, qui reçoit l'adresse IP du téléphone, comme tout site visité.{" "}
           <strong>Temps réel des bus :</strong> passe par notre serveur, qui ne transmet que le numéro de l'arrêt à Belgian Mobility, jamais qui tu es.
+        </p>
+        <p className="small">
+          <strong>« Aller à une adresse » :</strong> le texte cherché et ta position arrondie à environ 1 km passent par notre serveur jusqu'à Photon (komoot).
+          Ta position de départ et tes étapes vont de la même façon à Valhalla (association FOSSGIS), et de nouveau si tu quittes l'itinéraire. Ces services ne
+          reçoivent ni ton nom, ni ton compte, ni l'adresse IP de ton téléphone.
         </p>
         <p className="small">
           <strong>Voix belge Charline :</strong> réservée au téléphone qui a reçu le code voix. Quand elle parle, la phrase d'Ève (par exemple une ligne, un

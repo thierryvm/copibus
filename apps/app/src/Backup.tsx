@@ -1,0 +1,214 @@
+import type { Session } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { PassField } from "./Vault.tsx";
+import { useConfirm } from "./Confirm.tsx";
+import { getClient } from "./authClient.ts";
+import { deleteBackupRow, fetchBackupRow, syncBackup, type BackupRow } from "./backup.ts";
+import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
+import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
+import { BACKUP_META_KEY, ok, readMeta, writeMeta } from "./backupSnapshot.ts";
+import { clearFailures, fetchAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
+import { WrongSecretError, unlockVault, unlockVaultWithRecovery, type VaultBlob } from "./vaultCrypto.ts";
+
+type View =
+  | { s: "loading" }
+  | { s: "active"; at: number | null; error: string | null }
+  /** The account holds a backup this phone cannot open yet. */
+  | { s: "restore"; row: BackupRow; vault: VaultBlob | null }
+  | { s: "setup"; vault: VaultBlob | null }
+  | { s: "done"; pulled: number };
+
+function when(ms: number): string {
+  return new Date(ms).toLocaleString("fr-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+const ERRORS: Record<string, string> = {
+  "wrong-key": "La sauvegarde a été recréée depuis un autre téléphone : retrouve-la avec ta phrase du coffre.",
+  "backup too large": "Tes données sont trop volumineuses pour la sauvegarde.",
+};
+
+/** Settings, services, planning and hours kept in the account, encrypted with the vault's passphrase (ADR 0018). */
+export function BackupCard({ session }: { session: Session }) {
+  const userId = session.user.id;
+  const [view, setView] = useState<View>({ s: "loading" });
+  const [ask, sheet] = useConfirm();
+  const [code, setCode] = useState("");
+  const [pass, setPass] = useState("");
+  const [useCode, setUseCode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const sb = await getClient();
+      const [row, key] = await Promise.all([fetchBackupRow(sb, userId), loadBackupKey(userId)]);
+      if (key && row) {
+        const m = readMeta(window.localStorage);
+        return setView({ s: "active", at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
+      }
+      const local = readLocalVault();
+      const vault = local ?? (await fetchAccountVault(sb, userId));
+      setView(row ? { s: "restore", row, vault } : { s: "setup", vault });
+    } catch {
+      setView({ s: "active", at: null, error: "Pas de réseau ? Réessaie plus tard." });
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  async function unlock(e: FormEvent, v: Extract<View, { s: "restore" | "setup" }>) {
+    e.preventDefault();
+    if (!v.vault || waitBeforeTry() > 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const open = useCode ? await unlockVaultWithRecovery(v.vault, code) : await unlockVault(v.vault, pass);
+      clearFailures();
+      const sb = await getClient();
+      let key: CryptoKey;
+      let wrapped = null;
+      if (v.s === "restore") key = await openBackupKey(open.key, v.row.blob.wrapped);
+      else ({ key, wrapped } = await newBackupKey(open.key));
+      if (!(await saveBackupKey(userId, key))) throw new Error("storage");
+      // The vault comes back with the backup, so the phone is whole again.
+      if (!readLocalVault()) writeLocalVault(v.vault);
+      const res = await syncBackup(sb, userId, key, wrapped);
+      if (res.kind === "wrong-key") throw new Error("wrong-key");
+      setPass("");
+      setCode("");
+      setView({ s: "done", pulled: res.pulled });
+    } catch (err) {
+      if (err instanceof WrongSecretError) {
+        recordFailure();
+        setError(useCode ? "Code de secours incorrect." : "Phrase incorrecte.");
+      } else if (err instanceof Error && err.message === "storage") setError("Ce téléphone refuse de garder la clé (navigation privée ?).");
+      else setError("Ça n'a pas marché. Réessaie avec du réseau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function now() {
+    setBusy(true);
+    try {
+      const key = await loadBackupKey(userId);
+      if (!key) return await load();
+      const res = await syncBackup(await getClient(), userId, key);
+      if (res.kind === "wrong-key") await forgetBackupKey();
+      else {
+        const m = readMeta(window.localStorage);
+        writeMeta(window.localStorage, ok(m, m.rev, m.lastOkAt));
+      }
+      await load();
+    } catch {
+      setError("Pas de réseau ? Réessaie plus tard.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stop() {
+    const yes = await ask({
+      title: "Arrêter la sauvegarde ?",
+      text: "La copie chiffrée est effacée de ton compte. Tes réglages restent sur ce téléphone, mais une réinstallation les perdrait.",
+      ok: "Arrêter",
+    });
+    if (!yes) return;
+    try {
+      await deleteBackupRow(await getClient(), userId);
+      await forgetBackupKey();
+      window.localStorage.removeItem(BACKUP_META_KEY);
+      await load();
+    } catch {
+      setError("Pas de réseau ? Réessaie plus tard.");
+    }
+  }
+
+  if (view.s === "loading") return <p className="muted small">Chargement…</p>;
+  const wait = waitBeforeTry();
+
+  if (view.s === "done")
+    return (
+      <div className="card me-card">
+        <p>
+          <strong>Sauvegarde active</strong>
+        </p>
+        <p className="small muted">{view.pulled > 0 ? `${view.pulled} réglage(s) retrouvé(s). Recharge l'app pour les voir.` : "Tes réglages sont gardés dans ton compte."}</p>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>
+          Recharger Copibus
+        </button>
+      </div>
+    );
+
+  if (view.s === "active")
+    return (
+      <div className="card me-card">
+        {sheet}
+        <p>
+          <strong>Sauvegarde active</strong>
+        </p>
+        <p className="small muted">
+          Tes réglages, services, planning et heures sont gardés chiffrés dans ton compte
+          {view.at ? ` (dernière copie : ${when(view.at)})` : ""}. Si tu réinstalles l'app, connecte-toi puis retrouve-les ici.
+        </p>
+        {(view.error ?? error) && (
+          <p className="warn-text small" role="alert">
+            {view.error ?? error}
+          </p>
+        )}
+        <div className="duty-actions">
+          <button type="button" className="btn" disabled={busy} onClick={() => void now()}>
+            {busy ? "Sauvegarde…" : "Sauvegarder maintenant"}
+          </button>
+          <button type="button" className="btn btn-ghost danger" onClick={() => void stop()}>
+            Arrêter
+          </button>
+        </div>
+      </div>
+    );
+
+  const restoring = view.s === "restore";
+  return (
+    <form className="card me-card" onSubmit={(e) => void unlock(e, view)}>
+      <p>
+        <strong>{restoring ? "Retrouver mes réglages" : "Sauvegarder mes réglages"}</strong>
+      </p>
+      <p className="small muted">
+        {restoring
+          ? "Ton compte garde une sauvegarde chiffrée. Donne la phrase de ton coffre pour la rouvrir sur ce téléphone."
+          : "Réglages, voix, services, planning et heures : une copie chiffrée dans ton compte, que seule la phrase de ton coffre ouvre. Personne d'autre ne peut la lire, pas même l'éditeur."}
+      </p>
+      {!view.vault ? (
+        <p className="small">
+          Il faut d'abord <a href="#/vault">créer ton coffre</a> : sa phrase protège aussi la sauvegarde.
+        </p>
+      ) : (
+        <>
+          {useCode ? (
+            <label className="field">
+              <span className="field-label">Code de secours (25 caractères)</span>
+              <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            </label>
+          ) : (
+            <PassField label="Phrase du coffre" value={pass} onChange={setPass} autoComplete="current-password" />
+          )}
+          {error && (
+            <p className="danger small" role="alert">
+              {error}
+            </p>
+          )}
+          {wait > 0 && <p className="small warn-text">Trop d'essais : attends {Math.ceil(wait / 1000)} s.</p>}
+          <button type="submit" className="btn" disabled={busy || wait > 0 || (useCode ? code.trim() === "" : pass === "")}>
+            {busy ? "Un instant…" : restoring ? "Retrouver" : "Activer la sauvegarde"}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => (setUseCode(!useCode), setError(null))}>
+            {useCode ? "Utiliser ma phrase" : "Phrase oubliée ? Code de secours"}
+          </button>
+        </>
+      )}
+    </form>
+  );
+}

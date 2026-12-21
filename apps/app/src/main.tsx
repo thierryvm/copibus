@@ -8,6 +8,10 @@ import "./styles.css";
 // A planning link (…#/week?planning=…) is saved before the first screen reads the choices.
 importPlanningFromUrl(todayForImport());
 
+// Asks the browser not to clear this app's data when the phone is short on space (ADR 0018).
+// Installed apps usually get it; a refusal changes nothing, the account backup is the safety net.
+void navigator.storage?.persist?.().catch(() => undefined);
+
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
 

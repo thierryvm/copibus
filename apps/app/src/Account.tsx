@@ -4,6 +4,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { frenchAuthError, getClient, googleEnabled, returnUrl, useAuth } from "./authClient.ts";
 import { MAX_PASSWORD, STRENGTH_LABELS, checkPassword, pwnedCount } from "./password.ts";
 import { PRIVACY_VERSION } from "./Privacy.tsx";
+import { BackupCard } from "./Backup.tsx";
 import { readLocalVault, writeLocalVault } from "./vault.ts";
 
 const DEPOTS = [
@@ -617,21 +618,23 @@ function DataCard({ session }: { session: Session }) {
 
   async function exportAll() {
     const sb = await getClient();
-    const [{ data: profile }, { data: vault }, { data: factors }, passkeys] = await Promise.all([
+    const [{ data: profile }, { data: vault }, { data: backup }, { data: factors }, passkeys] = await Promise.all([
       sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle(),
       sb.from("vaults").select("blob, updated_at").eq("user_id", session.user.id).maybeSingle(),
+      sb.from("backups").select("blob, updated_at").eq("user_id", session.user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
       sb.auth.passkey.list(),
     ]);
     const u = session.user;
     const out = {
       exported_at: new Date().toISOString(),
-      note: "Export Copibus (RGPD art. 15 et 20). Le coffre reste chiffré : seule ta phrase du coffre l'ouvre.",
+      note: "Export Copibus (RGPD art. 15 et 20). Le coffre et la sauvegarde restent chiffrés : seule ta phrase du coffre les ouvre.",
       account: { id: u.id, email: u.email, created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, providers: u.app_metadata.providers ?? [] },
       profile,
       second_step: (factors?.all ?? []).map((f) => ({ type: f.factor_type, status: f.status, created_at: f.created_at })),
       passkeys: ((passkeys.data as PasskeyRow[] | null) ?? []).map((p) => ({ name: p.friendly_name, created_at: p.created_at, last_used_at: p.last_used_at })),
       vault_encrypted: vault ?? null,
+      backup_encrypted: backup ?? null,
     };
     download(`copibus-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(out, null, 2));
   }
@@ -738,6 +741,8 @@ export function Account() {
             {!auth.recovering && <ChangePasswordCard session={auth.session} />}
             <SignOutButtons />
           </div>
+          <h2 className="me-title">Sauvegarde</h2>
+          <BackupCard session={auth.session} />
           <h2 className="me-title">Données</h2>
           <DataCard session={auth.session} />
         </>

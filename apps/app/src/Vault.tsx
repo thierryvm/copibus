@@ -48,7 +48,7 @@ function secondsText(ms: number): string {
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
 }
 
-function PassField({ label, value, onChange, autoComplete, help }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; help?: string }) {
+export function PassField({ label, value, onChange, autoComplete, help }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; help?: string }) {
   const [shown, setShown] = useState(false);
   return (
     <label className="field">

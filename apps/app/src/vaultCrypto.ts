@@ -27,7 +27,7 @@ export interface VaultItem {
   note?: string;
 }
 
-interface Sealed {
+export interface Sealed {
   iv: string;
   ct: string;
 }
@@ -104,18 +104,18 @@ async function deriveKey(secret: string, salt: Uint8Array<ArrayBuffer>, iteratio
   ]);
 }
 
-async function seal(key: CryptoKey, plain: Uint8Array<ArrayBuffer>, aad: string): Promise<Sealed> {
+export async function seal(key: CryptoKey, plain: Uint8Array<ArrayBuffer>, aad: string): Promise<Sealed> {
   const iv = random(12);
   const ct = new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(aad) }, key, plain));
   return { iv: toB64(iv), ct: toB64(ct) };
 }
 
-async function open(key: CryptoKey, box: Sealed, aad: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function open(key: CryptoKey, box: Sealed, aad: string): Promise<Uint8Array<ArrayBuffer>> {
   const plain = await subtle().decrypt({ name: "AES-GCM", iv: fromB64(box.iv), additionalData: enc.encode(aad) }, key, fromB64(box.ct));
   return new Uint8Array(plain);
 }
 
-function importDataKey(raw: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+export function importDataKey(raw: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   // Not extractable: once the vault is open, nothing in the page can read the key back out.
   return subtle().importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
@@ -188,6 +188,14 @@ export async function unlockVault(blob: VaultBlob, passphrase: string): Promise<
   return { key, items: await readItems(key, blob) };
 }
 
+/** Opens the vault with its recovery code (forgotten passphrase), without changing anything. */
+export async function unlockVaultWithRecovery(blob: VaultBlob, recoveryCode: string): Promise<OpenVault> {
+  const raw = await unwrapRaw(blob, recoveryCode, "recovery");
+  const key = await importDataKey(raw);
+  raw.fill(0);
+  return { key, items: await readItems(key, blob) };
+}
+
 /** Seals new items into the blob; the wrapped keys stay as they are. */
 export async function saveItems(blob: VaultBlob, vault: OpenVault, items: VaultItem[], now = new Date()): Promise<VaultBlob> {
   const data = await seal(vault.key, enc.encode(JSON.stringify(items)), AAD.data);
@@ -235,6 +243,11 @@ function isItem(x: unknown): x is VaultItem {
 
 function isSealed(x: unknown): x is Sealed {
   return typeof x === "object" && x !== null && typeof (x as Sealed).iv === "string" && typeof (x as Sealed).ct === "string";
+}
+
+/** A sealed box read from outside, or null. */
+export function parseSealed(x: unknown): Sealed | null {
+  return isSealed(x) ? x : null;
 }
 
 /** Shape check of a blob read from the phone or the account; never trusts it further. */

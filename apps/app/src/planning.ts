@@ -253,6 +253,7 @@ export function planningSavedText(r: PlanningImport): string {
  * `saved` of them reached the phone's storage.
  */
 export function importPlanningText(input: string, today: string): PlanningImport {
+  if (/[?&]history=1(?:&|$)/.test(input)) return importHistoryText(input, today);
   const at = input.indexOf("planning=");
   const raw = (at < 0 ? input : input.slice(at + "planning=".length).split("&")[0] ?? "").trim();
   if (raw.length > MAX_LINK_LENGTH) return { found: 0, saved: 0, last: null };
@@ -266,6 +267,53 @@ export function importPlanningText(input: string, today: string): PlanningImport
   const saved = applyPlanning(days);
   const last = saved > 0 ? ([...days.keys()].sort().at(-1) ?? null) : null;
   return { found: days.size, saved, last };
+}
+
+const HISTORY_DAY = /^(\d{8})\.(?:(\d{1,4})\.(\d{4})\.(\d{4})(?:\.(\d{4})\.(\d{4}))?|([A-Z][A-Z0-9]{0,7}))$/;
+
+/**
+ * A history link (…#/week?planning=…&history=1) puts back past days lost with
+ * a phone: the days, and the TTE/TD typed from Mon planning's Synthèse
+ * ("20261207.202.0544.1115.0530.0531"). Unlike a normal planning link it may
+ * reach back to the start of December 2026, but it only fills gaps: a day
+ * that already has a planning, or hours already typed, is never touched.
+ */
+export function importHistoryText(input: string, today: string): PlanningImport {
+  const at = input.indexOf("planning=");
+  const raw = (at < 0 ? input : input.slice(at + "planning=".length).split("&")[0] ?? "").trim();
+  if (raw.length > MAX_LINK_LENGTH * 2) return { found: 0, saved: 0, last: null };
+  let text: string;
+  try {
+    text = decodeURIComponent(raw);
+  } catch {
+    return { found: 0, saved: 0, last: null };
+  }
+  let found = 0;
+  let saved = 0;
+  let last = "";
+  for (const part of text.split(",").slice(0, 62)) {
+    const m = HISTORY_DAY.exec(part.trim());
+    const ymd = m?.[1];
+    if (!m || !ymd || ymd < "20261201" || !withinWindow(ymd, today, 400, 62)) continue;
+    try {
+      isoWeekdayOfYmd(ymd);
+    } catch {
+      continue;
+    }
+    const day: PlanDay = m[2] ? { service: m[2], start: hhmm(m[3]), end: hhmm(m[4]) } : { off: m[7] ?? "" };
+    found += 1;
+    const existing = readPlanDay(ymd);
+    if (existing === null) {
+      if (!writeStorage(PLAN_KEY_PREFIX + ymd, JSON.stringify({ ...day, received: new Date().toISOString() }))) continue;
+      if (!saveDayService(ymd, "service" in day ? day.service : null)) continue;
+    }
+    saved += 1;
+    if (ymd > last) last = ymd;
+    const tte = hhmm(m[5]);
+    // Typed hours only join the planning they were typed for.
+    if (tte !== null && "service" in day && (existing === null || sameDay(day, existing))) restoreTypedHours(ymd, day, tte, hhmm(m[6]) ?? "", "Mon planning");
+  }
+  return { found, saved, last: last === "" ? null : last };
 }
 
 /** How many days the last link brought in, once: the week screen says it, then forgets. */
@@ -320,6 +368,18 @@ function parseCsvLine(line: string): string[] {
 const CLOCK = /^\d{2}:\d{2}$/;
 
 /**
+ * Hours the driver typed from Mon planning's Synthèse come back with the file
+ * (source "Mon planning"); hours read from a service sheet are recomputed by
+ * the app and not stored. A day that already has typed hours keeps them.
+ */
+function restoreTypedHours(ymd: string, day: PlanDay, tte: string, td: string, source: string): void {
+  if (!("service" in day) || source !== "Mon planning" || !CLOCK.test(tte) || (td !== "" && !CLOCK.test(td))) return;
+  const key = "copibus.hours." + ymd;
+  if (readStorage(key) !== null) return;
+  writeStorage(key, JSON.stringify({ work: tte, ...(td === "" ? {} : { duty: td }) }));
+}
+
+/**
  * Takes back a history file made by planningHistoryCsv on another device (the
  * phone's file opened on the PC): days this device does not know are added,
  * older plannings join the day's log. A day already here is never overwritten;
@@ -330,7 +390,7 @@ export function restorePlanningHistoryCsv(text: string): number {
   let added = 0;
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).slice(1);
   for (const line of lines.slice(0, 5000)) {
-    const [date = "", service = "", start = "", end = "", , received = "", state = ""] = parseCsvLine(line.trim());
+    const [date = "", service = "", start = "", end = "", , received = "", state = "", tte = "", td = "", hoursSource = ""] = parseCsvLine(line.trim());
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
     if (!m || !/^[A-Za-z0-9]{1,8}$/.test(service)) continue;
     const ymd = `${m[3]}${m[2]}${m[1]}`;
@@ -349,6 +409,7 @@ export function restorePlanningHistoryCsv(text: string): number {
       if (writeStorage(PLAN_KEY_PREFIX + ymd, JSON.stringify({ ...day, received: receivedAt ? `${receivedAt}T00:00:00.000Z` : new Date().toISOString() }))) {
         if (saveDayService(ymd, "service" in day ? day.service : null)) added += 1;
       }
+      restoreTypedHours(ymd, day, tte, td, hoursSource);
       continue;
     }
     if (current !== null && state === "actuel" && sameDay(day, current)) continue;

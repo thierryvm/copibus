@@ -67,13 +67,22 @@ export function parseWeekScreens(texts: readonly string[], today: string): WeekS
         days.set(ymd, { ymd, service, start: times[0] ?? null, end: times[1] ?? null });
         return;
       }
-      const off = noTimes
-        .split(/\s+/)
-        .map((w) => w.replace(/[^A-Za-z0-9]/g, ""))
-        // Codes such as RH, MALRH or JF38 (a public holiday off, with its number).
-        .find((w) => /^[A-Z][A-Z0-9]{0,7}$/.test(w));
+      const off = offCode(noTimes);
       if (off) days.set(ymd, { ymd, off });
     });
   }
   return [...days.values()].sort((x, y) => x.ymd.localeCompare(y.ymd));
+}
+
+/**
+ * The code of a day without service in the text of its card: RH, MALRH or
+ * JF38 (a public holiday off, with its number). The OCR may lowercase it, put
+ * a bar for the J or split the number off ("Jf 38", "|F38"): those are read as
+ * JF + number. Nothing else is guessed.
+ */
+export function offCode(text: string): string | undefined {
+  const words = text.split(/\s+/).filter((w) => w !== "");
+  const joined = /^[|JjIil1]\s*[Ff]\s*(\d{1,3})\b/.exec(words.slice(0, 3).join(" "));
+  if (joined?.[1]) return `JF${joined[1]}`;
+  return words.map((w) => w.replace(/[^A-Za-z0-9]/g, "")).find((w) => /^[A-Z][A-Z0-9]{0,7}$/.test(w));
 }

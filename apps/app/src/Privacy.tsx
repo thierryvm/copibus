@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * The controller's name and contact address are personal data: they come from
  * Vercel environment variables, never from this public repository.
  */
-export const PRIVACY_VERSION = "2026-12-20";
+export const PRIVACY_VERSION = "2026-12-21";
 
 const CONTROLLER = (import.meta.env.VITE_PRIVACY_CONTROLLER as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_CONTACT as string | undefined)?.trim();
@@ -35,7 +35,10 @@ export function Privacy() {
           <strong>En bref</strong>
         </p>
         <ul className="privacy-short">
-          <li>Ton planning, tes heures, tes corrections et ton coffre restent sur ton téléphone.</li>
+          <li>
+            Sans compte, ton planning, tes heures, tes corrections et ton coffre restent sur ton téléphone. Avec un compte, une copie n'y part que si tu
+            l'actives, et elle est chiffrée avant de partir.
+          </li>
           <li>Ton coffre (matricule, PIN, codes) est chiffré chez toi : personne d'autre ne peut le lire, même avec un compte.</li>
           <li>Pas de publicité, pas de mesure d'audience, pas de traceur. Rien n'est vendu ni donné à ton employeur.</li>
           <li>Tu peux télécharger ou supprimer ton compte toi-même, à tout moment.</li>
@@ -66,7 +69,8 @@ export function Privacy() {
       <Part title="Ce qui reste sur ton téléphone">
         <p className="small">
           Services du jour, planning de la semaine et son historique, heures prestées, corrections de girouette ou de quai, réglages, journées préparées hors
-          ligne, et le coffre. Ils sont gardés par le navigateur de ton téléphone, ne partent nulle part et disparaissent si tu effaces les données du site.
+          ligne, et le coffre. Ils sont gardés par le navigateur de ton téléphone et disparaissent si tu effaces les données du site ou si tu enlèves
+          l'icône de l'app sur iPhone. Sans compte, ils ne partent nulle part. Avec un compte, voir « La sauvegarde chiffrée ».
         </p>
         <p className="small">
           La position GPS sert seulement au guidage, sur le téléphone, pendant que l'écran est ouvert. Elle n'est ni envoyée ni enregistrée.
@@ -86,11 +90,31 @@ export function Privacy() {
         </p>
         <p className="small">
           <strong>Combien de temps :</strong> tant que le compte existe. « Supprimer mon compte » efface tout de suite le compte, le profil, les passkeys, la
-          double authentification et la copie du coffre.
+          double authentification, la copie du coffre et la sauvegarde chiffrée.
         </p>
         <p className="small">
           <strong>Avec Google :</strong> si tu choisis « Continuer avec Google », Google nous confirme ton adresse e-mail et ton nom ; Copibus ne reçoit ni
           ton mot de passe Google ni tes contacts.
+        </p>
+      </Part>
+
+      <Part title="La sauvegarde chiffrée">
+        <p className="small">
+          Elle est facultative : tu l'actives toi-même dans « Mon compte », avec la phrase de ton coffre. Elle sert à retrouver ton application après une
+          réinstallation ou sur un autre téléphone.
+        </p>
+        <p className="small">
+          <strong>Ce qu'elle contient :</strong> tes réglages, ton code voix si tu en as un, tes services scannés, ton planning et son historique, tes heures,
+          tes corrections, les étapes du guide déjà vues et la dernière course libre choisie. Jamais ta position GPS ni les photos du Scanner.
+        </p>
+        <p className="small">
+          <strong>Qui peut la lire :</strong> toi seul. Elle est chiffrée sur ton téléphone avec une clé que ton coffre protège. Le serveur garde un bloc
+          illisible ; il voit seulement qu'il existe, sa taille, la date de la dernière copie et un numéro technique tiré au hasard. Si tu perds ta phrase et ton
+          code de secours, personne ne peut la rouvrir, nous non plus.
+        </p>
+        <p className="small">
+          <strong>Pour l'effacer :</strong> « Arrêter » dans Mon compte › Sauvegarde efface la copie du compte et laisse ton téléphone intact. « Supprimer mon
+          compte » l'efface aussi. Sinon, elle est gardée tant que le compte existe.
         </p>
       </Part>
 

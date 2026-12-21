@@ -29,7 +29,9 @@ export type CutCause =
   /** The natural voice had no clip in time (network, phone too slow). */
   | "clip-deadline"
   /** The audio element failed, was paused by the system, or stalled. */
-  | "audio-failed";
+  | "audio-failed"
+  /** A stop announcement came too late (fast simulation) and was dropped, not said. */
+  | "stale-skipped";
 
 export interface VoiceCut {
   /** ISO time of the cut. */

@@ -39,6 +39,9 @@ const STUCK_MARGIN_MS = 4_000;
 const END_SLACK_S = 0.3;
 /** Longest wait when the element never even reports a length. */
 const STUCK_MAX_MS = 30_000;
+/** A started clip whose position has not moved for this long is stalled (iPhone): no need to wait for its end. */
+const NO_PROGRESS_MS = 2_000;
+const PROGRESS_CHECK_MS = 500;
 const CACHE_SIZE = 30;
 
 /** The natural voice that will speak: Azure (owner only) or Piper (downloaded), or none. */
@@ -147,6 +150,12 @@ export interface CloudLine {
   onDone: () => void;
   /** Says the line with the phone's voice instead. */
   fallback: () => void;
+  /**
+   * Asked just before the line would be heard: false drops it, said by nobody.
+   * Only for a line that has become pointless while it waited (a stop already
+   * passed in a fast simulation); on the road it is never given.
+   */
+  valid?: () => boolean;
 }
 
 interface Item extends CloudLine {
@@ -239,6 +248,16 @@ function failOver(item: Item, cause: CutCause, detail?: string): void {
   }
 }
 
+/** Drops a line that became pointless while it waited, and goes on with the next. */
+function dropStale(item: Item): boolean {
+  if (!item.valid || item.valid()) return false;
+  logVoiceCut({ text: item.text, engine: item.engine, cause: "stale-skipped" });
+  current = null;
+  item.onDone();
+  void playNext();
+  return true;
+}
+
 async function playNext(): Promise<void> {
   const item = queue.shift();
   if (!item) {
@@ -248,6 +267,7 @@ async function playNext(): Promise<void> {
   current = item;
   currentStarted = false;
   const gen = generation;
+  if (dropStale(item)) return;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const blob = await Promise.race([
     item.clip,
@@ -257,6 +277,7 @@ async function playNext(): Promise<void> {
   ]);
   clearTimeout(deadline);
   if (gen !== generation) return;
+  if (dropStale(item)) return;
   if (!blob) {
     failOver(item, "clip-deadline", `${CLIP_DEADLINE_MS / 1000} s`);
     return;
@@ -269,6 +290,7 @@ async function playNext(): Promise<void> {
   let settled = false;
   let started = false;
   let stuck: ReturnType<typeof setTimeout> | undefined;
+  let progress: ReturnType<typeof setInterval> | undefined;
   // The element can stay silent without any event (iOS: playback interrupted,
   // a play() that never settles): then the queue would hold every later line
   // and Ève would fall mute (simulation x8, 2026-12-20). A watchdog ends it.
@@ -288,6 +310,7 @@ async function playNext(): Promise<void> {
     if (settled || gen !== generation) return;
     settled = true;
     clearTimeout(stuck);
+    clearInterval(progress);
     el.onended = null;
     el.onerror = null;
     el.onpause = null;
@@ -296,7 +319,10 @@ async function playNext(): Promise<void> {
       // Silence the element first: the phone's voice must never talk over it.
       el.pause();
       releaseUrl();
-      failOver(item, "audio-failed", `${why}${started ? ", started" : ", not started"}`);
+      const at = Number(el.currentTime);
+      const len = Number(el.duration);
+      const where = Number.isFinite(at) && Number.isFinite(len) ? ` at ${at.toFixed(1)}/${len.toFixed(1)} s` : "";
+      failOver(item, "audio-failed", `${why}${started ? ", started" : ", not started"}${where}`);
       return;
     }
     releaseUrl();
@@ -323,6 +349,24 @@ async function playNext(): Promise<void> {
       started = true;
       currentStarted = true;
       item.onStart();
+      // A clip frozen halfway (iOS) is noticed after a couple of seconds, not
+      // after its whole length plus the margin: the blank in the middle of an
+      // announcement was that wait (simulation, 2026-12-21).
+      let lastAt = Number(el.currentTime);
+      let since = Date.now();
+      progress = setInterval(() => {
+        if (settled || gen !== generation) {
+          clearInterval(progress); // hushed or ended elsewhere: nothing left to watch
+          return;
+        }
+        const at = Number(el.currentTime);
+        if (at !== lastAt) {
+          lastAt = at;
+          since = Date.now();
+        } else if (Date.now() - since >= NO_PROGRESS_MS && !el.ended) {
+          finish(playedToEnd(), "no-progress");
+        }
+      }, PROGRESS_CHECK_MS);
     },
     () => finish(false, "play-rejected"),
   );

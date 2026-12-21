@@ -173,7 +173,7 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
  * Tries the online neural voice first; it falls back on its own to the phone voice
  * when the clip cannot be fetched or played. Returns false when it did not take the line.
  */
-function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined, now: number): boolean {
+function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined, now: number, valid?: () => boolean): boolean {
   return cloudSay(
     naturalPhrasing(spokenText(text)),
     {
@@ -187,8 +187,9 @@ function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined
         if (cloudPending() === 0 && live.size === 0) setSpeaking(null);
       },
       fallback: () => {
-        if (synth) for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
+        if (synth && (!valid || valid())) for (const chunk of speechChunks(text)) utter(synth, chunk, tone);
       },
+      ...(valid ? { valid } : {}),
     },
     now,
   );
@@ -252,7 +253,9 @@ export function sayNow(text: string, tone: Tone = "info"): void {
  * Returns false when the text was not queued (no voice, or the queue is full),
  * so the caller can try again rather than mark it as said.
  */
-export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info"): boolean {
+export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "info", valid?: () => boolean): boolean {
+  // Pointless by now (a stop already passed in a fast simulation): handled, never said.
+  if (valid && !valid()) return true;
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   // Between two sentences iOS briefly reports neither speaking nor pending:
   // only a quiet engine for a moment means the sentences ended without events
@@ -273,7 +276,7 @@ export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "i
     // The phone voice is quiet, so the online voice may take the line.
     // A cloud line counts as one queued sentence.
     if (cloudPending() + 1 > MAX_QUEUED) return false;
-    if (sayInCloud(text, tone, synth, now)) return true;
+    if (sayInCloud(text, tone, synth, now, valid)) return true;
   }
   // Never talk over a cloud clip with the phone voice: let the caller retry.
   if (!synth || cloudPending() > 0) return false;

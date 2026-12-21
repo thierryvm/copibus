@@ -776,6 +776,8 @@ export default function Drive({
   // A stop announcement never cuts or queues behind another one, and keeps a gap.
   const muteRef = useRef(muted);
   const lastStopSaidRef = useRef("");
+  // Where the bus is now, for an announcement that waited too long (see stopStillAhead).
+  const aheadRef = useRef("");
   useEffect(() => {
     muteRef.current = muted;
     if (muted) hushEve();
@@ -885,6 +887,9 @@ export default function Drive({
   // from the timetable: a late or early bus would hear a stop it already passed.
   const approaching = !offLine && leg !== null && nextIdx !== null && (sim !== null || along !== null) && isApproaching(leg.stops, alongs, nextIdx, along, nowSec);
   useEffect(() => {
+    aheadRef.current = nextIdx === null ? "" : `${idx}:${nextIdx}`;
+  }, [idx, nextIdx]);
+  useEffect(() => {
     if (!approaching || !leg || !nextStop || nextIdx === null || muteRef.current || nextInDetour) return;
     const key = `${idx}:${nextIdx}`;
     if (lastStopSaidRef.current === key) return;
@@ -893,8 +898,12 @@ export default function Drive({
     const metres = distanceToStop(alongs, nextIdx, along);
     const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
-    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour]);
+    // In a fast simulation the bus runs ahead of the voice and a queued stop is
+    // already behind it when its turn comes: it is dropped. On the road never
+    // (no check), a late announcement is still useful there.
+    const stillAhead = sim !== null ? () => aheadRef.current === key : undefined;
+    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim]);
 
   // A course with a TEC notice: Ève reads it once when the course comes up,
   // then warns on entering the zone and says when the normal route resumes.

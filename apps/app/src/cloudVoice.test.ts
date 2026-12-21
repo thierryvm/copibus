@@ -255,6 +255,39 @@ describe("cloudSay", () => {
     }
   });
 
+  it("notices a clip frozen halfway within seconds, not after its whole length", async () => {
+    vi.useFakeTimers();
+    try {
+      FakeAudio.stall = true; // 2 s long, stuck at 1 s: the old wait was 2 s + 4 s
+      const a = line();
+      cloudSay("Prochain arrêt : Gomzé", a);
+      await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(a.fallback).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a line that became pointless while it waited, and says the next one", async () => {
+    const a = line();
+    const stale = { ...line(), valid: vi.fn(() => false) };
+    const c = line();
+    cloudSay("Un", a);
+    cloudSay("Périmé", stale);
+    cloudSay("Trois", c);
+    await flush();
+    await flush();
+    await flush();
+    expect(a.onDone).toHaveBeenCalledTimes(1);
+    expect(stale.valid).toHaveBeenCalled();
+    expect(stale.onStart).not.toHaveBeenCalled();
+    expect(stale.fallback).not.toHaveBeenCalled();
+    expect(stale.onDone).toHaveBeenCalledTimes(1);
+    expect(c.onStart).toHaveBeenCalledTimes(1);
+    expect(FakeAudio.played).toHaveLength(2);
+  });
+
   it("hands a clip that is too slow to the phone voice", async () => {
     vi.useFakeTimers();
     try {

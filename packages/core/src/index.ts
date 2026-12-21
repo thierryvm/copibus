@@ -161,14 +161,17 @@ export {
   TURN_CHAIN_M,
   isAnnounced,
   maneuverPhrase,
+  TURN_SHOWN_M,
+  nextTurn,
   turnCall,
+  turnSign,
   lineBend,
   dropContradictedTurns,
   TURNAROUND,
 } from "./guidance.ts";
 export { findTurnarounds, courseTurnarounds, withTurnarounds, TURNAROUND_ARTEFACT_M, TURNAROUND_SPOTS } from "./turnaround.ts";
 export type { Turnaround } from "./turnaround.ts";
-export type { TurnManeuver, TurnCall } from "./guidance.ts";
+export type { NextTurn, TurnIcon, TurnManeuver, TurnCall, TurnSign } from "./guidance.ts";
 export { bendBetween, cleanManeuvers, turnSide, uTurnsOf, UTURN_TYPES } from "./maneuverClean.ts";
 export type { CleanResult } from "./maneuverClean.ts";
 export { parseWeekScreens, type WeekScreenDay } from "./weekScreen.ts";

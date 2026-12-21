@@ -204,3 +204,69 @@ export function dropContradictedTurns(line: readonly LatLon[], maneuvers: readon
     return bend === null || bend === side;
   });
 }
+
+/** A maneuver this far ahead is not shown as "the next turn": the driver just follows the line. */
+export const TURN_SHOWN_M = 1000;
+/** A second maneuver this soon after the next one is shown with it ("puis …"). */
+export const TURN_THEN_SHOWN_M = 150;
+
+export type TurnIcon = "left" | "right" | "slight-left" | "slight-right" | "uturn" | "roundabout";
+
+/** A maneuver as the driving screen draws it: an arrow and two or three words. */
+export interface TurnSign {
+  icon: TurnIcon;
+  label: string;
+  /** Roundabout exit number, drawn inside the icon. */
+  exit?: number;
+}
+
+const SIGNS: Record<number, TurnSign> = {
+  9: { icon: "slight-right", label: "Légèrement à droite" },
+  10: { icon: "right", label: "À droite" },
+  11: { icon: "right", label: "Franchement à droite" },
+  13: { icon: "uturn", label: "Demi-tour" },
+  14: { icon: "left", label: "Franchement à gauche" },
+  15: { icon: "left", label: "À gauche" },
+  16: { icon: "slight-left", label: "Légèrement à gauche" },
+  18: { icon: "slight-right", label: "Bretelle à droite" },
+  19: { icon: "slight-left", label: "Bretelle à gauche" },
+  20: { icon: "slight-right", label: "Sortie à droite" },
+  21: { icon: "slight-left", label: "Sortie à gauche" },
+  23: { icon: "slight-right", label: "Garde la droite" },
+  24: { icon: "slight-left", label: "Garde la gauche" },
+  [TURNAROUND]: { icon: "uturn", label: "Demi-tour" },
+};
+
+/** The sign of a maneuver; null for those Ève does not announce either. */
+export function turnSign(m: TurnManeuver): TurnSign | null {
+  if (m.type === 26) {
+    return m.exit && m.exit > 0
+      ? { icon: "roundabout", label: `Rond-point, ${ordinal(m.exit)}\u00a0sortie`, exit: m.exit }
+      : { icon: "roundabout", label: "Rond-point" };
+  }
+  return SIGNS[m.type] ?? null;
+}
+
+export interface NextTurn {
+  sign: TurnSign;
+  /** Metres left before the maneuver (0 while the bus is in it). */
+  distance: number;
+  /** The maneuver right behind it, within TURN_THEN_SHOWN_M. */
+  then: TurnSign | null;
+}
+
+/** The next announced maneuver ahead, or null when none is left. `maneuvers` must be sorted by `along`. */
+export function nextTurn(maneuvers: readonly TurnManeuver[], along: number): NextTurn | null {
+  for (let i = 0; i < maneuvers.length; i++) {
+    const m = maneuvers[i];
+    const sign = m ? turnSign(m) : null;
+    if (!m || !sign || m.along - along < -TURN_PASSED_M) continue;
+    const after = maneuvers.slice(i + 1).find(isAnnounced);
+    return {
+      sign,
+      distance: Math.max(0, m.along - along),
+      then: after && after.along - m.along <= TURN_THEN_SHOWN_M ? turnSign(after) : null,
+    };
+  }
+  return null;
+}

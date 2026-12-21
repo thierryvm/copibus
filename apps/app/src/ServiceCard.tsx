@@ -149,6 +149,12 @@ export function versionBreaks(version: DutyVersion): string[] {
   });
 }
 
+/** What the driver needs before leaving: when the duty starts, when the first course leaves, and the way to go. */
+export interface DayStart {
+  readonly times: readonly { readonly time: string; readonly label: string; readonly where: string }[];
+  readonly go: () => void;
+}
+
 /**
  * The day in one card: service, version, hours, day mask and what Copibus
  * checked. A tap opens the sheet to change the service or the version.
@@ -161,6 +167,7 @@ export function ServiceCard({
   onOpen,
   offCode = null,
   plannedHours = null,
+  start = null,
 }: {
   ymd: string;
   service: string | null;
@@ -171,6 +178,8 @@ export function ServiceCard({
   offCode?: string | null;
   /** Hours from the driver's planning, shown while no version gives them. */
   plannedHours?: string | null;
+  /** The day can be driven: its two first times and the button to go. */
+  start?: DayStart | null;
 }) {
   const weekday = isoWeekdayOfYmd(ymd);
   const hours = version ? versionHours(version) : plannedHours;
@@ -186,6 +195,44 @@ export function ServiceCard({
         : status === "missing"
           ? `Pas de version connue pour un ${dayMonth.format(ymdToDate(ymd)).split(" ")[0]}`
           : "Version à vérifier";
+  if (start && version) {
+    const end = version.entries.find((e) => e.kind === "end") ?? version.entries.at(-1);
+    return (
+      <div className={`svc-card svc-${status}`} role="group" aria-label={title}>
+        <span className="svc-top">
+          <span className="svc-title">{title}</span>
+          <span className={`pill pill-${status}`}>{DAY_STATUS_LABELS[status]}</span>
+        </span>
+        <span className="svc-times">
+          {start.times.map((t) => (
+            <Fragment key={t.label}>
+              <strong className="svc-time">{t.time}</strong>
+              <span>
+                <strong>{t.label}</strong>, {t.where}
+              </span>
+            </Fragment>
+          ))}
+        </span>
+        <button type="button" className="btn btn-big btn-go" onClick={start.go}>
+          C'est parti
+        </button>
+        <span className="svc-foot svc-foot-day">
+          <span className="svc-rest">
+            {breaks.map((b) => (
+              <span key={b}>{capitalize(b)}</span>
+            ))}
+            {end && <span>Fin de service {clock(end.start)}</span>}
+            <span aria-label={`${versionLabel(version)}, masque de la feuille ${versionDayMask(version)}`}>
+              {versionKind(version)} · {versionDayMask(version)}
+            </span>
+          </span>
+          <button type="button" className="svc-change" onClick={onOpen} aria-label="Changer de service ou de version">
+            Changer
+          </button>
+        </span>
+      </div>
+    );
+  }
   return (
     <button
       type="button"

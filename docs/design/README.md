@@ -119,3 +119,11 @@ J'ai relu les 24 fichiers d'écran de la version 34 pour confronter cette réfé
 - Bouton « C'est parti » à 72 px, pas 88 px (il se touche à l'arrêt, avant le départ).
 - Le fond d'avertissement `#1F1A10` n'apparaît que sur A-Import et A-Lignes ; ailleurs, le texte `#FFD9A0` est posé sur d'autres surfaces. À harmoniser en codant.
 - Notes du canevas : les codes Keolis sont encore à confirmer ; sur iPhone, EVE prévient à l'heure prévue, car détecter l'arrivée demande une app native.
+
+## Conduite et feuille du jour (révision du 21/12/2026, maquette validée par Thierry)
+
+- Maquette : https://claude.ai/artifact/RM3qrF2rUvjyA3rwoDFtNn (privé).
+- **Bandeau du prochain virage** au-dessus de la carte (`TurnBanner.tsx`) : flèche, distance, action. Fond d'accent plein à moins de 80 m. Au-delà d'1 km : « Suis le tracé » et la distance de la prochaine consigne. Il se tait dans les mêmes cas que la voix : hors tracé, déviation, position inconnue.
+- **Rond-point** : sens de giration belge et numéro de sortie au centre ; aucune direction n'est dessinée, car les données ne la donnent pas.
+- La phrase d'Ève s'affiche à l'arrêt (12 s sans rouler), pas en roulant. La précision du GPS ne s'affiche que si elle est mauvaise.
+- **Feuille du jour** : prise de service et premier départ sont deux heures distinctes ; « C'est parti » est dans la carte du service, visible sans défiler.

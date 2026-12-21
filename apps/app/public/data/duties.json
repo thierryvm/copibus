@@ -799,6 +799,8 @@
     4
    ],
    "dayCode": "N3",
+   "workTime": "03:51",
+   "dutyTime": "03:51",
    "entries": [
     {
      "start": "07:11",
@@ -921,6 +923,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "07:28",
+   "dutyTime": "08:25",
    "entries": [
     {
      "start": "06:40",
@@ -1037,6 +1041,7 @@
    ],
    "dayCode": "ME",
    "workTime": "04:26",
+   "dutyTime": "04:26",
    "entries": [
     {
      "start": "06:40",
@@ -1698,6 +1703,7 @@
    "dayCode": "DI",
    "depot": "Sprimont",
    "workTime": "09:45",
+   "dutyTime": "10:24",
    "entries": [
     {
      "start": "08:07",
@@ -1841,6 +1847,7 @@
    "dayCode": "FE",
    "depot": "Sprimont",
    "workTime": "09:45",
+   "dutyTime": "10:24",
    "entries": [
     {
      "start": "08:07",
@@ -2032,10 +2039,16 @@
     },
     {
      "start": "12:45",
+     "kind": "other",
+     "place": "Banneux Dépôt",
+     "vehicle": null,
+     "note": "Reprise de service"
+    },
+    {
+     "start": "12:55",
      "kind": "HLP",
      "place": "Banneux Dépôt",
-     "vehicle": "505049",
-     "note": "Reprise"
+     "vehicle": "505049"
     },
     {
      "start": "13:10",
@@ -2096,8 +2109,8 @@
     3
    ],
    "dayCode": "ME",
-   "workTime": "08:47",
-   "dutyTime": "09:19",
+   "workTime": "08:42",
+   "dutyTime": "09:14",
    "entries": [
     {
      "start": "05:48",
@@ -2374,6 +2387,8 @@
     5
    ],
    "dayCode": "N3",
+   "workTime": "05:24",
+   "dutyTime": "05:38",
    "entries": [
     {
      "start": "07:29",

@@ -41,7 +41,6 @@ import {
   nextStopIndex,
   isApproaching,
   pointAlong,
-  matchFix,
   forwardNextStop,
   dropContradictedTurns,
   courseTurnarounds,
@@ -82,7 +81,7 @@ import {
   chatMoment,
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
-import { BLIND_HOLD_MS, backToGuidance, regainsCourse } from "./drivePeek.ts";
+import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
 import { useBackGesture } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
@@ -692,9 +691,8 @@ export default function Drive({
   const backIdx = peek !== null && fromStop !== null && fromStop.step === peek.from ? peek.from : timeIdx;
   const backLine = guideLine(steps[backIdx], deadheads);
   const peeking = liveDrive && manual !== null && manual !== timeIdx && fromHere === null;
-  // Seen at its terminus, the step is over for the driver even if the clock is not there yet.
-  const backDone = lastCourse?.idx === backIdx && lastCourse.arrived;
-  const comeBack = peeking && !backDone && peek !== null && backLine !== null && fix !== null && !rough && !stale && backToGuidance(fix, backLine, nowMs - peek.at);
+  const backArrived = lastCourse?.idx === backIdx && lastCourse.arrived;
+  const comeBack = peeking && peek !== null && backLine !== null && fix !== null && !rough && !stale && backToGuidance(fix, backLine, nowMs - peek.at, backArrived);
 
   // Leaving in the middle of a service asks first: a brush on "Retour" or the back gesture stopped Ève.
   const [ask, confirmSheet] = useConfirm();
@@ -810,10 +808,11 @@ export default function Drive({
         const stepIdx = regained?.step ?? ctx.timeIdx;
         const line = regained?.line ?? ctx.line;
         const track = regained ? left : trackRef.current?.step === stepIdx ? trackRef.current : null;
-        const proj = line ? matchFix(line, pos, track, heading, p.coords.accuracy, now) : null;
-        if (proj && precise) {
+        const proj = line ? placeOnLine(line, pos, track, heading, p.coords.accuracy, now) : null;
+        // Off the line, the last place on it stays the reference: the bus joins the line again from there.
+        if (proj && precise && proj.off <= OFF_ROUTE_M) {
           trackRef.current = { step: stepIdx, along: proj.along, time: now };
-          if (proj.off <= OFF_ROUTE_M && ctx.steps[stepIdx]?.kind === "course") courseRef.current = trackRef.current;
+          if (ctx.steps[stepIdx]?.kind === "course") courseRef.current = trackRef.current;
         }
         // For the journal of voice cuts: where and on which course Ève was speaking.
         setVoiceContext(pos, labelRef.current);

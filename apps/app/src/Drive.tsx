@@ -156,6 +156,8 @@ const LONG_OFF_MS = 60_000;
 const MAP_WAIT_MS = 3_000;
 /** A course counts as joined late only this long after its departure (seconds). */
 const JOIN_GRACE_S = 120;
+/** Within this distance of a course's first stop, the bus counts as in place. */
+const AT_START_M = 150;
 
 /** Leaving the first stop: at least this far past it, and more than the GPS error. */
 const DEPARTED_M = 50;
@@ -544,8 +546,12 @@ export default function Drive({
   const [onLineSeen, setOnLineSeen] = useState(-1);
   if (usable && leg !== null && fix.off !== null && fix.off <= OFF_ROUTE_M && onLineSeen !== idx) setOnLineSeen(idx);
   const firstStopOfLeg = leg?.stops[0];
-  const joining = offLine && onLineSeen !== idx && firstStopOfLeg !== undefined && nowSec < firstStopOfLeg.departure + JOIN_GRACE_S;
-  const offRoute = offLine && !joining;
+  const beforeDeparture = offLine && onLineSeen !== idx && firstStopOfLeg !== undefined && nowSec < firstStopOfLeg.departure + JOIN_GRACE_S;
+  // Parked at the start (a few tens of metres from the first stop, on the station forecourt):
+  // in place, nothing to say; only a bus really away from it is told to join the start.
+  const atStart = beforeDeparture && fix !== null && firstStopOfLeg !== undefined && haversine(fix.pos, [firstStopOfLeg.stop.lat, firstStopOfLeg.stop.lon]) <= AT_START_M;
+  const joining = beforeDeparture && !atStart;
+  const offRoute = offLine && !beforeDeparture;
   const along = leg ? (sim ? timetableAlong(leg.stops, alongs, nowSec) : usable && !offLine ? fix.along : null) : null;
   // Started by hand from a stop: that stop is the next one until the bus passes it.
   const fromHere = fromStop !== null && fromStop.step === idx && leg !== null && fromStop.stop < leg.stops.length ? fromStop.stop : null;
@@ -657,7 +663,10 @@ export default function Drive({
   // Effects key on the coordinates, not on a fresh array each render.
   const busLat = busPos ? busPos[0] : null;
   const busLon = busPos ? busPos[1] : null;
-  const busHeading = sim ? (leg && along !== null ? headingAlong(leg.line, along) : null) : (fix?.heading ?? (leg && along !== null ? headingAlong(leg.line, along) : null));
+  // Standing still gives no GPS heading: face the way the course goes from where the bus is
+  // (its start when it is not on the line yet), so the map points down the road to take.
+  const standAlong = along ?? (fix !== null && fix.step === idx && fix.along !== null ? fix.along : 0);
+  const busHeading = sim ? (leg && along !== null ? headingAlong(leg.line, along) : null) : (fix?.heading ?? (leg ? headingAlong(leg.line, standAlong) : null));
 
   // Clock: once a second, or faster while simulating so the bus glides.
   useEffect(() => {

@@ -27,8 +27,8 @@ describe("hours worked", () => {
     applyPlanning(parsePlanning(week));
     expect(dayHours(versions, "20270111")).toMatchObject({ service: "202", work: 330, duty: 331, span: 331, source: "sheet" });
     expect(dayHours(versions, "20270117")).toMatchObject({ service: "201", work: 543, duty: 582, source: "sheet" });
-    // 203 on a Wednesday: no working time on its sheet yet.
-    expect(dayHours(versions, "20270113")).toMatchObject({ work: null, source: null });
+    // 203 on a Wednesday (sheet NS3): TTE 8:47, TD 8:47 + 0:32 parking bonus.
+    expect(dayHours(versions, "20270113")).toMatchObject({ service: "203", work: 527, duty: 559, source: "sheet" });
     expect(dayHours(versions, "20270116")).toBeNull();
   });
   it("never takes a version whose hours differ from the planning", () => {

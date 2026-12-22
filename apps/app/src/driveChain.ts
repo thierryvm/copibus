@@ -1,4 +1,4 @@
-import { ARRIVED_M, OFF_ROUTE_M, PASSED_STOP_M, haversine, type DayLeg, type DriveStep, type LatLon } from "@copibus/core";
+import { ARRIVED_M, OFF_ROUTE_M, PASSED_STOP_M, activeStep, haversine, stepAt, type DayLeg, type DriveStep, type HeldFix, type LatLon } from "@copibus/core";
 
 /**
  * From one course to the next at the terminus. A bus often waits a few tens of metres before the
@@ -72,4 +72,12 @@ export function movesOn<L extends DayLeg>(steps: readonly DriveStep<L>[], active
     return left !== null && left <= DONE_M;
   }
   return now.kind === "transfer" && haversine(fix.pos, [now.to.stop.lat, now.to.stop.lon]) <= DONE_M;
+}
+
+/**
+ * The step the clock and the bus agree on, whatever the driver touched before: the timetable's, or
+ * the late course the bus is still driving (`late`: null once it is over).
+ */
+export function followedStep<L extends DayLeg>(steps: readonly DriveStep<L>[], nowSec: number, late: HeldFix | null): number {
+  return activeStep(steps, nowSec, stepAt(steps, nowSec), late);
 }

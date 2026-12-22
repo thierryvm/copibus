@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StopTime } from "./network.ts";
 import { clearOfTurns } from "./guidance.ts";
-import { pauseForecast, secondsToTerminus } from "./pauseForecast.ts";
+import { PAUSE_SAID_MIN_M, pauseForecast, pauseSaidAt, secondsToTerminus } from "./pauseForecast.ts";
 
 const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
 const stop = (id: string, at: number): StopTime => ({ stop: { id, name: id, lat: 50.5, lon: 5.7, quai: null, parent: null, parent_name: null }, arrival: at, departure: at, dist_m: 0 });
@@ -33,5 +33,19 @@ describe("the pause at the terminus, told ahead", () => {
     expect(clearOfTurns(turns, 700, 25)).toBe(false);
     expect(clearOfTurns(turns, 1010, 10)).toBe(false);
     expect(clearOfTurns(turns, 1020, 10)).toBe(true);
+  });
+
+  it("is told about a minute before the terminus, by the bus's place, not the timetable alone", () => {
+    const stops = [stop("a", h(17, 0)), stop("b", h(17, 20)), stop("c", h(17, 24))];
+    const alongs = [0, 9000, 9900];
+    // 900 m planned in 4 minutes: a quarter of them for the last minute.
+    expect(pauseSaidAt(stops, alongs, [])).toBe(9675);
+    // A turn 200 m before the end: told right after it.
+    expect(pauseSaidAt(stops, alongs, [{ type: 10, along: 9700, street: null }])).toBe(9720);
+    // Turns to the very end: told before them.
+    const busy = [9700, 9800].map((along) => ({ type: 10, along, street: null }));
+    expect(pauseSaidAt(stops, alongs, busy)).toBeLessThan(9550);
+    expect(pauseSaidAt(stops, [0, 100, 9900], [])).toBeLessThanOrEqual(9900 - PAUSE_SAID_MIN_M);
+    expect(pauseSaidAt([], [], [])).toBeNull();
   });
 });

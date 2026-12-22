@@ -53,6 +53,7 @@ const START: readonly GuideStep[] = [
     title: "Vérifier que chaque service est connu",
     lines: [
       "Dans Semaine, chaque jour dit où il en est. « Prêt » : rien à faire. « Version manquante » : Copibus n'a pas encore la feuille de ce service pour ce type de jour.",
+      "À minuit, Aujourd'hui et Semaine passent au nouveau jour. Si tu roules encore, ou si ton service finit après minuit, Copibus garde le jour de ton service.",
       "Copibus ne devine jamais une version : scanne la feuille (étape suivante) et suis le papier en attendant.",
     ],
     go: { href: "#/week", label: "Aller à Semaine" },

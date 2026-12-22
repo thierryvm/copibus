@@ -3,17 +3,15 @@ import {
   dutyServices,
   feedCovers,
   planDutyDay,
-  previousServiceDate,
   versionDayMask,
-  toServiceDate,
   type DutyVersion,
 } from "@copibus/core";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Camera } from "lucide-react";
 import { Illustration } from "./Illustration.tsx";
 import { DiscoverLink, ServiceSheet, shiftYmd, versionBreaks, versionHours } from "./ServiceCard.tsx";
 import { DAY_STATUS_LABELS, cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
-import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
+import { useServiceDay } from "./serviceDay.ts";
 import { importPlanningText, planHours, planningSavedText, readPlanDay, rememberImportedLast, takeImportedCount, takeImportedLast, type PlanningImport } from "./planning.ts";
 import {
   DAY_CODE_LABELS,
@@ -167,13 +165,9 @@ function PlanningLink({ empty }: { readonly empty: boolean }) {
 }
 
 export function Week() {
-  const now = useToday();
   const { duties } = useDuties();
   const network = useNetwork();
-  const today = useMemo(() => {
-    const ymd = toServiceDate(now);
-    return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
-  }, [now]);
+  const today = useServiceDay();
   // Opened from a planning link: show the week of its latest day, not only the current one.
   const [offset, setOffset] = useState(() => {
     const last = takeImportedLast();

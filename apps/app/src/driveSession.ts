@@ -64,6 +64,12 @@ export function resumesAlone(nowMs = Date.now()): boolean {
   return open.resumedAt === undefined || nowMs - open.resumedAt > RESUME_AGAIN_MS;
 }
 
+/** True when a drive of this day was on screen a moment ago (it notes itself every few seconds). */
+export function driveUnderWay(ymd: string, nowMs = Date.now()): boolean {
+  const open = readDrive();
+  return open?.ymd === ymd && open.seenAt !== undefined && nowMs - open.seenAt <= RESUME_MS;
+}
+
 export function markResumed(nowMs = Date.now()): void {
   const open = readDrive();
   if (open) rememberDrive({ ...open, resumedAt: nowMs });

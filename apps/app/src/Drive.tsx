@@ -47,6 +47,10 @@ import {
   withTurnarounds,
   lineLength,
   turnCall,
+  clearOfTurns,
+  FORECAST_S,
+  pauseForecast,
+  secondsToTerminus,
   nextTurn,
   stepAt,
   activeStep,
@@ -82,7 +86,7 @@ import {
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
-import { arrivedAt, movesOn, standing, type Standing } from "./driveChain.ts";
+import { SETTLED_MS, arrivedAt, movesOn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
@@ -425,9 +429,9 @@ interface Feature {
 /**
  * `liveNowSec`: the clock, only once the bus is confirmed at the terminus (GPS
  * or simulation); then the pause is the time really left. Without it, Ève
- * gives the pause the timetable plans.
+ * gives the pause the timetable plans. `pauseSaid`: already told on arrival, not again.
  */
-function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liveNowSec?: number): string {
+function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liveNowSec?: number, pauseSaid = false): string {
   if (step.kind === "depot") {
     const leave = spokenClock(step.end);
     if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
@@ -448,7 +452,7 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const quai = quaiChange(step);
     // At the terminus, how long until the next departure: from the clock once the
     // arrival is confirmed (a late arrival leaves less), otherwise as planned.
-    const rest = ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
+    const rest = pauseSaid ? "" : ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
     if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.${rest}`;
     return step.empty
       ? `Haut le pied, sans voyageurs, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`
@@ -675,6 +679,15 @@ export default function Drive({
   const livePunct = delay !== null ? punctuality(delay) : null;
   const parkedAtEnd = heldArrived && held?.step === idx && !offLine;
   const atTerminus = leg !== null && (parkedAtEnd || ((nextIdx === null || nextIdx === leg.stops.length - 1) && along !== null && alongs.length > 0 && along >= (alongs[alongs.length - 1] ?? 0) - 30));
+  // The pause waiting at the terminus, told a few minutes before from the time really left (late or early).
+  const pauseNext = steps[idx + 1];
+  const toTerminus = leg && delay !== null && along !== null && along > (alongs[0] ?? 0) + departedM ? secondsToTerminus(leg.stops, alongs, along) : null;
+  const forecast =
+    !atTerminus && delay !== null && toTerminus !== null && toTerminus <= FORECAST_S && pauseNext?.kind === "transfer" && pauseNext.role === "between" && !pauseNext.empty
+      ? pauseForecast(pauseNext.to.departure - (nowSec + toTerminus), delay, pauseNext.to.departure)
+      : null;
+  // Standing near the last stop, a light or the stop itself: early enough to tell the pause left.
+  const settled = held !== null && held.step === idx && !offLine && leg !== null && arrivedAt(alongs, held, SETTLED_MS);
   // The finished course's delay stays on screen through the pause that follows it,
   // and a course counts as arrived only when the bus was seen at its terminus.
   const [lastCourse, setLastCourse] = useState<{ idx: number; punct: Punctuality | null; arrived: boolean } | null>(null);
@@ -891,6 +904,9 @@ export default function Drive({
   // A stop announcement never cuts or queues behind another one, and keeps a gap.
   const muteRef = useRef(muted);
   const lastStopSaidRef = useRef("");
+  /** The course whose coming pause was told ahead; a replayed simulation tells it again. */
+  const forecastSaidRef = useRef("");
+  const forecastKey = `${sim?.t0 ?? "road"}:${idx}`;
   // Where the bus is now, for an announcement that waited too long (see stopStillAhead).
   const aheadRef = useRef("");
   useEffect(() => {
@@ -903,6 +919,8 @@ export default function Drive({
   // Each step is announced once: the key, not the object, says whether it is new,
   // so a re-render with an equal step never repeats the sentence.
   const lastStepSaidRef = useRef("");
+  /** The course at whose end Ève told the pause really left. */
+  const arrivalSaidRef = useRef(-1);
   // Set when a simulation is stopped: the step shown next is taken as said, so
   // stopping is silence, not the real step read out at once.
   const quietNextStepRef = useRef(false);
@@ -916,7 +934,7 @@ export default function Drive({
       return;
     }
     // Marked as said only once queued: a full queue retries on the next render.
-    if (say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined))) lastStepSaidRef.current = stepKey;
+    if (say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined, arrivalSaidRef.current === idx - 1))) lastStepSaidRef.current = stepKey;
   }, [step, idx, steps, nowSec, liveLayover]);
   // Ève calls the driver back five, then two minutes before a course leaves,
   // even when they looked away: once per departure and per warning.
@@ -938,15 +956,15 @@ export default function Drive({
   }, [dueDeparture, otherDay, before, nowSec]);
   // Arriving early at a terminus, before the timetable moves on to the pause:
   // Ève says at once how long the pause really is.
-  const arrivalSaidRef = useRef(-1);
   const nextStep = steps[idx + 1];
   useEffect(() => {
-    if (!atTerminus || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
-    if (nextStep?.kind !== "transfer" || nextStep.role !== "between") return;
+    if ((!atTerminus && !settled) || manual !== null || muteRef.current || arrivalSaidRef.current === idx) return;
+    // An empty run first: the time until the next departure is driving, not a pause.
+    if (nextStep?.kind !== "transfer" || nextStep.role !== "between" || nextStep.empty) return;
     // A real coffee break is a calm moment: the only one here where Ève may smile.
     const pause = layover(nextStep.to.departure - nowSec);
     if (say(pause.kind === "coffee" ? withSmile("cafe", pause.sentence) : pause.sentence, undefined, pause.kind === "coffee" ? "detente" : "info")) arrivalSaidRef.current = idx;
-  }, [atTerminus, manual, idx, nextStep, nowSec]);
+  }, [atTerminus, settled, manual, idx, nextStep, nowSec]);
   // At the end of an empty run (the 204 from the Guillemins to Beaufays, for one),
   // the bus often waits near the first stop, not on it: once it is parked there,
   // Ève says how long the pause really is, from the clock. Never a fixed figure.
@@ -1011,14 +1029,15 @@ export default function Drive({
     const last = nextIdx === leg.stops.length - 1;
     if (!last && !everyStop) return;
     const metres = distanceToStop(alongs, nextIdx, along);
-    const late = last && livePunct ? ` ${spokenPunctuality(livePunct)}` : "";
+    // The delay was just told with the pause: not twice.
+    const late = last && livePunct && forecastSaidRef.current !== forecastKey ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
     // In a fast simulation the bus runs ahead of the voice and a queued stop is
     // already behind it when its turn comes: it is dropped. On the road never
     // (no check), a late announcement is still useful there.
     const stillAhead = sim !== null ? () => aheadRef.current === key : undefined;
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim]);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim, forecastKey]);
 
   // A course with a TEC notice: Ève reads it once when the course comes up,
   // then warns on entering the zone and says when the normal route resumes.
@@ -1261,6 +1280,17 @@ export default function Drive({
       turnAlong = fix.off <= OFF_ROUTE_M ? fix.along : null;
     }
   }
+  // The pause ahead, once per course, where no turn is due before the sentence ends.
+  const forecastSpeed = sim ? 0 : (fix?.speed ?? 10);
+  const forecastClear = turnAlong !== null && inDetour === null && clearOfTurns(turns ?? [], turnAlong, forecastSpeed);
+  useEffect(() => {
+    if (!forecast || !forecastClear || peeking || settled || muted || forecastSaidRef.current === forecastKey) return;
+    // Told while the course is still running, or not at all (a fast simulation).
+    const stillOn = sim ? () => aheadRef.current.startsWith(`${idx}:`) : undefined;
+    if (say(forecast.sentence, undefined, "info", stillOn)) forecastSaidRef.current = forecastKey;
+    // The sentence follows the clock; it is read as it is when the moment comes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forecast !== null, forecastClear, peeking, settled, muted, forecastKey, nowSec]);
   // Each call (far, then near) is said once per maneuver, queued behind Ève;
   // a muted voice or a full queue retries on the next tick. A simulation keeps
   // its own list, so it never silences the real drive.
@@ -1715,6 +1745,7 @@ export default function Drive({
               {formatClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}
               {nextDistance !== null && <span className="drive-dist">{formatDistance(nextDistance)}</span>}
             </p>
+            {forecast && <p className="drive-first">{forecast.label}</p>}
             {nearConnections.map((n) => {
               const { verdict, bus, motion } = verdictOf(n);
               const role = connectionRoleLabel(n.c);

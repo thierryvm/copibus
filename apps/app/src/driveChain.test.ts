@@ -3,19 +3,25 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   BANNEUX_DEPOT,
+  FORECAST_S,
+  clearOfTurns,
   depotVisits,
   driveSteps,
+  dropContradictedTurns,
   findCourseTrip,
   parseDutyFile,
   parseLinePackage,
+  secondsToTerminus,
   pointAlong,
   stopsAlong,
   versionsForDepot,
   type LatLon,
+  type TurnManeuver,
 } from "@copibus/core";
 import shipped from "../public/data/duties.json";
+import shippedTurns from "../public/data/maneuvers.json";
 import { courseLeg } from "./courseLeg.ts";
-import { PARKED_MS, arrivedAt, movesOn, standing, type ChainFix } from "./driveChain.ts";
+import { PARKED_MS, SETTLED_MS, arrivedAt, movesOn, standing, type ChainFix } from "./driveChain.ts";
 
 /** Every shipped service, as the driving screen cuts it into steps. */
 const dir = join(__dirname, "../public/data/lines");
@@ -60,6 +66,13 @@ describe("arriving at the terminus", () => {
       for (let left = 101; left < c.end; left += 50) expect(arrivedAt(c.alongs, fixAt(c.line, c.end - left, LONG)), `${c.name}, ${left} m left`).toBe(false);
       // At every stop but the last, also where the line passes its own terminus.
       for (const a of c.alongs.slice(0, -1)) expect(arrivedAt(c.alongs, fixAt(c.line, a, LONG)), c.name).toBe(false);
+    }
+  });
+
+  it("tells the pause sooner than the screen moves on", () => {
+    for (const c of courses) {
+      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, SETTLED_MS), SETTLED_MS), c.name).toBe(true);
+      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, SETTLED_MS - 1), SETTLED_MS), c.name).toBe(false);
     }
   });
 
@@ -113,5 +126,31 @@ describe("« Suivant »", () => {
     const from: LatLon = [run.from.stop.lat, run.from.stop.lon];
     expect(movesOn(vacation, home, home + 1, [], { pos: to, along: null, off: null, stillMs: 0 })).toBe(true);
     expect(movesOn(vacation, home, home + 1, [], { pos: from, along: null, off: null, stillMs: 0 })).toBe(false);
+  });
+});
+
+describe("the pause told before the terminus", () => {
+  const turnsOf = (shippedTurns as { lines: Record<string, Record<string, { maneuvers: TurnManeuver[] }>> }).lines;
+
+  it("finds a moment clear of turns, at least a minute before the terminus, on every course with a pause", () => {
+    const late: string[] = [];
+    let seen = 0;
+    for (const c of courses) {
+      const next = c.steps[c.index + 1];
+      const step = c.steps[c.index];
+      if (step?.kind !== "course" || next?.kind !== "transfer" || next.empty || next.role !== "between") continue;
+      seen++;
+      const { leg } = step;
+      const raw = leg.turns ? (turnsOf[leg.turns.routeId]?.[String(leg.turns.pattern)]?.maneuvers ?? []) : [];
+      const turns = dropContradictedTurns(leg.line, [...raw].sort((a, b) => a.along - b.along));
+      let told: number | null = null;
+      for (let m = 0; m < c.end - 30 && told === null; m += 10) {
+        const left = secondsToTerminus(leg.stops, c.alongs, m);
+        if (left !== null && left <= FORECAST_S && clearOfTurns(turns, m, 12)) told = left;
+      }
+      if (told === null || told < 60) late.push(`${c.name}: ${told}`);
+    }
+    expect(seen).toBeGreaterThan(30);
+    expect(late).toEqual([]);
   });
 });

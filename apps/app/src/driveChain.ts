@@ -10,6 +10,8 @@ import { ARRIVED_M, OFF_ROUTE_M, PASSED_STOP_M, haversine, type DayLeg, type Dri
 export const PARKED_M = 100;
 /** ...once the bus has stood still this long: longer than most lights. */
 export const PARKED_MS = 30_000;
+/** Standing this long there, Ève already tells the pause (the screen waits for PARKED_MS). */
+export const SETTLED_MS = 5_000;
 /** Within this distance of the end, "Suivant" ends the step under way. */
 export const DONE_M = 200;
 /** GPS noise allowed around a bus that stands still. */
@@ -47,9 +49,9 @@ function leftToTerminus(alongs: readonly number[], fix: ChainFix): number | null
 }
 
 /** The bus is at the end of its course: at the last stop, or parked just before it. */
-export function arrivedAt(alongs: readonly number[], fix: ChainFix): boolean {
+export function arrivedAt(alongs: readonly number[], fix: ChainFix, parkedMs: number = PARKED_MS): boolean {
   const left = leftToTerminus(alongs, fix);
-  return left !== null && (left <= ARRIVED_M || (left <= PARKED_M && fix.stillMs >= PARKED_MS));
+  return left !== null && (left <= ARRIVED_M || (left <= PARKED_M && fix.stillMs >= parkedMs));
 }
 
 /** A pause at the same place, or a stay at the depot: nothing is guided, the driver may move on at any time. */

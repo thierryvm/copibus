@@ -8,12 +8,15 @@ import { Illustration } from "./Illustration.tsx";
 
 const KEY = (id: string) => `copibus.guide.${id}`;
 
+/** French quotes, colons and question marks never start or end a line alone. */
+const nbsp = (text: string) => text.replace(/« /g, "«\u00a0").replace(/ ([»:?;])/g, "\u00a0$1");
+
 function Body({ step, children }: { step: GuideStep; children?: ReactNode }) {
   return (
     <div className="guide-body">
       {step.lines.map((l) => (
         <p key={l} className="small">
-          {l}
+          {nbsp(l)}
         </p>
       ))}
       {(step.go || children) && (
@@ -86,7 +89,7 @@ export function GuideCard() {
       <p className="muted small">Touche une ligne pour voir comment faire.</p>
       {GUIDE.map((g) => (
         <section key={g.id} aria-labelledby={`guide-${g.id}`}>
-          <h2 id={`guide-${g.id}`} className="eyebrow eyebrow-plain guide-group">
+          <h2 id={`guide-${g.id}`} className="me-title guide-group">
             {g.title}
           </h2>
           <ol className="guide-steps" role="list">

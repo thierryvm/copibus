@@ -17,6 +17,8 @@ export interface DriveProgress {
   readonly done: number;
   /** Last place on a course's line, to take a late course up again. */
   readonly course: { readonly step: number; readonly along: number; readonly time: number } | null;
+  /** Last change of quai the bus was seen to make, or -1. */
+  readonly quai?: number;
 }
 
 export interface OpenDrive {
@@ -49,7 +51,7 @@ export function savedProgress(ymd: string, version: string): DriveProgress | nul
   const p = open?.ymd === ymd && open.version === version ? open.progress : undefined;
   if (!p || !Number.isInteger(p.done)) return null;
   const c = p.course;
-  return { done: p.done, course: c && Number.isInteger(c.step) && Number.isFinite(c.along) && Number.isFinite(c.time) ? c : null };
+  return { done: p.done, course: c && Number.isInteger(c.step) && Number.isFinite(c.along) && Number.isFinite(c.time) ? c : null, ...(p.quai !== undefined && Number.isInteger(p.quai) ? { quai: p.quai } : {}) };
 }
 
 /**

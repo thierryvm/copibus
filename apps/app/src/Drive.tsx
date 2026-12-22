@@ -50,6 +50,7 @@ import {
   FORECAST_S,
   pauseFitsAt,
   pauseForecast,
+  pauseLeft,
   pauseSaidAt,
   secondsToTerminus,
   nextTurn,
@@ -88,6 +89,7 @@ import {
 import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
 import { shortDestination, stepBrief } from "./driveBrief.ts";
+import { quaiChange, quaiRun, trackQuai, type QuaiRun, type QuaiTrack } from "./quaiChange.ts";
 import { SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
@@ -267,7 +269,6 @@ function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], n
   return last ?? null;
 }
 
-
 function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
   if (step.kind === "course") return atTerminus ? { label: "Terminus", tone: "pause" } : { label: "En ligne", tone: "line" };
   if (step.kind === "depot") return { label: step.phase === "prise" ? "Prise de service" : "Coupure au dépôt", tone: "pause" };
@@ -278,15 +279,6 @@ function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string
     return step.empty ? { label: "À vide · pas de voyageurs", tone: "empty" } : { label: "Coupure au terminus", tone: "pause" };
   }
   return { label: "Fin de service", tone: "pause" };
-}
-
-/** Same station, another quai: unload on one side, load on the other (Guillemins C then D). */
-function quaiChange(step: { readonly from: StopTime; readonly to: StopTime }): { from: string; to: string } | null {
-  const a = step.from.stop;
-  const b = step.to.stop;
-  if (a.id === b.id || !a.quai || !b.quai || a.quai === b.quai) return null;
-  const sameStation = (a.parent !== null && a.parent === b.parent) || (a.parent_name !== null && a.parent_name === b.parent_name) || a.name === b.name;
-  return sameStation ? { from: a.quai, to: b.quai } : null;
 }
 
 /** One empty run computed ahead of time (Valhalla, bus profile), keyed "fromStopId>toStopId". */
@@ -428,8 +420,9 @@ interface Feature {
  * `liveNowSec`: the clock, only once the bus is confirmed at the terminus (GPS
  * or simulation); then the pause is the time really left. Without it, Ève
  * gives the pause the timetable plans. `pauseSaid`: already told on arrival, not again.
+ * `waiting`: the pause is under way, `liveNowSec` gives what is left of it.
  */
-function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liveNowSec?: number, pauseSaid = false): string {
+function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liveNowSec?: number, pauseSaid = false, waiting = false): string {
   if (step.kind === "depot") {
     const leave = spokenClock(step.end);
     if (step.phase === "coupure") return `Coupure au dépôt. Reprise du bus à ${leave}.`;
@@ -450,7 +443,7 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const quai = quaiChange(step);
     // At the terminus, how long until the next departure: from the clock once the
     // arrival is confirmed (a late arrival leaves less), otherwise as planned.
-    const rest = pauseSaid ? "" : ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
+    const rest = pauseSaid ? "" : waiting && liveNowSec !== undefined ? ` ${pauseLeft(step.to.departure - liveNowSec)}` : ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
     if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.${rest}`;
     return step.empty
       ? `Haut le pied, sans voyageurs, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`
@@ -523,6 +516,8 @@ export default function Drive({
   const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
   /** The last step the driver is done with: "Suivant" at the terminus or during a pause moves on for good. */
   const [doneIdx, setDoneIdx] = useState(resume?.progress?.done ?? -1);
+  /** The last change of quai the bus was seen to make: nothing brings the driver back to it. */
+  const [quaiDone, setQuaiDone] = useState(resume?.progress?.quai ?? -1);
   // Opened without a touch, iOS keeps the voice locked: silent, and said so, until the driver touches the screen.
   const [muted, setMuted] = useState(resume?.alone === true);
   const [voiceWaits, setVoiceWaits] = useState(resume?.alone === true);
@@ -720,6 +715,9 @@ export default function Drive({
   const punct = livePunct ?? afterCourse?.punct ?? null;
   // The time really left at the terminus is known only once the bus was seen there.
   const liveLayover = afterCourse?.arrived === true;
+  // The pause of the step under way has begun: what is left of it is known from the clock, also when
+  // the app was opened again meanwhile (22/12, 19:04: "Pause prévue de 48 minutes", 5 before leaving).
+  const waiting = !otherDay && manual === null && step?.kind === "transfer" && step.role === "between" && nowSec >= step.start;
 
   // Looking at another step on a real drive: nothing is announced for the road any more. Said on
   // screen, with one touch to come back; and if the bus keeps driving the course left, it comes back alone.
@@ -801,22 +799,24 @@ export default function Drive({
   // restarting the watch. A step the driver only previews never receives the fixes.
   const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
   const timeLine = guideLine(timeStep, deadheads);
+  const quai = quaiRun(steps, timeIdx, (s) => guideLine(s, deadheads));
+  const quaiRef = useRef<QuaiTrack | null>(null);
   // The last good fix (precise enough), the only one trusted to place the next.
   const trackRef = useRef<{ step: number; along: number; time: number } | null>(resume?.progress?.course ?? null);
   /** Where the bus stands still, and since when. */
   const standingRef = useRef<Standing | null>(null);
-  const ctxRef = useRef<{ idx: number; timeIdx: number; doneIdx: number; line: readonly LatLon[] | null; fix: Fix | null; steps: readonly DriveStep<DriveLeg>[]; ymd: string }>({ idx, timeIdx, doneIdx, line: null, fix: null, steps, ymd });
+  const ctxRef = useRef<{ idx: number; timeIdx: number; doneIdx: number; line: readonly LatLon[] | null; fix: Fix | null; steps: readonly DriveStep<DriveLeg>[]; ymd: string; quai: QuaiRun | null }>({ idx, timeIdx, doneIdx, line: null, fix: null, steps, ymd, quai: null });
   // Where the bus last was on a course's line, to take a late course up again after a diversion.
   const courseRef = useRef<{ step: number; along: number; time: number } | null>(resume?.progress?.course ?? null);
   const labelRef = useRef<string | null>(null);
   useEffect(() => {
     const at = steps[Math.min(timeIdx, steps.length - 1)];
     labelRef.current = `${service} · ${at && at.kind === "course" ? at.leg.title : (at?.kind ?? "étape")}`;
-    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), doneIdx, line: timeLine, fix, steps, ymd };
+    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), doneIdx, line: timeLine, fix, steps, ymd, quai };
   });
 
   const keepProgress = useEffectEvent(() => {
-    if (!sim) onProgress?.({ done: doneIdx, course: courseRef.current });
+    if (!sim) onProgress?.({ done: doneIdx, course: courseRef.current, quai: quaiDone });
   });
   useEffect(() => {
     const keep = () => keepProgress();
@@ -828,7 +828,7 @@ export default function Drive({
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", keep);
     };
-  }, [doneIdx]);
+  }, [doneIdx, quaiDone]);
 
   useEffect(() => {
     if (sim) return;
@@ -869,6 +869,15 @@ export default function Drive({
           if (ctx.steps[stepIdx]?.kind === "course") courseRef.current = trackRef.current;
         }
         if (precise) standingRef.current = standing(standingRef.current, pos, p.coords.speed, now);
+        if (precise && ctx.quai && ctx.ymd === localYmd(now)) {
+          const seen = quaiRef.current?.step === ctx.quai.step && quaiRef.current.phase === "there";
+          quaiRef.current = trackQuai(quaiRef.current, ctx.quai, pos, standingRef.current ? now - standingRef.current.since : 0);
+          if (!seen && quaiRef.current.phase === "there") {
+            const there = ctx.quai.step;
+            setQuaiDone(there);
+            setDoneIdx((d) => Math.max(d, there));
+          }
+        }
         // For the journal of voice cuts: where and on which course Ève was speaking.
         setVoiceContext(pos, labelRef.current);
         setGps("ok");
@@ -935,11 +944,20 @@ export default function Drive({
     // Marked as said only once queued: a full queue retries on the next render.
     // Asked for by the driver: the pause left from now, even if it was already told.
     const asked = askedStepRef.current;
-    if (say(stepSentence(step, steps[idx + 1], liveLayover || asked ? nowSec : undefined, !asked && arrivalSaidRef.current === idx - 1))) {
+    // Just arrived, Ève says whether there is a pause at all; later, what is left of it.
+    const left = waiting && (asked || !liveLayover);
+    if (say(stepSentence(step, steps[idx + 1], liveLayover || asked || left ? nowSec : undefined, !asked && arrivalSaidRef.current === idx - 1, left))) {
       lastStepSaidRef.current = stepKey;
       askedStepRef.current = false;
     }
-  }, [step, idx, steps, nowSec, liveLayover]);
+  }, [step, idx, steps, nowSec, liveLayover, waiting]);
+  // The change of quai is made: Ève says so, with the pause left. Not after a reload, it was said then.
+  const quaiSaidRef = useRef(resume?.progress?.quai ?? -1);
+  useEffect(() => {
+    const change = steps[quaiDone];
+    if (quaiSaidRef.current === quaiDone || change?.kind !== "transfer" || muteRef.current) return;
+    if (say(`Te voilà au quai ${change.to.stop.quai ?? ""}. ${pauseLeft(change.to.departure - nowSec)}`)) quaiSaidRef.current = quaiDone;
+  }, [quaiDone, steps, nowSec]);
   // Ève calls the driver back five, then two minutes before a course leaves,
   // even when they looked away: once per departure and per warning.
   const dueDeparture =
@@ -1301,6 +1319,8 @@ export default function Drive({
   // a muted voice or a full queue retries on the next tick. A simulation keeps
   // its own list, so it never silences the real drive.
   const turnsSaidRef = useRef(new Set<string>());
+  // Waiting for the departure at the first stop: the first turn is called when the bus leaves, not half an hour before.
+  const standsAtStart = !sim && leg !== null && nextIdx === 0 && firstOfLeg !== undefined && nowSec < firstOfLeg.departure && (fix?.speed ?? 0) < ROLLING_MS;
   // A new simulation (or a replay) starts with every turn unsaid.
   const simStart = sim?.t0 ?? null;
   useEffect(() => {
@@ -1308,7 +1328,7 @@ export default function Drive({
     for (const k of turnsSaidRef.current) if (k.startsWith("sim:")) turnsSaidRef.current.delete(k);
   }, [simStart]);
   useEffect(() => {
-    if (otherDay || muted || turnAlong === null || !turns?.length || inDetour) return;
+    if (otherDay || muted || turnAlong === null || !turns?.length || inDetour || standsAtStart) return;
     const prefix = `${sim ? "sim" : "road"}:${idx}:`;
     const said = new Set<string>();
     for (const k of turnsSaidRef.current) if (k.startsWith(prefix)) said.add(k.slice(prefix.length));
@@ -1316,7 +1336,7 @@ export default function Drive({
     if (call && say(call.text)) for (const k of [call.key, ...call.covers]) turnsSaidRef.current.add(prefix + k);
     // turnAlong moves every tick; the maneuver list only changes with the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turns, turnAlong, idx, otherDay, muted, sim !== null, inDetour]);
+  }, [turns, turnAlong, idx, otherDay, muted, sim !== null, inDetour, standsAtStart]);
 
   // Ève's small talk: a warm word in the calm stretches, as present as the
   // driver chose (Moi). Never near a stop, a turn or a connection, off route,
@@ -1478,12 +1498,14 @@ export default function Drive({
   };
   // "Revenir à l'étape en cours": every step chosen by hand is forgotten, the clock and the bus's place decide
   // again. Always available, also after a "Suivant" that moved on for good (22/12: greyed out then).
-  const followIdx = otherDay ? 0 : followedStep(steps, nowSec, late);
+  const agreed = otherDay ? 0 : followedStep(steps, nowSec, late);
+  // A change of quai already made is behind, even ahead of time.
+  const followIdx = !otherDay && agreed <= quaiDone ? quaiDone + 1 : agreed;
   const followClock = () => {
     setManual(null);
     setPeek(null);
     setFromStop(null);
-    setDoneIdx(-1);
+    setDoneIdx(followIdx > agreed ? quaiDone : -1);
     setFollow(true);
     framedRef.current = -1;
     // Ève says the step again, even the same one: the driver hears where he is.
@@ -1522,12 +1544,14 @@ export default function Drive({
 
   const mode = before ? { label: "Avant le service", tone: "pause" as const } : modeOf(step, atTerminus);
   const badge = leg?.route ?? null;
+  // Which departure the big time is about: the next course's.
+  const nextLine = nextStep?.kind === "course" ? nextStep.leg.route?.shortName : undefined;
   const lastOfLeg = leg ? leg.stops[leg.stops.length - 1] : undefined;
   const destination =
     step.kind === "course"
       ? shortDestination(displayStopName(step.leg.headsign))
       : step.kind === "transfer"
-        ? `vers ${stopLabel(step.to.stop)}`
+        ? `vers ${shortDestination(stopLabel(step.to.stop))}`
         : step.kind === "depot"
           ? depotLabel(step.at.stop)
           : `Service ${service} terminé`;
@@ -1757,7 +1781,7 @@ export default function Drive({
           </>
         ) : step.kind === "course" && nextStop ? (
           <>
-            <p className="drive-label">{nextIdx === step.leg.stops.length - 1 ? "Terminus" : nextIdx === 0 ? "Premier arrêt" : "Prochain arrêt"}</p>
+            <p className="drive-label">{nextIdx === step.leg.stops.length - 1 ? "Terminus" : nextIdx === 0 ? `Premier arrêt${liveDrive && nowSec < nextStop.departure ? ` · ${untilLabel(nextStop.departure - nowSec, ymd, localYmd(nowMs))}` : ""}` : "Prochain arrêt"}</p>
             <p className="drive-stop">{stopLabel(nextStop.stop)}</p>
             {/* Orange only when the bus is really off its time (test of 2026-12-20: orange while "À l'heure"). */}
             <p className={`drive-time clock${livePunct && livePunct.kind !== "on-time" ? " is-off" : ""}`}>
@@ -1794,7 +1818,7 @@ export default function Drive({
           </>
         ) : step.kind === "transfer" ? (
           <>
-            <p className="drive-label">Prochain départ · {untilLabel(step.to.departure - nowSec, ymd, localYmd(nowMs))}</p>
+            <p className="drive-label">{nextLine ? `Départ ligne ${nextLine}` : "Prochain départ"} · {untilLabel(step.to.departure - nowSec, ymd, localYmd(nowMs))}</p>
             <p className="drive-stop">{stopLabel(step.to.stop)}</p>
             <p className="drive-time clock">{formatClock(step.to.departure)}</p>
             {deadhead && deadhead.status !== "confirmed" && (
@@ -1827,7 +1851,7 @@ export default function Drive({
               step: before ? "before" : step.kind,
             })}
           />
-          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined)} »</p>
+          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover || waiting ? nowSec : undefined, false, waiting)} »</p>
         </div>}
       </section>
 

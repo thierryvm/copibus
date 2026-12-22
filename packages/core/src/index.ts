@@ -101,6 +101,7 @@ export {
   EMPTY_ARRIVED_M,
   spokenPunctuality,
   layover,
+  pauseLeft,
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
 export { FORECAST_S, PAUSE_SAID_MAX_M, PAUSE_SAID_MIN_M, pauseFitsAt, pauseForecast, pauseSaidAt, secondsToTerminus, type PauseForecast } from "./pauseForecast.ts";

@@ -8,11 +8,24 @@ Application indépendante, non affiliée au TEC, à la SNCB ni à Keolis.
 
 ## État (décembre 2026)
 
-- **Cadrage et design terminés** (novembre 2026) : voir [docs/PRD-v2.md](docs/PRD-v2.md) et le canevas de design (privé).
-- **Phase 0 presque terminée** : chaque vérification technique se conclut par une décision écrite (ADR) dans [docs/adr/](docs/adr/). Plan et suivi : [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md). Il reste : la lecture du planning un samedi ou un dimanche, et la vérification des e-mails (nom Copibus décidé le 02/12/2026 ; en attente du domaine).
-- **Étape suivante** : une première version web minimale, telle que définie dans le PRD (socle, réseau, service du jour, guidage).
+L'application est en ligne sur [copibus.vercel.app](https://copibus.vercel.app) et s'installe sur l'écran d'accueil (iPhone et Android). Elle est en essai sur la route avec un premier chauffeur.
 
-Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dans [spikes/](spikes/).
+Ce qu'elle fait aujourd'hui :
+
+- **Planning** : semaine lue sur une capture d'écran, sur le téléphone, ou saisie à la main ; choix automatique de la bonne version de chaque service, et alerte quand elle manque.
+- **Guidage** : course après course, trajets à vide compris, avec carte, virages, correspondances, déviations TEC, pause au terminus, et la voix d'Ève.
+- **Imprévus** : rouler une autre course, GPS pour bus vers une adresse, simulation de n'importe quel service.
+- **Autour du service** : heures prestées, historique des plannings, export vers l'agenda, compte et sauvegarde chiffrée facultatifs.
+
+Le mode d'emploi pour les chauffeurs est dans l'application, onglet **Moi**, « Guide de Copibus ». Son texte vit dans [apps/app/src/guideContent.ts](apps/app/src/guideContent.ts) et se met à jour dans la même PR que la fonction qu'il décrit.
+
+La phase 0 (vérifications techniques) est suivie dans [docs/phase-0/PLAN.md](docs/phase-0/PLAN.md) ; ses prototypes restent dans [spikes/](spikes/).
+
+| Dossier | Contenu |
+|---|---|
+| [apps/app](apps/app/) | l'application web (React, Vite) |
+| [packages/core](packages/core/) | les règles métier : services, horaires, guidage |
+| [packages/eve](packages/eve/) | les fonctions côté serveur : voix, temps réel, itinéraire |
 
 ## Décisions prises (ADR)
 
@@ -30,6 +43,12 @@ Aucun code applicatif pour l'instant. Les prototypes de vérification vivent dan
 | [0010](docs/adr/0010-notifications-iphone.md) | Notifications et Raccourcis sur iPhone |
 | [0011](docs/adr/0011-lecture-planning.md) | Lecture du planning par OCR et lien avec les horaires TEC |
 | [0012](docs/adr/0012-envoi-push-serveur.md) | Envoi des rappels par le serveur |
+| [0013](docs/adr/0013-ia-de-l-utilisateur.md) | Ève et l'IA de l'utilisateur |
+| [0014](docs/adr/0014-comptes-coffre-vie-privee.md) | Comptes, coffre chiffré et page Vie privée |
+| [0015](docs/adr/0015-deviations-travaux-tec.md) | Déviations et travaux TEC dans le guidage |
+| [0016](docs/adr/0016-voix-piper-sur-le-telephone.md) | Voix d'Ève calculée sur le téléphone |
+| [0017](docs/adr/0017-gps-libre-bus.md) | GPS libre vers une adresse, calculé pour un bus |
+| [0018](docs/adr/0018-sauvegarde-chiffree-du-compte.md) | Sauvegarde chiffrée des réglages dans le compte |
 
 ## Prototypes (spikes)
 

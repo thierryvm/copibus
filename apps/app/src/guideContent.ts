@@ -1,0 +1,261 @@
+/**
+ * The words of the guide in Moi. Keep it in step with the app: a change a driver
+ * can see gets its line here, in the same pull request (Thierry, 13/12 and 22/12/2026).
+ * Button names between « » are the ones on screen: Guide.test.ts checks that they exist.
+ */
+export interface GuideStep {
+  /** Stable id: the "done" tick is remembered under it. */
+  readonly id: string;
+  readonly title: string;
+  /** What to do, in plain words, one short paragraph per line. */
+  readonly lines: readonly string[];
+  /** Where to do it in the app. */
+  readonly go?: { readonly href: string; readonly label: string };
+}
+
+export interface GuideGroup {
+  readonly id: string;
+  readonly title: string;
+  /** Things to do once are numbered and can be ticked; the rest is looked up when needed. */
+  readonly once: boolean;
+  readonly steps: readonly GuideStep[];
+}
+
+const START: readonly GuideStep[] = [
+  {
+    id: "install",
+    title: "Mettre Copibus sur l'écran d'accueil",
+    lines: [
+      "iPhone (Safari) : bouton Partager, puis « Sur l'écran d'accueil ».",
+      "Android (Chrome) : menu ⋮ en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».",
+      "Ouvre ensuite toujours Copibus depuis cette icône : c'est là que tes données sont gardées.",
+    ],
+  },
+  {
+    id: "depot",
+    title: "Choisir ton dépôt",
+    lines: ["Dans Moi, « Mon dépôt » : « Je pars du dépôt de… ». Banneux par défaut."],
+    go: { href: "#/me?s=depot", label: "Choisir mon dépôt" },
+  },
+  {
+    id: "planning",
+    title: "Charger ton planning de la semaine",
+    lines: [
+      "Dans l'appli Keolis, ouvre « Mon planning » (la liste des jours) et fais une capture d'écran.",
+      "Dans Scanner, onglet « Ma semaine », touche « Choisir mes captures ». Vérifie chaque jour, puis « C'est bon, enregistrer ».",
+      "Pas de capture ? « Ou saisir ma semaine à la main », au même endroit.",
+      "Refais-le dès que ton planning change : l'ancien reste dans l'historique.",
+    ],
+    go: { href: "#/scan", label: "Aller au Scanner" },
+  },
+  {
+    id: "versions",
+    title: "Vérifier que chaque service est connu",
+    lines: [
+      "Dans Semaine, chaque jour dit où il en est. « Prêt » : rien à faire. « Version manquante » : Copibus n'a pas encore la feuille de ce service pour ce type de jour.",
+      "Copibus ne devine jamais une version : scanne la feuille (étape suivante) et suis le papier en attendant.",
+    ],
+    go: { href: "#/week", label: "Aller à Semaine" },
+  },
+  {
+    id: "scanner",
+    title: "Ajouter une feuille de service qui manque",
+    lines: [
+      "Dans Scanner, onglet « Feuille de farde », photographie la page du tableau des courses, bien à plat, puis « Choisir mes photos ».",
+      "Copibus la lit sur ton téléphone et retrouve chaque course dans les horaires TEC.",
+      "Ce qui diffère est en ambre. Touche « Corriger » sous la ligne, puis enregistre la version.",
+    ],
+    go: { href: "#/scan", label: "Aller au Scanner" },
+  },
+  {
+    id: "voice",
+    title: "Choisir la voix d'Ève et son volume",
+    lines: [
+      "Dans Moi, « Ève, la voix et l'écran » : choisis « Voix d'Ève ». Une voix naturelle se télécharge une seule fois, en wifi de préférence, et marche ensuite sans réseau.",
+      "« Volume d'Ève » : Normal, Fort ou Très fort. Copibus garde ton choix. Il s'ajoute aux boutons de son du téléphone et n'agit pas sur la voix de base du téléphone.",
+      "« Annoncer chaque arrêt » : sinon, Ève dit seulement les étapes, les virages et le terminus.",
+    ],
+    go: { href: "#/me?s=voix", label: "Régler la voix" },
+  },
+  {
+    id: "backup",
+    title: "Mettre tes réglages à l'abri",
+    lines: [
+      "Si tu supprimes l'app, le téléphone efface tout ce qu'elle garde. Pour tout retrouver : crée ton compte, puis ton coffre (Moi, « Mon coffre »), et touche « Activer la sauvegarde » dans « Mon compte ».",
+      "Garde la phrase du coffre et le code de secours sur papier, chez toi : sans l'un des deux, personne ne peut rouvrir la sauvegarde.",
+      "Après une réinstallation : connecte-toi, puis « Retrouver mes réglages ». Tes trajets GPS enregistrés n'y sont pas, ils restent sur le téléphone.",
+    ],
+    go: { href: "#/account", label: "Ouvrir Mon compte" },
+  },
+];
+
+const DRIVE: readonly GuideStep[] = [
+  {
+    id: "drive",
+    title: "Lancer le guidage",
+    lines: [
+      "Dans Aujourd'hui, touche « C'est parti » : la prochaine étape en grand, la carte qui suit le bus, et Ève qui annonce virages, départs, correspondances et terminus.",
+      "En haut : ta ligne, ta destination, ton avance ou ton retard. Le prochain virage s'affiche au-dessus de la carte.",
+      "En bas : « Menu », « Suivant » et le son. L'écran reste allumé tout seul ; branche le téléphone.",
+      "Règle et regarde à l'arrêt. En roulant, laisse parler Ève.",
+    ],
+    go: { href: "#/today", label: "Aller à Aujourd'hui" },
+  },
+  {
+    id: "ahead",
+    title: "Regarder plus loin, puis revenir à ta place",
+    lines: [
+      "Les étapes suivantes : « Suivant », ou « Menu » puis « Étape suivante », autant de fois que tu veux. La carte montre leur tracé et leurs arrêts. Tant que « Tu regardes une autre étape » est affiché, Ève ne guide plus.",
+      "Pour revenir à ta place, à tout moment : « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène. Quand tu regardes une autre étape, le grand bouton « Reprendre », en bas, le fait aussi.",
+      "Tu as oublié de revenir ? En roulant sur ta course, Ève reprend toute seule après une quinzaine de secondes.",
+      "Les arrêts plus loin sur ta course : fais glisser la carte et touche un arrêt pour voir son nom et son heure. Ève continue de te guider. Pour revenir : « Recentrer ».",
+      "En pause ou au terminus, « Suivant » passe pour de bon à la course d'après. « Revenir à l'étape en cours » te ramène à la pause.",
+      "Sur la fiche d'un arrêt, « Guider à partir d'ici » déplace vraiment le guidage à cet arrêt.",
+      "Toute la journée d'un coup : la liste « étape par étape » dans Aujourd'hui, avec tous les arrêts. À regarder avant de partir.",
+    ],
+    go: { href: "#/today", label: "Voir ma journée" },
+  },
+  {
+    id: "terminus",
+    title: "Au terminus : la pause et la course suivante",
+    lines: [
+      "Dans les dernières minutes, l'écran affiche la pause qu'il te restera, avance ou retard compris. Ève la dit tout près du terminus, dans les 600 derniers mètres et hors des virages, puis la confirme quand le bus est arrêté.",
+      "La course suivante arrive toute seule. Si l'écran ne bouge pas alors que tu es au terminus, touche « Suivant ».",
+      "Touché trop tôt ? « Menu », puis « Revenir à l'étape en cours ».",
+      "Ève te rappelle le départ 5 minutes, puis 2 minutes avant.",
+    ],
+  },
+  {
+    id: "connections",
+    title: "Correspondances et déviations",
+    lines: [
+      "Quand une correspondance approche, Copibus dit qui attend qui et montre le bus du collègue quand le TEC donne sa position.",
+      "Si le TEC annonce une déviation ou des travaux sur ta course, Ève te prévient. Dans la zone, suis les panneaux : elle se tait sur les virages et reprend après.",
+    ],
+  },
+  {
+    id: "interrupted",
+    title: "Après un appel ou une app fermée",
+    lines: [
+      "Rouvre Copibus : moins de 30 minutes après, le guidage revient tout seul. Sinon, touche « Reprendre la conduite » dans Aujourd'hui.",
+      "Si Ève reste muette, touche « Remettre la voix d'Ève » : l'iPhone demande ce toucher.",
+      "« Signal GPS incertain » : Ève préfère se taire que se tromper. Elle reprend dès que la position est bonne.",
+    ],
+  },
+  {
+    id: "prepare",
+    title: "Rouler sans réseau",
+    lines: [
+      "Dès que tu ouvres un jour avec du réseau, Copibus garde sa carte, ses tracés et la voix (réglage « Préparer tout seul »). Le mieux : en wifi, avant de partir.",
+      "Pour le faire toi-même : « Préparer ma journée », dans Aujourd'hui ou dans le menu de conduite.",
+    ],
+    go: { href: "#/me?s=horsligne", label: "Voir les journées prêtes" },
+  },
+];
+
+const CHANGE: readonly GuideStep[] = [
+  {
+    id: "course",
+    title: "On t'a changé de service",
+    lines: [
+      "Dans Aujourd'hui ou dans le menu de conduite : « Rouler une autre course ».",
+      "Le plus rapide : tape le code véhicule du PFE, puis « Guider ce véhicule à partir de maintenant ». Sinon, choisis une ligne et une heure.",
+      "Ton planning ne change pas.",
+    ],
+    go: { href: "#/course", label: "Rouler une autre course" },
+  },
+  {
+    id: "gps",
+    title: "Aller à une adresse (GPS pour bus)",
+    lines: [
+      "Dans Aujourd'hui, « Aller à une adresse » : tape une rue, une gare ou un arrêt, « Chercher », puis « Guider ». « Simuler » montre la route avant.",
+      "L'itinéraire est calculé pour un bus de 12 m, et recalculé si tu en sors. Vérifie toujours les panneaux : la carte peut ignorer un chantier.",
+      "Plusieurs arrêts : « Ajouter une étape ». Tu peux enregistrer le trajet pour le relancer plus tard. Il faut du réseau pour chercher et calculer.",
+    ],
+    go: { href: "#/gps", label: "Aller à une adresse" },
+  },
+  {
+    id: "day",
+    title: "Changer le service ou la version d'un jour",
+    lines: [
+      "Dans Semaine, touche le jour, choisis le service, puis « Valider ». Copibus prend seul la version de ce type de jour.",
+      "Ta feuille dit autre chose ? Au même endroit : « Forcer une version (d'après ta feuille) ». « Auto » revient au choix normal.",
+    ],
+    go: { href: "#/week", label: "Aller à Semaine" },
+  },
+  {
+    id: "fix",
+    title: "Corriger une girouette, un quai, une consigne",
+    lines: [
+      "Dans Aujourd'hui, ouvre l'étape et touche « Une erreur ? Corriger cette étape ». Ève lira ta note chaque fois que cette version revient.",
+      "Les heures et les arrêts restent ceux du TEC. Une feuille scannée se refait dans Scanner.",
+    ],
+    go: { href: "#/today", label: "Aller à Aujourd'hui" },
+  },
+  {
+    id: "discover",
+    title: "Découvrir un service avant de le faire",
+    lines: [
+      "Dans Semaine, « Visionner un parcours » : n'importe quel service et sa version (semaine, mercredi, samedi, vacances…), quel que soit le jour.",
+      "« Visionner le parcours » fait rouler le bus tout seul, à vide compris, et Ève annonce tout comme en vrai. En bas : pause, vitesse (touche le ×) et « Arrêter ».",
+      "Ton planning ne change pas : tu peux le montrer à un collègue.",
+    ],
+    go: { href: "#/discover", label: "Visionner un parcours" },
+  },
+];
+
+const CARE: readonly GuideStep[] = [
+  {
+    id: "update",
+    title: "Mettre Copibus à jour",
+    lines: [
+      "Un chiffre sur l'onglet Moi veut dire qu'il y a quelque chose à faire : regarde « À faire », tout en haut de Moi.",
+      "Pour vérifier toi-même : Moi, « À propos », « Chercher une mise à jour ». Ta version y est écrite, avec sa date.",
+      "Copibus ne se met jamais à jour pendant que tu conduis : fais-le en pause, hors du mode conduite.",
+    ],
+    go: { href: "#/me?s=apropos", label: "Chercher une mise à jour" },
+  },
+  {
+    id: "hours",
+    title: "Suivre tes heures prestées",
+    lines: [
+      "Dans Moi, « Mes heures » : le total du mois et de chaque semaine, dimanches et jours fériés à part.",
+      "Un jour « à compléter » ? Touche « Ajouter » et recopie TTE et TD depuis la Synthèse de Mon planning.",
+      "C'est un repère à comparer avec ta fiche de paie, pas un document officiel.",
+    ],
+    go: { href: "#/me?s=heures", label: "Voir mes heures" },
+  },
+  {
+    id: "calendar",
+    title: "Mettre tes services dans l'agenda du téléphone",
+    lines: [
+      "Dans Moi, « Mes données », « Mettre dans mon agenda ». Sur iPhone, touche ensuite « Tout ajouter ».",
+      "Refais-le après chaque nouveau planning.",
+    ],
+    go: { href: "#/me?s=donnees", label: "Ouvrir Mes données" },
+  },
+  {
+    id: "history",
+    title: "Garder une preuve de tes plannings",
+    lines: [
+      "Dans Moi, « Mes données » : « Voir l'historique » montre chaque planning reçu, même remplacé. « Exporter (tableur) » en fait un fichier à ranger dans Fichiers ou Drive.",
+      "Sur l'ordinateur, « Reprendre un fichier d'historique » pour le retrouver là aussi.",
+    ],
+    go: { href: "#/me?s=donnees", label: "Ouvrir Mes données" },
+  },
+  {
+    id: "vault",
+    title: "Ranger tes codes",
+    lines: [
+      "Dans Moi, « Mon coffre » : matricule, PIN de la carte verte, code de la pompe. Tout est chiffré avec une phrase que toi seul connais.",
+    ],
+    go: { href: "#/vault", label: "Ouvrir Mon coffre" },
+  },
+];
+
+export const GUIDE: readonly GuideGroup[] = [
+  { id: "start", title: "Pour démarrer, une seule fois", once: true, steps: START },
+  { id: "drive", title: "En conduite", once: false, steps: DRIVE },
+  { id: "change", title: "Quand ça change", once: false, steps: CHANGE },
+  { id: "care", title: "Le reste, au calme", once: false, steps: CARE },
+];

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Play, TriangleAlert } from "lucide-react";
 import {
   connectionLabel,
@@ -35,7 +35,7 @@ import {
   displayStopName,
 } from "@copibus/core";
 import type { DriveLeg } from "./Drive.tsx";
-import { rememberDrive, wasDriving } from "./driveSession.ts";
+import { markResumed, noteProgress, rememberDrive, resumesAlone, savedProgress, wasDriving, type DriveProgress } from "./driveSession.ts";
 import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { Illustration } from "./Illustration.tsx";
@@ -374,8 +374,13 @@ export function DutySheet({
   const [driving, setDrivingState] = useState<false | "road" | "sim">(false);
   // iOS closes an app left in the background: the drive under way is offered again, one touch away.
   const [interrupted, setInterrupted] = useState(() => !discover && wasDriving(version.id, ymd, entries));
-  const setDriving = (next: false | "road" | "sim") => {
-    if (next === "road" && !discover) rememberDrive({ ymd, version: version.id });
+  /** Set when the drive goes on after a cut: where it was, and whether it came back without a touch. */
+  const [resumed, setResumed] = useState<{ progress: DriveProgress | null; alone: boolean } | null>(null);
+  const setDriving = (next: false | "road" | "sim", back: { alone: boolean } | null = null) => {
+    setResumed(back && { progress: savedProgress(ymd, version.id), alone: back.alone });
+    // Going on keeps what is remembered; a new drive starts afresh.
+    if (next === "road" && !discover && !back) rememberDrive({ ymd, version: version.id });
+    if (back?.alone) markResumed();
     if (next === false && driving === "road") rememberDrive(null);
     if (next === "road") setInterrupted(false);
     setDrivingState(next);
@@ -600,6 +605,17 @@ export function DutySheet({
     );
   });
 
+  // Back from a call or another app while driving: the guidance opens again by itself.
+  const goOnAlone = useEffectEvent(() => {
+    if (interrupted && driving === false && resumesAlone()) setDriving("road", { alone: true });
+  });
+  const ready = legs.length > 0;
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(goOnAlone, 0);
+    return () => clearTimeout(t);
+  }, [ready]);
+
   const go = () => {
     // Speaking inside the tap unlocks speech on iOS for the whole drive.
     sayNow(withSmile("depart", "C'est parti."), "detente");
@@ -633,7 +649,7 @@ export function DutySheet({
             className="btn btn-big btn-go"
             onClick={() => {
               sayNow("Je reprends le guidage.");
-              setDriving("road");
+              setDriving("road", { alone: false });
             }}
           >
             Reprendre la conduite
@@ -720,7 +736,7 @@ export function DutySheet({
       <ol className="steps">{steps}</ol>
       {driving && (
         <Suspense fallback={<div className="drive drive-loading"><Illustration name="mapLoading" /><span>Chargement de la carte…</span></div>}>
-          <Drive legs={legs} entries={entries} ymd={driving === "road" ? (liveYmd ?? ymd) : ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} onClose={() => setDriving(false)} />
+          <Drive legs={legs} entries={entries} ymd={driving === "road" ? (liveYmd ?? ymd) : ymd} service={version.service} depot={version.depot} prepareSlot={preparedSlot(version.service, version.id)} simulate={driving === "sim"} resume={resumed} onProgress={discover || driving === "sim" ? undefined : (p) => noteProgress(ymd, version.id, p)} onClose={() => setDriving(false)} />
         </Suspense>
       )}
       <p className="muted small">

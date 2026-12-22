@@ -82,7 +82,8 @@ import {
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
-import { useBackGesture } from "./driveSession.ts";
+import { arrivedAt, movesOn, standing, type Standing } from "./driveChain.ts";
+import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
@@ -161,6 +162,8 @@ function lineBadgeImage(line: string): ImageData | null {
   return g.getImageData(0, 0, w, h);
 }
 
+/** How often the place of the bus on its course is kept, in case the app is closed. */
+const PROGRESS_MS = 10_000;
 /** Off the route this long, the driver is offered another course. */
 const LONG_OFF_MS = 60_000;
 /** How long the map may take to show before the screen says it is unavailable. */
@@ -211,6 +214,8 @@ interface Fix {
   readonly off: number | null;
   /** When the fix was received (ms since epoch). */
   readonly time: number;
+  /** How long the bus had been standing still (ms). */
+  readonly stillMs: number;
 }
 
 type GpsState = "waiting" | "ok" | "denied" | "unavailable";
@@ -467,6 +472,8 @@ export default function Drive({
   startAt,
   prepareSlot,
   simulate = false,
+  resume = null,
+  onProgress,
   onClose,
 }: {
   legs: readonly DriveLeg[];
@@ -482,6 +489,10 @@ export default function Drive({
   prepareSlot: string;
   /** Discovery: open already simulating the whole day from its first step, GPS off. */
   simulate?: boolean;
+  /** The drive goes on after iOS closed the app: where it was, and whether it opened without a touch. */
+  resume?: { readonly progress: DriveProgress | null; readonly alone: boolean } | null;
+  /** Called every few seconds on the road, so that a reload can go on from there. */
+  onProgress?: ((progress: DriveProgress) => void) | undefined;
   onClose: () => void;
 }) {
   // School spurs (line 389): the U-turns read from the GTFS shape, said with the turns and in the course briefing.
@@ -508,7 +519,11 @@ export default function Drive({
   const [manual, setManual] = useState<number | null>(startAt ?? null);
   /** Since when the driver looks at another step, and the one he left. */
   const [peek, setPeek] = useState<{ from: number; at: number } | null>(null);
-  const [muted, setMuted] = useState(false);
+  /** The last step the driver is done with: "Suivant" at the terminus or during a pause moves on for good. */
+  const [doneIdx, setDoneIdx] = useState(resume?.progress?.done ?? -1);
+  // Opened without a touch, iOS keeps the voice locked: silent, and said so, until the driver touches the screen.
+  const [muted, setMuted] = useState(resume?.alone === true);
+  const [voiceWaits, setVoiceWaits] = useState(resume?.alone === true);
   const eveSpeaking = useEveSpeaking();
   // Ève does not chat in the first minutes after the screen opens.
   const [mountedAt] = useState(() => Date.now());
@@ -547,14 +562,17 @@ export default function Drive({
   // Another day than today (preparing tomorrow, replaying Tuesday): the clock
   // means nothing for it, so the day starts at its first step.
   const otherDay = !sim && ymd !== localYmd(nowMs);
-  const clockIdx = otherDay ? 0 : stepAt(steps, nowSec);
+  const clockIdx = otherDay ? 0 : Math.max(stepAt(steps, nowSec), sim ? 0 : Math.min(doneIdx + 1, steps.length - 1));
   // A late bus is still on its course when the clock says it should be done:
   // the course keeps the screen (and the GPS) until it reaches its last stop.
   const blind = fix === null || fix.accuracy > POOR_ACCURACY_M;
   const held = !sim && goodFix !== null && (!blind || nowMs - goodFix.time <= BLIND_HOLD_MS) ? goodFix : null;
   const heldStep = held ? steps[held.step] : undefined;
-  const heldEnd = heldStep?.kind === "course" ? alongsByLeg.get(heldStep.leg)?.at(-1) : undefined;
-  const timeIdx = activeStep(steps, nowSec, clockIdx, held
+  const heldAlongs = heldStep?.kind === "course" ? alongsByLeg.get(heldStep.leg) : undefined;
+  const heldEnd = heldAlongs?.at(-1);
+  // At the last stop, or parked a little before it: a late course is over, the pause or the next one begins.
+  const heldArrived = held !== null && heldAlongs !== undefined && arrivedAt(heldAlongs, held);
+  const timeIdx = activeStep(steps, nowSec, clockIdx, held && !heldArrived && held.step > doneIdx
     ? { step: held.step, offM: held.off, remainingM: heldEnd !== undefined && held.along !== null ? heldEnd - held.along : null }
     : null);
   const idx = Math.min(manual ?? timeIdx, steps.length - 1);
@@ -655,7 +673,8 @@ export default function Drive({
       ? scheduleDelay(leg.stops, alongs, along, nowSec)
       : null;
   const livePunct = delay !== null ? punctuality(delay) : null;
-  const atTerminus = leg !== null && (nextIdx === null || nextIdx === leg.stops.length - 1) && along !== null && alongs.length > 0 && along >= (alongs[alongs.length - 1] ?? 0) - 30;
+  const parkedAtEnd = heldArrived && held?.step === idx && !offLine;
+  const atTerminus = leg !== null && (parkedAtEnd || ((nextIdx === null || nextIdx === leg.stops.length - 1) && along !== null && alongs.length > 0 && along >= (alongs[alongs.length - 1] ?? 0) - 30));
   // The finished course's delay stays on screen through the pause that follows it,
   // and a course counts as arrived only when the bus was seen at its terminus.
   const [lastCourse, setLastCourse] = useState<{ idx: number; punct: Punctuality | null; arrived: boolean } | null>(null);
@@ -671,6 +690,14 @@ export default function Drive({
     const prevMin = lastCourse?.punct && lastCourse.punct.kind !== "on-time" ? lastCourse.punct.minutes : 0;
     const punctMinNow = punct && punct.kind !== "on-time" ? punct.minutes : 0;
     if (!same || lastCourse.arrived !== arrived || lastCourse.punct?.kind !== punct?.kind || prevMin !== punctMinNow) setLastCourse({ idx, punct, arrived });
+  }
+  // A late course ends on the very fix that shows the bus at its terminus: it is not on screen any
+  // more by then, yet it did arrive (the pause that follows is the time really left).
+  if (heldArrived && held !== null && lastCourse?.idx === held.step && !lastCourse.arrived) setLastCourse({ ...lastCourse, arrived: true });
+  // "Suivant" at the terminus or during a pause: the driver is done here, the step he asked for is guided.
+  if (manual !== null && !sim && !otherDay && firstStart !== undefined && nowSec >= firstStart) {
+    const active = steps[timeIdx];
+    if (movesOn(steps, timeIdx, manual, active?.kind === "course" ? (alongsByLeg.get(active.leg) ?? []) : [], held?.step === timeIdx ? held : null)) setDoneIdx(manual - 1);
   }
   // Once the clock (or the GPS) reaches a step the driver moved to by hand, the
   // guidance is live again: no more stuck preview, the camera follows the bus.
@@ -765,16 +792,33 @@ export default function Drive({
   const timeStep = steps[Math.min(timeIdx, steps.length - 1)];
   const timeLine = guideLine(timeStep, deadheads);
   // The last good fix (precise enough), the only one trusted to place the next.
-  const trackRef = useRef<{ step: number; along: number; time: number } | null>(null);
-  const ctxRef = useRef<{ idx: number; timeIdx: number; line: readonly LatLon[] | null; fix: Fix | null; steps: readonly DriveStep<DriveLeg>[]; ymd: string }>({ idx, timeIdx, line: null, fix: null, steps, ymd });
+  const trackRef = useRef<{ step: number; along: number; time: number } | null>(resume?.progress?.course ?? null);
+  /** Where the bus stands still, and since when. */
+  const standingRef = useRef<Standing | null>(null);
+  const ctxRef = useRef<{ idx: number; timeIdx: number; doneIdx: number; line: readonly LatLon[] | null; fix: Fix | null; steps: readonly DriveStep<DriveLeg>[]; ymd: string }>({ idx, timeIdx, doneIdx, line: null, fix: null, steps, ymd });
   // Where the bus last was on a course's line, to take a late course up again after a diversion.
-  const courseRef = useRef<{ step: number; along: number; time: number } | null>(null);
+  const courseRef = useRef<{ step: number; along: number; time: number } | null>(resume?.progress?.course ?? null);
   const labelRef = useRef<string | null>(null);
   useEffect(() => {
     const at = steps[Math.min(timeIdx, steps.length - 1)];
     labelRef.current = `${service} · ${at && at.kind === "course" ? at.leg.title : (at?.kind ?? "étape")}`;
-    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), line: timeLine, fix, steps, ymd };
+    ctxRef.current = { idx, timeIdx: Math.min(timeIdx, steps.length - 1), doneIdx, line: timeLine, fix, steps, ymd };
   });
+
+  const keepProgress = useEffectEvent(() => {
+    if (!sim) onProgress?.({ done: doneIdx, course: courseRef.current });
+  });
+  useEffect(() => {
+    const keep = () => keepProgress();
+    keep();
+    const id = window.setInterval(keep, PROGRESS_MS);
+    // iOS gives no other warning before it closes an app in the background.
+    document.addEventListener("visibilitychange", keep);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", keep);
+    };
+  }, [doneIdx]);
 
   useEffect(() => {
     if (sim) return;
@@ -796,7 +840,7 @@ export default function Drive({
         // the street that runs the way the bus is heading.
         const precise = p.coords.accuracy <= POOR_ACCURACY_M;
         const left = courseRef.current;
-        const leftStep = left && left.step < ctx.timeIdx ? ctx.steps[left.step] : undefined;
+        const leftStep = left && left.step < ctx.timeIdx && left.step > ctx.doneIdx ? ctx.steps[left.step] : undefined;
         const regained =
           precise &&
           left !== null &&
@@ -814,6 +858,7 @@ export default function Drive({
           trackRef.current = { step: stepIdx, along: proj.along, time: now };
           if (ctx.steps[stepIdx]?.kind === "course") courseRef.current = trackRef.current;
         }
+        if (precise) standingRef.current = standing(standingRef.current, pos, p.coords.speed, now);
         // For the journal of voice cuts: where and on which course Ève was speaking.
         setVoiceContext(pos, labelRef.current);
         setGps("ok");
@@ -826,6 +871,7 @@ export default function Drive({
           along: proj ? proj.along : null,
           off: proj ? proj.off : null,
           time: now,
+          stillMs: precise && standingRef.current ? now - standingRef.current.since : 0,
         };
         setFix(next);
         if (precise) setGoodFix(next);
@@ -1477,6 +1523,14 @@ export default function Drive({
     quietNextStepRef.current = true;
     setSim(null);
   };
+  // Back from silence: wake both voices inside this tap, and say so.
+  const unmute = () => {
+    setMuted(false);
+    setVoiceWaits(false);
+    wakeEve();
+    // Queued, not sayNow: that would cancel the unlocking utterance just spoken.
+    say("Je reprends.");
+  };
   const goTo = (target: number) => {
     const t = steps[Math.max(0, Math.min(steps.length - 1, target))];
     if (!t) return;
@@ -1487,8 +1541,11 @@ export default function Drive({
       // step (at the terminus, "Suivant" shows the next course from where the bus
       // stands), otherwise it frames that step's route and stops.
       const at = Date.now();
+      const to = steps.indexOf(t);
       setPeek((p) => ({ from: p && peeking ? p.from : idx, at }));
-      setManual(steps.indexOf(t));
+      // Going back undoes a "Suivant" that had moved on.
+      setDoneIdx((d) => Math.min(d, to - 1));
+      setManual(to);
       setFollow(true);
       framedRef.current = -1;
     }
@@ -1574,6 +1631,11 @@ export default function Drive({
           <p className="drive-off drive-joining">
             Rejoins le départ : {stopLabel(firstStopOfLeg.stop)} à {formatClock(firstStopOfLeg.departure)}
           </p>
+        )}
+        {voiceWaits && muted && (
+          <button type="button" className="btn btn-big btn-go drive-voice-back" onClick={unmute}>
+            Remettre la voix d'Ève
+          </button>
         )}
         {!sim && (longOff || step?.kind === "end") && (
           <a
@@ -1767,11 +1829,7 @@ export default function Drive({
               setMuted(true);
               return;
             }
-            // Back from silence: wake both voices inside this tap, and say so.
-            setMuted(false);
-            wakeEve();
-            // Queued, not sayNow: that would cancel the unlocking utterance just spoken.
-            say("Je reprends.");
+            unmute();
           }}
         >
           {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}

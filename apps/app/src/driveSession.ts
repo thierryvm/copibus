@@ -6,10 +6,65 @@ import { secondsSinceMidnight } from "./clock.ts";
 const OPEN_DRIVE_KEY = "copibus.drive.open";
 /** After the end of the service on the sheet, a late bus may still be out this long. */
 const GRACE_S = 3600;
+/** The app was alive this recently: the driver comes back from a call or another app, not from his break. */
+export const RESUME_MS = 30 * 60_000;
+/** Closed again this soon after coming back alone, the drive is only offered: never a loop of restarts. */
+export const RESUME_AGAIN_MS = 2 * 60_000;
+
+/** Where the drive was: what a reload would lose. Places on the line only, never a position. */
+export interface DriveProgress {
+  /** Last step the driver is done with ("Suivant" at a terminus). */
+  readonly done: number;
+  /** Last place on a course's line, to take a late course up again. */
+  readonly course: { readonly step: number; readonly along: number; readonly time: number } | null;
+}
 
 export interface OpenDrive {
   readonly ymd: string;
   readonly version: string;
+  readonly progress?: DriveProgress;
+  /** Last time the driving screen was alive (ms). */
+  readonly seenAt?: number;
+  /** Last time the drive came back by itself (ms). */
+  readonly resumedAt?: number;
+}
+
+function readDrive(): OpenDrive | null {
+  try {
+    return JSON.parse(localStorage.getItem(OPEN_DRIVE_KEY) ?? "null") as OpenDrive | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps where the drive under way is; nothing is written when no drive is remembered. */
+export function noteProgress(ymd: string, version: string, progress: DriveProgress, nowMs = Date.now()): void {
+  const open = readDrive();
+  if (open?.ymd === ymd && open.version === version) rememberDrive({ ...open, progress, seenAt: nowMs });
+}
+
+/** Where this drive was before the reload, or null. */
+export function savedProgress(ymd: string, version: string): DriveProgress | null {
+  const open = readDrive();
+  const p = open?.ymd === ymd && open.version === version ? open.progress : undefined;
+  if (!p || !Number.isInteger(p.done)) return null;
+  const c = p.course;
+  return { done: p.done, course: c && Number.isInteger(c.step) && Number.isFinite(c.along) && Number.isFinite(c.time) ? c : null };
+}
+
+/**
+ * True when a cut drive (see {@link wasDriving}) should open again without a touch: iOS dropped the
+ * app a moment ago, during a call for one. Later, or when it was just cut again, it is only offered.
+ */
+export function resumesAlone(nowMs = Date.now()): boolean {
+  const open = readDrive();
+  if (!open?.seenAt || nowMs - open.seenAt > RESUME_MS) return false;
+  return open.resumedAt === undefined || nowMs - open.resumedAt > RESUME_AGAIN_MS;
+}
+
+export function markResumed(nowMs = Date.now()): void {
+  const open = readDrive();
+  if (open) rememberDrive({ ...open, resumedAt: nowMs });
 }
 
 export function rememberDrive(drive: OpenDrive | null): void {
@@ -23,14 +78,10 @@ export function rememberDrive(drive: OpenDrive | null): void {
 
 /** True when this service was being driven today, was not left on purpose, and is not over. */
 export function wasDriving(version: string, ymd: string, entries: readonly DutyEntry[], nowMs = Date.now()): boolean {
-  try {
-    const open = JSON.parse(localStorage.getItem(OPEN_DRIVE_KEY) ?? "null") as OpenDrive | null;
-    const [h, m] = (entries.at(-1)?.start ?? "").split(":").map(Number);
-    if (open?.ymd !== ymd || open.version !== version || h === undefined || m === undefined) return false;
-    return secondsSinceMidnight(ymd, nowMs) < h * 3600 + m * 60 + GRACE_S;
-  } catch {
-    return false;
-  }
+  const open = readDrive();
+  const [h, m] = (entries.at(-1)?.start ?? "").split(":").map(Number);
+  if (open?.ymd !== ymd || open.version !== version || h === undefined || m === undefined) return false;
+  return secondsSinceMidnight(ymd, nowMs) < h * 3600 + m * 60 + GRACE_S;
 }
 
 const MARK = "copibusDrive";

@@ -3,12 +3,24 @@ import { useEffect, useState } from "react";
 /** Hour (local) until which the previous service day's night trips are shown. */
 export const NIGHT_END_HOUR = 3;
 
-/** Milliseconds until the next boundary that changes what the app shows: local midnight or 03:00. */
-function msUntilNextBoundary(now: Date): number {
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  const nightEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), NIGHT_END_HOUR);
-  const next = now < nightEnd ? nightEnd : midnight;
-  return next.getTime() - now.getTime() + 1000;
+const CHECK_MS = 30_000;
+
+/**
+ * Calls `check` regularly and each time the app comes back to the front. A
+ * phone freezes the timers of an app in the background, so one long timer
+ * set for midnight cannot be trusted.
+ */
+export function watchClock(check: () => void): () => void {
+  const id = window.setInterval(check, CHECK_MS);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+  window.addEventListener("focus", check);
+  return () => {
+    window.clearInterval(id);
+    document.removeEventListener("visibilitychange", check);
+    window.removeEventListener("pageshow", check);
+    window.removeEventListener("focus", check);
+  };
 }
 
 /** Date plus whether we are still in the night after the previous service day. */
@@ -22,18 +34,13 @@ function phaseKey(d: Date): string {
  */
 export function useToday(): Date {
   const [today, setToday] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setTimeout(() => setToday(new Date()), msUntilNextBoundary(today));
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && phaseKey(new Date()) !== phaseKey(today)) {
-        setToday(new Date());
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [today]);
+  useEffect(
+    () =>
+      watchClock(() => {
+        const now = new Date();
+        setToday((prev) => (phaseKey(prev) === phaseKey(now) ? prev : now));
+      }),
+    [],
+  );
   return today;
 }

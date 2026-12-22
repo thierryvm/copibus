@@ -17,7 +17,6 @@ import {
   parseServiceTime,
   planDutyDay,
   versionDayMask,
-  previousServiceDate,
   stopLabel,
   streetViewUrl,
   toServiceDate,
@@ -48,7 +47,8 @@ import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
 import { secondsSinceMidnight } from "./clock.ts";
-import { NIGHT_END_HOUR, useToday } from "./useToday.ts";
+import { dayStillPicked, useServiceDay } from "./serviceDay.ts";
+import { useToday } from "./useToday.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -348,6 +348,7 @@ export function DutySheet({
   discover = false,
   liveYmd,
   head,
+  onDriving,
 }: {
   version: DutyVersion;
   matches: readonly (CourseMatch | null)[];
@@ -362,6 +363,8 @@ export function DutySheet({
   discover?: boolean;
   /** The cards above the sheet; they get the way to start the drive (null when no course was found). */
   head?: ((start: DayStart | null) => ReactNode) | undefined;
+  /** Told when the driving screen opens (drive or simulation) and closes. */
+  onDriving?: ((on: boolean) => void) | undefined;
 }) {
   // The driver's own corrections (film, platform, note) lie over the sheet.
   const fixTick = useCorrections();
@@ -384,6 +387,7 @@ export function DutySheet({
     if (next === false && driving === "road") rememberDrive(null);
     if (next === "road") setInterrupted(false);
     setDrivingState(next);
+    onDriving?.(next !== false);
   };
   // One step open at a time: the one under way today, the first one otherwise.
   // It follows the clock until the driver opens or closes a step himself.
@@ -751,21 +755,24 @@ export function DutySheet({
 export function Today() {
   const now = useToday();
   const { bundled, retryBundled, duties, importInvalid } = useDuties();
-  // The service day under way: before 03:00 the driver is most likely finishing yesterday's.
-  const todayYmd = useMemo(() => {
-    const ymd = toServiceDate(now);
-    return now.getHours() < NIGHT_END_HOUR ? previousServiceDate(ymd) : ymd;
-  }, [now]);
+  const todayYmd = useServiceDay();
 
   const defaultYmd = useMemo(() => {
-    if (now.getHours() < NIGHT_END_HOUR) return todayYmd;
+    // Yesterday's service still going on after midnight.
+    if (todayYmd < toServiceDate(now)) return todayYmd;
     // On a day off, open on the next day a service could run.
     return (duties.state === "ok" && firstDutyDate(duties.versions, todayYmd)) || todayYmd;
   }, [now, todayYmd, duties]);
   // A day picked on the week screen; forgotten once shown, so the next visit opens on today.
-  const [pickedYmd, setPickedYmd] = useState<string | null>(peekRequestedDay);
+  const [picked, setPicked] = useState(() => ({ ymd: peekRequestedDay(), on: todayYmd }));
   useEffect(clearRequestedDay, []);
-  const ymd = pickedYmd ?? defaultYmd;
+  // A drive or a simulation on screen keeps its day: midnight must never close it.
+  const [drivingYmd, setDrivingYmd] = useState<string | null>(null);
+  const setPickedYmd = (day: string) => {
+    setDrivingYmd(null);
+    setPicked({ ymd: day, on: todayYmd });
+  };
+  const ymd = drivingYmd ?? dayStillPicked(picked, todayYmd) ?? defaultYmd;
   const [storageError, setStorageError] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -884,6 +891,7 @@ export function Today() {
           version={version}
           matches={matches}
           ymd={ymd}
+          onDriving={(on) => setDrivingYmd(on ? ymd : null)}
           head={(start) => (
             <>
               {card(start)}

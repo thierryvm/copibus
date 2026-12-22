@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { dutyServices, parseDutyFile, previousServiceDate, timetableDateFor, toServiceDate, type DutyVersion } from "@copibus/core";
-import { NIGHT_END_HOUR } from "./useToday.ts";
+import { dutyServices, parseDutyFile, timetableDateFor, type DutyVersion } from "@copibus/core";
+import { serviceDay } from "./serviceDay.ts";
 import { VoiceCard } from "./VoiceCard.tsx";
 import { ScreenOnCard } from "./ScreenOn.tsx";
 import { GuideCard } from "./Guide.tsx";
@@ -464,9 +464,8 @@ export function Me() {
   const [fromSprimont, setFromSprimont] = useFlag(SPRIMONT_DEPOT_KEY);
   const [storageError, setStorageError] = useState(false);
   const used = useStorageUse();
-  // The service day under way: before 03:00 it is still yesterday's, as on the day screen.
-  const now = new Date();
-  const todayYmd = now.getHours() < NIGHT_END_HOUR ? previousServiceDate(toServiceDate(now)) : toServiceDate(now);
+  // The same day as on the day screen.
+  const todayYmd = serviceDay(new Date());
   const prepared = preparedDays(storageKeys()).filter((p) => p.ymd >= todayYmd);
   const synth = typeof window !== "undefined" && "speechSynthesis" in window;
 

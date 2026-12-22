@@ -103,6 +103,12 @@ function fail(): never {
   throw new Error("no wrapped backup key");
 }
 
+/** What « Sauvegarder maintenant » answers, once the account has replied: sent, or nothing new to send. */
+export function manualBackupMessage(res: Extract<SyncResult, { kind: "ok" }>, at: Date): string {
+  const time = at.toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
+  return res.pushed ? `Sauvegardé à ${time}. La copie est sur ton compte.` : `Déjà à jour, vérifié à ${time}. Rien de nouveau à envoyer.`;
+}
+
 let last: Promise<unknown> = Promise.resolve();
 
 /** One backup task at a time: a round with the old key must not cross a change of key. */

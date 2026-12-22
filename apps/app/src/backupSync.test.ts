@@ -12,7 +12,7 @@ vi.mock("./backupKeyStore.ts", () => ({
     return Promise.resolve(true);
   },
 }));
-const { alignBackup, backupCutOff, backupNeedsCare, fetchBackupRow, matchVault, syncBackup } = await import("./backup.ts");
+const { alignBackup, backupCutOff, backupNeedsCare, fetchBackupRow, manualBackupMessage, matchVault, syncBackup } = await import("./backup.ts");
 const { storeScannedVersion, readHistory } = await import("./scanSave.ts");
 const { parseStored, readUpdates } = await import("./data.ts");
 
@@ -248,6 +248,18 @@ describe("what is erased stays erased", () => {
     phone.setItem("copibus.backup.meta", JSON.stringify(meta));
     await sync();
     expect(phone.getItem("copibus.eve.presence")).toBe("bavarde");
+  });
+});
+
+describe("« Sauvegarder maintenant » answers", () => {
+  it("sent when something changed, already up to date when nothing did", async () => {
+    const at = new Date(2026, 11, 22, 18, 56);
+    phone.setItem("copibus.voice.loudness", "fort");
+    const first = await sync();
+    const second = await sync();
+    if (first.kind !== "ok" || second.kind !== "ok") throw new Error("sync failed");
+    expect(manualBackupMessage(first, at)).toContain("Sauvegardé à 18:56");
+    expect(manualBackupMessage(second, at)).toContain("Déjà à jour, vérifié à 18:56");
   });
 });
 

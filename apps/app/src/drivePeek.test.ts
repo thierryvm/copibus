@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DutyEntry, LatLon } from "@copibus/core";
 import { PEEK_MS, backToGuidance, regainsCourse, type PeekFix } from "./drivePeek.ts";
-import { rememberDrive, wasDriving } from "./driveSession.ts";
+import { RESUME_AGAIN_MS, RESUME_MS, markResumed, noteProgress, rememberDrive, resumesAlone, savedProgress, wasDriving } from "./driveSession.ts";
 
 const out: LatLon[] = [[50.5, 5.7], [50.55, 5.7], [50.6, 5.7]];
 const back = [...out].reverse();
@@ -57,5 +57,28 @@ describe("a drive cut by a reload", () => {
     expect(wasDriving("202-NV0", "20261222", entries, at(21))).toBe(false);
     rememberDrive(null);
     expect(wasDriving("202-NV0", "20261222", entries, at(8))).toBe(false);
+  });
+  it("comes back alone after a call, where it was, but never in a loop nor after a long break", () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v), removeItem: (k: string) => m.delete(k) });
+    const t = new Date(2026, 11, 22, 13, 25).getTime();
+    const progress = { done: 3, course: { step: 2, along: 9500, time: t } };
+    noteProgress("20261222", "203-NV0", progress, t);
+    expect(m.size).toBe(0);
+    rememberDrive({ ymd: "20261222", version: "203-NV0" });
+    expect(resumesAlone(t)).toBe(false);
+    expect(savedProgress("20261222", "203-NV0")).toBeNull();
+    noteProgress("20261222", "201-NV0", progress, t);
+    expect(resumesAlone(t)).toBe(false);
+    noteProgress("20261222", "203-NV0", progress, t);
+    expect(savedProgress("20261222", "203-NV0")).toEqual(progress);
+    expect(savedProgress("20261223", "203-NV0")).toBeNull();
+    expect(resumesAlone(t + RESUME_MS)).toBe(true);
+    expect(resumesAlone(t + RESUME_MS + 1)).toBe(false);
+    markResumed(t + 1000);
+    expect(resumesAlone(t + 2000)).toBe(false);
+    expect(resumesAlone(t + 1001 + RESUME_AGAIN_MS)).toBe(true);
+    rememberDrive(null);
+    expect(resumesAlone(t)).toBe(false);
   });
 });

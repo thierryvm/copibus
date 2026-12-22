@@ -96,6 +96,14 @@ h2, h3 { font-family: var(--font-display); }
 .tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
 .tab { transition: transform 120ms ease-out, opacity 120ms ease-out; -webkit-tap-highlight-color: transparent; }
 .tab:active { transform: scale(0.94); }
+.tab-icon { position: relative; display: grid; }
+.tab-badge {
+  position: absolute; top: -5px; right: -9px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.7rem; font-weight: 700; line-height: 18px; text-align: center;
+}
+.me-notices { display: grid; gap: 8px; margin-bottom: 16px; }
+.me-notices .me-title, .me-notices .me-card { margin: 0; }
+.me-card.is-ready { border-color: var(--accent); }
 /* Voice-assistant mascot: the validated picture with a living face drawn over it (EveFace). */
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .mascot {

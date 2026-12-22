@@ -589,8 +589,10 @@ export function Me() {
           {updateReady && <UpdateCard />}
           {backupCare && (
             <a className="card me-link" href="#/account">
-              <span className="toggle-label">Ta sauvegarde a besoin de toi</span>
-              <span className="toggle-help">Touche ici pour la remettre en ordre</span>
+              <span className="toggle-label">{backupCare === "sign-in" ? "Reconnecte-toi à ton compte" : "Ta sauvegarde a besoin de toi"}</span>
+              <span className="toggle-help">
+                {backupCare === "sign-in" ? "Ce téléphone a été déconnecté : ta sauvegarde est en pause. Rien n'est perdu ici" : "Touche ici pour la remettre en ordre"}
+              </span>
             </a>
           )}
         </section>
@@ -612,7 +614,7 @@ export function Me() {
           <a className="card me-link" href="#/account">
             <span className="toggle-label">Mon compte</span>
             {backupCare ? (
-              <span className="toggle-help warn-text">Ta sauvegarde a besoin de toi : touche ici</span>
+              <span className="toggle-help warn-text">{backupCare === "sign-in" ? "Déconnecté, sauvegarde en pause : touche ici" : "Ta sauvegarde a besoin de toi : touche ici"}</span>
             ) : (
               <span className="toggle-help">Connexion, passkey, double authentification, profil</span>
             )}

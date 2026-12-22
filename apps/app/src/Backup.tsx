@@ -3,12 +3,16 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PassField } from "./Vault.tsx";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient } from "./authClient.ts";
-import { deleteBackupRow, exclusive, fetchBackupRow, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
+import { backgroundSync, deleteBackupRow, exclusive, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
 import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
 import { BACKUP_META_KEY, ok, readMeta, writeMeta, type VaultMatch } from "./backupSnapshot.ts";
 import { clearFailures, fetchAccountVault, planSync, pushAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
 import { WrongSecretError, unlockVault, unlockVaultWithRecovery, type VaultBlob } from "./vaultCrypto.ts";
+
+/** A weak network can leave a request hanging: past this, say so instead of waiting forever. */
+const ANSWER_MS = 25_000;
+const noAnswer = () => new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), ANSWER_MS));
 
 type View =
   | { s: "loading" }
@@ -44,10 +48,13 @@ export function BackupCard({ session }: { session: Session }) {
   const [useCode, setUseCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The answer to the last tap on « Sauvegarder maintenant ». */
+  const [answer, setAnswer] = useState<{ ok: boolean; text: string } | null>(null);
   /** The account holds a backup that no vault on hand can open: offer to start over. */
   const [unreadable, setUnreadable] = useState(false);
 
-  const load = useCallback(async () => {
+  /** Shows where the backup stands; true when it runs on this phone. */
+  const load = useCallback(async (): Promise<boolean> => {
     try {
       const sb = await getClient();
       const [row, key] = await Promise.all([fetchBackupRow(sb, userId), loadBackupKey(userId)]);
@@ -55,7 +62,8 @@ export function BackupCard({ session }: { session: Session }) {
         const match = matchVault(row, await fetchAccountVault(sb, userId));
         setVaultMatch(match);
         const m = readMeta(window.localStorage);
-        return setView({ s: "active", match, at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
+        setView({ s: "active", match, at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
+        return true;
       }
       const local = readLocalVault();
       const vault = local ?? (await fetchAccountVault(sb, userId));
@@ -63,11 +71,22 @@ export function BackupCard({ session }: { session: Session }) {
     } catch {
       setView({ s: "active", match: "ok", at: null, error: "Pas de réseau ? Réessaie plus tard." });
     }
+    return false;
   }, [userId]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), 0);
-    return () => clearTimeout(t);
+    let alive = true;
+    // Just signed in again: copy now rather than at the next two-minute round, and show the fresh time.
+    const start = async () => {
+      if (!(await load()) || !alive) return;
+      await backgroundSync();
+      if (alive) await load();
+    };
+    const t = setTimeout(() => void start(), 0);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, [load]);
 
   async function unlock(e: FormEvent, v: Extract<View, { s: "restore" | "setup" }>) {
@@ -124,19 +143,24 @@ export function BackupCard({ session }: { session: Session }) {
 
   async function now() {
     setBusy(true);
+    setError(null);
+    setAnswer(null);
     try {
       const key = await loadBackupKey(userId);
-      if (!key) return await load();
+      if (!key) return void (await load());
       const sb = await getClient();
-      const res = await exclusive(() => syncBackup(sb, userId, key));
-      if (res.kind === "wrong-key") await forgetBackupKey();
-      else {
+      const res = await Promise.race([exclusive(() => syncBackup(sb, userId, key)), noAnswer()]);
+      if (res.kind === "wrong-key") {
+        await forgetBackupKey();
+        setError(ERRORS["wrong-key"] ?? null);
+      } else {
         const m = readMeta(window.localStorage);
         writeMeta(window.localStorage, ok(m, m.rev, m.lastOkAt));
+        setAnswer({ ok: true, text: manualBackupMessage(res, new Date()) });
       }
       await load();
     } catch {
-      setError("Pas de réseau ? Réessaie plus tard.");
+      setAnswer({ ok: false, text: "Pas sauvegardé : ton compte n'a pas répondu. Vérifie le réseau et réessaie. Tes données restent sur ce téléphone." });
     } finally {
       setBusy(false);
     }
@@ -213,7 +237,12 @@ export function BackupCard({ session }: { session: Session }) {
           Tes réglages, services, planning et heures sont gardés chiffrés dans ton compte
           {view.at ? ` (dernière copie : ${when(view.at)})` : ""}. Si tu réinstalles l'app, connecte-toi puis retrouve-les ici.
         </p>
-        {(view.error ?? error) && (
+        {answer && (
+          <p className={answer.ok ? "small" : "warn-text small"} role={answer.ok ? "status" : "alert"}>
+            <strong>{answer.text}</strong>
+          </p>
+        )}
+        {!answer && (view.error ?? error) && (
           <p className="warn-text small" role="alert">
             {view.error ?? error}
           </p>

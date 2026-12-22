@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useConfirm } from "./Confirm.tsx";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { frenchAuthError, getClient, googleEnabled, returnUrl, useAuth } from "./authClient.ts";
+import { noteSignedOut } from "./backup.ts";
 import { MAX_PASSWORD, STRENGTH_LABELS, checkPassword, pwnedCount } from "./password.ts";
 import { PRIVACY_VERSION } from "./Privacy.tsx";
 import { BackupCard } from "./Backup.tsx";
@@ -307,7 +308,7 @@ function NewPassword({ email }: { email: string }) {
       const { error } = await sb.auth.updateUser({ password });
       if (error) throw error;
       setPassword("");
-      setMsg({ tone: "ok", text: "Mot de passe changé." });
+      setMsg({ tone: "ok", text: "Mot de passe changé. Tes autres appareils sont déconnectés : reconnecte-toi sur chacun." });
     } catch (err) {
       setMsg({ tone: "error", text: frenchAuthError(err) });
     } finally {
@@ -324,6 +325,7 @@ function NewPassword({ email }: { email: string }) {
       <input type="email" name="username" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
       <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" label="Nouveau mot de passe" />
       <StrengthMeter password={password} email={email} />
+      <p className="small muted">Par sécurité, tes autres appareils seront déconnectés : il faudra te reconnecter sur chacun.</p>
       {msg && <Msg tone={msg.tone}>{msg.text}</Msg>}
       <button type="submit" className="btn" disabled={busy}>
         {busy ? "Un instant…" : "Changer le mot de passe"}
@@ -338,6 +340,7 @@ function SignOutButtons() {
     setBusy(true);
     try {
       await (await getClient()).auth.signOut({ scope });
+      noteSignedOut();
     } finally {
       setBusy(false);
     }
@@ -681,6 +684,7 @@ function DataCard({ session }: { session: Session }) {
       if (error) throw error;
       if (wipeLocal) writeLocalVault(null);
       await sb.auth.signOut({ scope: "local" });
+      noteSignedOut();
     } catch (err) {
       setMsg(frenchAuthError(err));
       setDeleting(false);

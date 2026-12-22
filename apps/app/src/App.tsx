@@ -86,7 +86,7 @@ export function App() {
   const updateReady = useUpdateReady();
   const backupCare = useBackupCare();
   // Must match the « À faire » list at the top of Moi.
-  const notices = Number(updateReady) + Number(backupCare);
+  const notices = Number(updateReady) + Number(backupCare !== null);
 
   useEffect(() => {
     const onHash = () => {

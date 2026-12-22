@@ -106,6 +106,16 @@ export function layover(
   return { kind: "none", minutes, sentence: "C'est l'heure du départ : pas de pause." };
 }
 
+/** During the pause itself: the time left, never "pas de pause" to a driver who is having one. */
+export function pauseLeft(secondsLeft: number): string {
+  const minutes = Math.max(0, Math.floor(secondsLeft / 60));
+  const left = plural(minutes, "minute");
+  if (secondsLeft >= COFFEE_MIN_S) return `Il te reste ${left} de pause : le temps d'un café.`;
+  if (secondsLeft >= BREATHER_MIN_S) return `Il te reste ${left} de pause : de quoi souffler, pas de café.`;
+  // Rounded up, like the call five minutes before leaving.
+  return secondsLeft > 0 ? `Départ dans ${plural(Math.ceil(secondsLeft / 60), "minute")} : mets-toi en place.` : "C'est l'heure du départ.";
+}
+
 /** Ève calls the driver back this long before a departure: first early, then again. */
 export const DEPARTURE_NUDGES_S = [5 * 60, 2 * 60] as const;
 

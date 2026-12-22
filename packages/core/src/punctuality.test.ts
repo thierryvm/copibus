@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StopTime } from "./network.ts";
-import { departureNudge, emptyRunArrival, layover, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
+import { departureNudge, emptyRunArrival, layover, pauseLeft, punctuality, punctualityLabel, scheduleDelay, scheduledTimeAt, spokenPunctuality } from "./punctuality.ts";
 
 const h = (hh: number, mm: number) => hh * 3600 + mm * 60;
 const stop = (id: string, arrival: number, departure = arrival): StopTime => ({
@@ -66,6 +66,16 @@ describe("punctuality", () => {
     expect(spokenPunctuality(punctuality(185))).toBe("Tu as 3 minutes de retard.");
     expect(punctualityLabel(punctuality(-120))).toBe("2 min d'avance");
     expect(spokenPunctuality(punctuality(-60))).toBe("Tu as 1 minute d'avance.");
+  });
+});
+
+describe("the pause under way", () => {
+  it("tells what is left, and never \"pas de pause\" to a driver who had one (Guillemins, 22/12)", () => {
+    expect(pauseLeft(47 * 60 + 30)).toBe("Il te reste 47 minutes de pause : le temps d'un café.");
+    expect(pauseLeft(5 * 60)).toBe("Il te reste 5 minutes de pause : de quoi souffler, pas de café.");
+    expect(pauseLeft(4 * 60 + 50)).toBe("Départ dans 5 minutes : mets-toi en place.");
+    expect(pauseLeft(60)).toBe("Départ dans 1 minute : mets-toi en place.");
+    expect(pauseLeft(-5)).toBe("C'est l'heure du départ.");
   });
 });
 

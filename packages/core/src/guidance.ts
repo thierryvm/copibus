@@ -167,6 +167,15 @@ export function turnCall(maneuvers: readonly TurnManeuver[], along: number, said
   return null;
 }
 
+/** How long Ève needs for a long sentence (s): no turn may come up before it ends. */
+const LONG_SENTENCE_S = 10;
+
+/** True when a long sentence started now is over before the next turn has to be called. */
+export function clearOfTurns(maneuvers: readonly TurnManeuver[], along: number, speedMs: number): boolean {
+  const reach = TURN_NEAR_M + Math.max(0, speedMs) * LONG_SENTENCE_S;
+  return !maneuvers.some((m) => isAnnounced(m) && m.along - along >= -TURN_PASSED_M && m.along - along <= reach);
+}
+
 const LEFT_TYPES = new Set([14, 15, 16, 19, 21, 24]);
 const RIGHT_TYPES = new Set([9, 10, 11, 18, 20, 23]);
 /** Below this bend the line goes straight on: no side to check. */

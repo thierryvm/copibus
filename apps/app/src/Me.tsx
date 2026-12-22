@@ -29,9 +29,10 @@ import {
 } from "./data.ts";
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 import { accountsEnabled } from "./authClient.ts";
-import { backupNeedsCare } from "./backup.ts";
-import { readMeta } from "./backupSnapshot.ts";
+import { useBackupCare } from "./useBackupCare.ts";
+import { useUpdateReady } from "./updateNotice.ts";
 import { useConfirm } from "./Confirm.tsx";
+import { UpdateCard } from "./UpdateCard.tsx";
 
 export function ImportCard({
   duties,
@@ -474,6 +475,8 @@ export function Me() {
     setRaw(next);
   }
 
+  const updateReady = useUpdateReady();
+  const backupCare = useBackupCare();
   const section = useMeSection();
   const legal = (
     <div className="card me-card">
@@ -486,10 +489,7 @@ export function Me() {
       </p>
       <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
       <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
-      <p className="muted small">
-        Version {__BUILD_LABEL__}
-        {duties.state === "ok" && <> · services {dutyServices(duties.versions).join(", ")}</>}
-      </p>
+      {duties.state === "ok" && <p className="muted small">Services préchargés ou importés : {dutyServices(duties.versions).join(", ")}</p>}
     </div>
   );
 
@@ -567,7 +567,12 @@ export function Me() {
             <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
           </>
         )}
-        {page.id === "apropos" && legal}
+        {page.id === "apropos" && (
+          <>
+            <UpdateCard />
+            {legal}
+          </>
+        )}
       </section>
     );
   }
@@ -575,6 +580,21 @@ export function Me() {
   return (
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
+      {/* What the badge on the Moi tab counts: seen and settled here, without looking for it. */}
+      {(updateReady || backupCare) && (
+        <section className="me-notices" aria-labelledby="me-notices-title">
+          <h2 className="me-title" id="me-notices-title">
+            À faire
+          </h2>
+          {updateReady && <UpdateCard />}
+          {backupCare && (
+            <a className="card me-link" href="#/account">
+              <span className="toggle-label">Ta sauvegarde a besoin de toi</span>
+              <span className="toggle-help">Touche ici pour la remettre en ordre</span>
+            </a>
+          )}
+        </section>
+      )}
       {importInvalid && (
         <div className="card alert" role="alert">
           <p>
@@ -591,7 +611,7 @@ export function Me() {
         {accountsEnabled && (
           <a className="card me-link" href="#/account">
             <span className="toggle-label">Mon compte</span>
-            {backupNeedsCare(readMeta(window.localStorage)) ? (
+            {backupCare ? (
               <span className="toggle-help warn-text">Ta sauvegarde a besoin de toi : touche ici</span>
             ) : (
               <span className="toggle-help">Connexion, passkey, double authentification, profil</span>
@@ -626,7 +646,7 @@ export function Me() {
         </a>
         <a className="card me-link" href="#/me?s=apropos">
           <span className="toggle-label">À propos</span>
-          <span className="toggle-help">Version {__BUILD_LABEL__}, horaires TEC, mentions</span>
+          <span className="toggle-help">Mise à jour, version {__BUILD_LABEL__}, mentions</span>
         </a>
       </nav>
     </section>

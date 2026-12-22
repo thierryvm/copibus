@@ -13,6 +13,8 @@ import { useOnline } from "./useOnline.ts";
 import { isAuthReturn } from "./authClient.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
 import { useBackupSync } from "./backup.ts";
+import { useBackupCare } from "./useBackupCare.ts";
+import { useUpdateReady } from "./updateNotice.ts";
 
 type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "course" | "gps" | "account" | "vault" | "privacy";
 
@@ -81,6 +83,10 @@ export function App() {
   const [weekKey, setWeekKey] = useState(0);
   const online = useOnline();
   useBackupSync();
+  const updateReady = useUpdateReady();
+  const backupCare = useBackupCare();
+  // Must match the « À faire » list at the top of Moi.
+  const notices = Number(updateReady) + Number(backupCare);
 
   useEffect(() => {
     const onHash = () => {
@@ -104,7 +110,7 @@ export function App() {
         <span className="brand">Copibus</span>
         {!online && <span className="badge" role="status">Hors ligne</span>}
       </header>
-      <UpdatePrompt />
+      <UpdatePrompt quiet={tab === "me"} />
       <main className="content">
         {/* Keyed by tab: a crash on one screen must not lock the driver out of the others. */}
         <ErrorBoundary key={tab}>
@@ -139,8 +145,18 @@ export function App() {
         <Mascot />
         {TABS.slice(2).map((t) => (
           <a key={t.id} href={`#/${t.id}`} className="tab" aria-current={tab === t.id || (t.id === "me" && UNDER_ME.includes(tab)) ? "page" : undefined}>
-            <Icon d={t.icon} />
-            <span>{t.label}</span>
+            <span className="tab-icon">
+              <Icon d={t.icon} />
+              {t.id === "me" && notices > 0 && (
+                <span className="tab-badge" aria-hidden="true">
+                  {notices}
+                </span>
+              )}
+            </span>
+            <span>
+              {t.label}
+              {t.id === "me" && notices > 0 && <span className="sr-only"> ({notices} à faire)</span>}
+            </span>
           </a>
         ))}
       </nav>

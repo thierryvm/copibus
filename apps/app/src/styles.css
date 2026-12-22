@@ -516,6 +516,11 @@ h2, h3 { font-family: var(--font-display); }
   overflow-y: auto; overscroll-behavior: contain;
 }
 .drive-menu .btn { min-height: 60px; font-size: 1.1rem; }
+.drive-sync { display: grid; align-content: center; padding: 6px 12px; }
+.drive-sync small { font-size: 0.95rem; font-weight: 600; }
+/* Side by side, so the whole menu fits an upright phone without scrolling. */
+.drive-menu-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.drive-menu-pair .btn { padding: 0 8px; }
 .drive-menu-group { display: grid; gap: 6px; }
 .drive-menu-label { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .drive-menu .seg { margin: 0; }

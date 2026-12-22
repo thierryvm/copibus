@@ -47,9 +47,10 @@ import {
   withTurnarounds,
   lineLength,
   turnCall,
-  clearOfTurns,
   FORECAST_S,
+  pauseFitsAt,
   pauseForecast,
+  pauseSaidAt,
   secondsToTerminus,
   nextTurn,
   stepAt,
@@ -86,7 +87,8 @@ import {
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
-import { SETTLED_MS, arrivedAt, movesOn, standing, type Standing } from "./driveChain.ts";
+import { shortDestination, stepBrief } from "./driveBrief.ts";
+import { SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { useWakeLock } from "./ScreenOn.tsx";
@@ -265,10 +267,6 @@ function timetableAlong(stops: readonly StopTime[], alongs: readonly number[], n
   return last ?? null;
 }
 
-/** "Liège, Gare des Guillemins" is read as "Guillemins" at the wheel; any other name stays whole. */
-function shortDestination(name: string): string {
-  return name.replace(/^Liège, Gare des Guillemins/u, "Guillemins");
-}
 
 function modeOf(step: DriveStep<DriveLeg>, atTerminus: boolean): { label: string; tone: "line" | "empty" | "pause" } {
   if (step.kind === "course") return atTerminus ? { label: "Terminus", tone: "pause" } : { label: "En ligne", tone: "line" };
@@ -576,9 +574,8 @@ export default function Drive({
   const heldEnd = heldAlongs?.at(-1);
   // At the last stop, or parked a little before it: a late course is over, the pause or the next one begins.
   const heldArrived = held !== null && heldAlongs !== undefined && arrivedAt(heldAlongs, held);
-  const timeIdx = activeStep(steps, nowSec, clockIdx, held && !heldArrived && held.step > doneIdx
-    ? { step: held.step, offM: held.off, remainingM: heldEnd !== undefined && held.along !== null ? heldEnd - held.along : null }
-    : null);
+  const late = held && !heldArrived ? { step: held.step, offM: held.off, remainingM: heldEnd !== undefined && held.along !== null ? heldEnd - held.along : null } : null;
+  const timeIdx = activeStep(steps, nowSec, clockIdx, late !== null && late.step > doneIdx ? late : null);
   const idx = Math.min(manual ?? timeIdx, steps.length - 1);
   const step = steps[idx];
   const leg = step?.kind === "course" ? step.leg : null;
@@ -924,6 +921,8 @@ export default function Drive({
   // Set when a simulation is stopped: the step shown next is taken as said, so
   // stopping is silence, not the real step read out at once.
   const quietNextStepRef = useRef(false);
+  /** The driver asked where he is ("Revenir à l'étape en cours"). */
+  const askedStepRef = useRef(false);
   useEffect(() => {
     if (!step || muteRef.current) return;
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
@@ -934,7 +933,12 @@ export default function Drive({
       return;
     }
     // Marked as said only once queued: a full queue retries on the next render.
-    if (say(stepSentence(step, steps[idx + 1], liveLayover ? nowSec : undefined, arrivalSaidRef.current === idx - 1))) lastStepSaidRef.current = stepKey;
+    // Asked for by the driver: the pause left from now, even if it was already told.
+    const asked = askedStepRef.current;
+    if (say(stepSentence(step, steps[idx + 1], liveLayover || asked ? nowSec : undefined, !asked && arrivalSaidRef.current === idx - 1))) {
+      lastStepSaidRef.current = stepKey;
+      askedStepRef.current = false;
+    }
   }, [step, idx, steps, nowSec, liveLayover]);
   // Ève calls the driver back five, then two minutes before a course leaves,
   // even when they looked away: once per departure and per warning.
@@ -1029,15 +1033,16 @@ export default function Drive({
     const last = nextIdx === leg.stops.length - 1;
     if (!last && !everyStop) return;
     const metres = distanceToStop(alongs, nextIdx, along);
-    // The delay was just told with the pause: not twice.
-    const late = last && livePunct && forecastSaidRef.current !== forecastKey ? ` ${spokenPunctuality(livePunct)}` : "";
+    // The delay is told with the pause, just before or just after: not twice.
+    const withPause = forecastSaidRef.current === forecastKey || (forecast !== null && inDetour === null);
+    const late = last && livePunct && !withPause ? ` ${spokenPunctuality(livePunct)}` : "";
     // Queued behind whatever Ève is saying, so it is never skipped while the bus approaches.
     // In a fast simulation the bus runs ahead of the voice and a queued stop is
     // already behind it when its turn comes: it is dropped. On the road never
     // (no check), a late announcement is still useful there.
     const stillAhead = sim !== null ? () => aheadRef.current === key : undefined;
     if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
-  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim, forecastKey]);
+  }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim, forecastKey, forecast, inDetour]);
 
   // A course with a TEC notice: Ève reads it once when the course comes up,
   // then warns on entering the zone and says when the normal route resumes.
@@ -1280,9 +1285,10 @@ export default function Drive({
       turnAlong = fix.off <= OFF_ROUTE_M ? fix.along : null;
     }
   }
-  // The pause ahead, once per course, where no turn is due before the sentence ends.
-  const forecastSpeed = sim ? 0 : (fix?.speed ?? 10);
-  const forecastClear = turnAlong !== null && inDetour === null && clearOfTurns(turns ?? [], turnAlong, forecastSpeed);
+  // The pause ahead, once per course: in the last few hundred metres, from where the bus really is
+  // (the timetable alone spoke five minutes early in traffic), and where no turn is due.
+  const pauseAt = useMemo(() => (leg ? pauseSaidAt(leg.stops, alongs, turns ?? []) : null), [leg, alongs, turns]);
+  const forecastClear = turnAlong !== null && pauseAt !== null && turnAlong >= pauseAt && inDetour === null && pauseFitsAt(turns ?? [], turnAlong);
   useEffect(() => {
     if (!forecast || !forecastClear || peeking || settled || muted || forecastSaidRef.current === forecastKey) return;
     // Told while the course is still running, or not at all (a fast simulation).
@@ -1469,6 +1475,20 @@ export default function Drive({
     setPeek(null);
     setFollow(true);
     framedRef.current = -1;
+  };
+  // "Revenir à l'étape en cours": every step chosen by hand is forgotten, the clock and the bus's place decide
+  // again. Always available, also after a "Suivant" that moved on for good (22/12: greyed out then).
+  const followIdx = otherDay ? 0 : followedStep(steps, nowSec, late);
+  const followClock = () => {
+    setManual(null);
+    setPeek(null);
+    setFromStop(null);
+    setDoneIdx(-1);
+    setFollow(true);
+    framedRef.current = -1;
+    // Ève says the step again, even the same one: the driver hears where he is.
+    lastStepSaidRef.current = "";
+    askedStepRef.current = true;
   };
   const comeBackAlone = useEffectEvent(() => {
     if (!muted) say("Tu roules toujours : je reprends le guidage.");
@@ -1872,18 +1892,21 @@ export default function Drive({
       {menu && (
         <div className="drive-menu" role="menu">
           {!sim && (
-            <button type="button" role="menuitem" className="btn btn-big" disabled={manual === null && !peeking} onClick={() => { setMenu(false); resumeGuidance(); }}>
-              Reprendre le guidage
+            <button type="button" role="menuitem" className="btn btn-big drive-sync" disabled={!liveDrive && manual === null} onClick={() => { setMenu(false); followClock(); }}>
+              Revenir à l'étape en cours
+              <small>{followIdx === idx ? "Tu y es : " : ""}{stepBrief(steps[followIdx])}</small>
             </button>
           )}
-          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
-            Étape précédente
-          </button>
-          {!sim && (
-            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
-              Étape suivante
+          <div className="drive-menu-pair">
+            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+              Étape précédente
             </button>
-          )}
+            {!sim && (
+              <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
+                Étape suivante
+              </button>
+            )}
+          </div>
           {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {sim && (
             <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>

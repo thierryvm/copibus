@@ -103,7 +103,7 @@ export {
   layover,
 } from "./punctuality.ts";
 export type { Punctuality, LayoverKind } from "./punctuality.ts";
-export { FORECAST_S, pauseForecast, secondsToTerminus, type PauseForecast } from "./pauseForecast.ts";
+export { FORECAST_S, PAUSE_SAID_MAX_M, PAUSE_SAID_MIN_M, pauseFitsAt, pauseForecast, pauseSaidAt, secondsToTerminus, type PauseForecast } from "./pauseForecast.ts";
 export { FILMS, courseFront, findFilm, filmPhrase, type Film } from "./films.ts";
 export {
   connectionLabel,

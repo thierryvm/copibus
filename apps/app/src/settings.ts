@@ -59,6 +59,20 @@ export const VOICE_KEY = "copibus.voice.name";
 /** Remembered on the phone: how fast Ève speaks (lent, normal, rapide). */
 export const VOICE_SPEED_KEY = "copibus.voice.speed";
 
+/** Remembered on the phone: Ève's own volume (normal, fort, tres-fort), on top of the phone's buttons. */
+export const VOICE_LOUDNESS_KEY = "copibus.voice.loudness";
+export type Loudness = "normal" | "fort" | "tres-fort";
+
+/** Ève's volume, the same at every launch until the driver changes it; storage can be blocked, then « normal ». */
+export function readLoudness(): Loudness {
+  try {
+    const v = localStorage.getItem(VOICE_LOUDNESS_KEY);
+    return v === "fort" || v === "tres-fort" ? v : "normal";
+  } catch {
+    return "normal";
+  }
+}
+
 const VOICE_SPEEDS: ReadonlySet<string> = new Set(["lent", "normal", "rapide"]);
 
 /** The driver's voice choice; storage can be blocked, then the best voice at normal speed. */
@@ -72,7 +86,7 @@ export function readVoiceChoice(): { voice: string | null; speed: "lent" | "norm
   }
 }
 
-export function writeVoiceChoice(key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY, value: string): void {
+export function writeVoiceChoice(key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY | typeof VOICE_LOUDNESS_KEY, value: string): void {
   try {
     if (value === "") localStorage.removeItem(key);
     else localStorage.setItem(key, value);

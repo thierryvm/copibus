@@ -4,7 +4,7 @@ import { CLOUD_VOICES, cloudVoiceLabel, naturalVoice, unlockCloudAudio } from ".
 import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
 import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperLoaded, piperReady, piperSupported, piperVoiceOf, preparePiper, removePiper } from "./piperVoice.ts";
 import { VoiceLogCard } from "./VoiceLogCard.tsx";
-import { VOICE_KEY, VOICE_SPEED_KEY, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
+import { VOICE_KEY, VOICE_LOUDNESS_KEY, VOICE_SPEED_KEY, readLoudness, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
 
 /** What Ève says to let the driver judge a voice: a real announcement, with a pause and a place name. */
 export const VOICE_SAMPLE = "Bonjour, ici Ève. Dans 300 mètres, au rond-point, prends la deuxième sortie. Prochain arrêt : Louveigné, Tilleul.";
@@ -160,6 +160,7 @@ function OwnerCode({ onChange }: { onChange: () => void }) {
 export function VoiceCard() {
   const voices = useFrenchVoices();
   const [choice, setChoice] = useState(readVoiceChoice);
+  const [loudness, setLoudness] = useState(readLoudness);
   const [presence, setPresence] = useState(readPresence);
   // Bumped after a download or a code change: the labels below are read from the phone.
   const [, setTick] = useState(0);
@@ -192,9 +193,10 @@ export function VoiceCard() {
     });
   };
 
-  const change = (key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY, value: string) => {
+  const change = (key: typeof VOICE_KEY | typeof VOICE_SPEED_KEY | typeof VOICE_LOUDNESS_KEY, value: string) => {
     writeVoiceChoice(key, value);
     setChoice(readVoiceChoice());
+    setLoudness(readLoudness());
     // Heard at once: the change is judged by ear, and the tap unlocks speech on iOS.
     trySample();
   };
@@ -240,6 +242,19 @@ export function VoiceCard() {
             trySample();
           }}
         />}
+      <label className="small me-voice-field">
+        Volume d'Ève
+        <select value={loudness} onChange={(e) => change(VOICE_LOUDNESS_KEY, e.target.value === "normal" ? "" : e.target.value)}>
+          <option value="normal">Normal</option>
+          <option value="fort">Fort</option>
+          <option value="tres-fort">Très fort</option>
+        </select>
+      </label>
+      <p className="muted small">
+        {cloud !== null
+          ? "Gardé même quand tu fermes Copibus. Il s'ajoute au volume du téléphone, que Copibus ne peut pas changer : règle-le avec les boutons pendant qu'Ève parle."
+          : "Fort et Très fort marchent avec Charline, Jessica et Siwis. La voix du téléphone suit seulement les boutons de volume."}
+      </p>
       <label className="small me-voice-field">
         Débit
         <select value={choice.speed} onChange={(e) => change(VOICE_SPEED_KEY, e.target.value === "normal" ? "" : e.target.value)}>

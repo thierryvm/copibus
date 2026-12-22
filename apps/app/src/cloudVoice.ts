@@ -10,7 +10,8 @@
  * speaks with the phone's own voice, and after a failure the natural voice
  * rests a minute so a dead link costs no delay.
  */
-import { readOwnerCode, readVoiceChoice } from "./settings.ts";
+import { boostClip } from "./loudness.ts";
+import { readLoudness, readOwnerCode, readVoiceChoice } from "./settings.ts";
 import { logVoiceCut, type CutCause } from "./voiceLog.ts";
 import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperLoaded, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
 
@@ -108,7 +109,8 @@ function remember(key: string, blob: Blob): void {
 }
 
 async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<Blob | null> {
-  const key = nv.kind === "azure" ? `${nv.voice}|${text}` : `${nv.voice.id}|${rate}|${text}`;
+  const loudness = readLoudness();
+  const key = nv.kind === "azure" ? `${nv.voice}|${loudness}|${text}` : `${nv.voice.id}|${rate}|${loudness}|${text}`;
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
@@ -116,8 +118,10 @@ async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<
     return hit;
   }
   if (nv.kind === "piper") {
-    const clip = await piperClip(text, nv.voice, rate);
-    if (clip) remember(key, clip);
+    const raw = await piperClip(text, nv.voice, rate);
+    if (!raw) return null;
+    const clip = await boostClip(raw, loudness);
+    remember(key, clip);
     return clip;
   }
   const ctrl = new AbortController();
@@ -132,8 +136,9 @@ async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<
     if (!res.ok) return null;
     const blob = await res.blob();
     if (blob.size === 0) return null;
-    remember(key, blob);
-    return blob;
+    const clip = await boostClip(blob, loudness);
+    remember(key, clip);
+    return clip;
   } catch {
     // Network error or timeout: the caller's fallback speaks instead.
     return null;

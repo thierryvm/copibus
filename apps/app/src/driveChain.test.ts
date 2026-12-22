@@ -3,15 +3,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   BANNEUX_DEPOT,
-  FORECAST_S,
-  clearOfTurns,
+  PAUSE_SAID_MAX_M,
+  PAUSE_SAID_MIN_M,
   depotVisits,
   driveSteps,
   dropContradictedTurns,
   findCourseTrip,
   parseDutyFile,
   parseLinePackage,
-  secondsToTerminus,
+  pauseFitsAt,
+  pauseSaidAt,
   pointAlong,
   stopsAlong,
   versionsForDepot,
@@ -21,7 +22,8 @@ import {
 import shipped from "../public/data/duties.json";
 import shippedTurns from "../public/data/maneuvers.json";
 import { courseLeg } from "./courseLeg.ts";
-import { PARKED_MS, SETTLED_MS, arrivedAt, movesOn, standing, type ChainFix } from "./driveChain.ts";
+import { stepBrief } from "./driveBrief.ts";
+import { PARKED_MS, SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type ChainFix } from "./driveChain.ts";
 
 /** Every shipped service, as the driving screen cuts it into steps. */
 const dir = join(__dirname, "../public/data/lines");
@@ -132,25 +134,56 @@ describe("« Suivant »", () => {
 describe("the pause told before the terminus", () => {
   const turnsOf = (shippedTurns as { lines: Record<string, Record<string, { maneuvers: TurnManeuver[] }>> }).lines;
 
-  it("finds a moment clear of turns, at least a minute before the terminus, on every course with a pause", () => {
-    const late: string[] = [];
-    let seen = 0;
-    for (const c of courses) {
-      const next = c.steps[c.index + 1];
-      const step = c.steps[c.index];
-      if (step?.kind !== "course" || next?.kind !== "transfer" || next.empty || next.role !== "between") continue;
-      seen++;
-      const { leg } = step;
-      const raw = leg.turns ? (turnsOf[leg.turns.routeId]?.[String(leg.turns.pattern)]?.maneuvers ?? []) : [];
-      const turns = dropContradictedTurns(leg.line, [...raw].sort((a, b) => a.along - b.along));
-      let told: number | null = null;
-      for (let m = 0; m < c.end - 30 && told === null; m += 10) {
-        const left = secondsToTerminus(leg.stops, c.alongs, m);
-        if (left !== null && left <= FORECAST_S && clearOfTurns(turns, m, 12)) told = left;
-      }
-      if (told === null || told < 60) late.push(`${c.name}: ${told}`);
+  const paused = courses.flatMap((c) => {
+    const next = c.steps[c.index + 1];
+    const step = c.steps[c.index];
+    if (step?.kind !== "course" || next?.kind !== "transfer" || next.empty || next.role !== "between") return [];
+    const { leg } = step;
+    const raw = leg.turns ? (turnsOf[leg.turns.routeId]?.[String(leg.turns.pattern)]?.maneuvers ?? []) : [];
+    const turns = dropContradictedTurns(leg.line, [...raw].sort((x, y) => x.along - y.along));
+    return [{ ...c, stops: leg.stops, turns, at: pauseSaidAt(leg.stops, c.alongs, turns) ?? -1 }];
+  });
+
+  it("is told in the last 600 m, clear of turns, on every course with a pause", () => {
+    expect(paused.length).toBeGreaterThan(30);
+    for (const c of paused) {
+      expect(c.end - c.at, c.name).toBeLessThanOrEqual(PAUSE_SAID_MAX_M);
+      expect(c.end - c.at, c.name).toBeGreaterThanOrEqual(PAUSE_SAID_MIN_M);
+      expect(pauseFitsAt(c.turns, c.at), c.name).toBe(true);
     }
-    expect(seen).toBeGreaterThan(30);
-    expect(late).toEqual([]);
+  });
+
+  it("waits until the Place Général Leman is well behind on the way to the Guillemins (22/12)", () => {
+    const guillemins = paused.filter((c) => c.stops.at(-2)?.stop.name.includes("Général Leman"));
+    expect(guillemins.length).toBeGreaterThan(3);
+    for (const c of guillemins) expect(c.at - (c.alongs.at(-2) ?? 0), c.name).toBeGreaterThan(400);
+  });
+});
+
+describe("« Revenir à l'étape en cours »", () => {
+  it("goes to the timetable's step at any time of every shipped service", () => {
+    for (const s of services)
+      s.steps.forEach((step, i) => {
+        if (step.kind === "end" || step.end <= step.start) return;
+        expect(followedStep(s.steps, step.end - 1, null), `${s.id} ${i}`).toBe(i);
+        expect(stepBrief(step), `${s.id} ${i}`).toMatch(/\S/);
+      });
+  });
+
+  it("stays on the course a late bus is still driving, and leaves it once it is over", () => {
+    for (const c of courses) {
+      const step = c.steps[c.index];
+      if (step?.kind !== "course") throw new Error(c.name);
+      const now = step.end + 240;
+      expect(followedStep(c.steps, now, { step: c.index, offM: 5, remainingM: 900 }), c.name).toBe(c.index);
+      expect(followedStep(c.steps, now, null), c.name).toBeGreaterThan(c.index);
+    }
+  });
+
+  it("names the step in the driver's words", () => {
+    const steps = services.find((s) => s.id === "203-NV0")?.steps ?? [];
+    const i = steps.findIndex((s) => s.kind === "course" && s.leg.course === "65-40");
+    expect(stepBrief(steps[i])).toMatch(/^Ligne 65 vers .+, départ 13:43$/);
+    expect(stepBrief(steps[i - 1])).toBe("Pause, départ 13:43");
   });
 });

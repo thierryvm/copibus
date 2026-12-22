@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
-import { readMeta, type BackupMeta } from "./backupSnapshot.ts";
+import { ok, readMeta, type BackupMeta } from "./backupSnapshot.ts";
 import { createVault, type OpenVault, type VaultBlob } from "./vaultCrypto.ts";
 
 const keys = vi.hoisted(() => ({ held: null as CryptoKey | null }));
@@ -12,7 +12,7 @@ vi.mock("./backupKeyStore.ts", () => ({
     return Promise.resolve(true);
   },
 }));
-const { alignBackup, backupNeedsCare, fetchBackupRow, matchVault, syncBackup } = await import("./backup.ts");
+const { alignBackup, backupCutOff, backupNeedsCare, fetchBackupRow, manualBackupMessage, matchVault, syncBackup } = await import("./backup.ts");
 const { storeScannedVersion, readHistory } = await import("./scanSave.ts");
 const { parseStored, readUpdates } = await import("./data.ts");
 
@@ -251,6 +251,18 @@ describe("what is erased stays erased", () => {
   });
 });
 
+describe("« Sauvegarder maintenant » answers", () => {
+  it("sent when something changed, already up to date when nothing did", async () => {
+    const at = new Date(2026, 11, 22, 18, 56);
+    phone.setItem("copibus.voice.loudness", "fort");
+    const first = await sync();
+    const second = await sync();
+    if (first.kind !== "ok" || second.kind !== "ok") throw new Error("sync failed");
+    expect(manualBackupMessage(first, at)).toContain("Sauvegardé à 18:56");
+    expect(manualBackupMessage(second, at)).toContain("Déjà à jour, vérifié à 18:56");
+  });
+});
+
 describe("a backup in trouble is said", () => {
   it("when the vault no longer opens it, or nothing was copied for days", () => {
     const day = 86_400_000;
@@ -260,5 +272,15 @@ describe("a backup in trouble is said", () => {
     expect(backupNeedsCare(fine, 14 * day)).toBe(true);
     expect(backupNeedsCare({ ...fine, vault: "old" }, 11 * day)).toBe(true);
     expect(backupNeedsCare({ rev: null, keys: {} }, 11 * day)).toBe(false);
+  });
+
+  it("at once when the sign-in was ended from another device, not when the driver signed out", () => {
+    const fine: BackupMeta = { rev: "r", keys: {}, lastOkAt: 1, vault: "ok" };
+    expect(backupCutOff(fine, true)).toBe(false);
+    expect(backupCutOff(fine, false)).toBe(true);
+    expect(backupCutOff({ ...fine, signedOut: true }, false)).toBe(false);
+    expect(backupCutOff({ rev: null, keys: {} }, false)).toBe(false);
+    // Signed in again and copied: the next cut is said again.
+    expect(backupCutOff(ok({ ...fine, signedOut: true }, "r2"), false)).toBe(true);
   });
 });

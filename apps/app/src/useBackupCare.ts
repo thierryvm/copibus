@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-import { accountsEnabled } from "./authClient.ts";
-import { backupNeedsCare } from "./backup.ts";
+import { accountsEnabled, hasStoredSession } from "./authClient.ts";
+import { backupCutOff, backupNeedsCare } from "./backup.ts";
 import { readMeta } from "./backupSnapshot.ts";
 
 /** The background backup writes its state silently: look again at this pace, and when the app comes back. */
@@ -16,16 +16,21 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function needsCare(): boolean {
-  if (!accountsEnabled) return false;
+/** What the driver has to do: sign in again, or open the account screen to mend the backup. */
+export type BackupCare = "sign-in" | "mend";
+
+function needsCare(): BackupCare | null {
+  if (!accountsEnabled) return null;
   try {
-    return backupNeedsCare(readMeta(window.localStorage));
+    const meta = readMeta(window.localStorage);
+    if (backupCutOff(meta, hasStoredSession())) return "sign-in";
+    return backupNeedsCare(meta) ? "mend" : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** True while the account backup waits for the driver (see backupNeedsCare). */
-export function useBackupCare(): boolean {
+/** Set while the account backup waits for the driver (see backupCutOff and backupNeedsCare). */
+export function useBackupCare(): BackupCare | null {
   return useSyncExternalStore(subscribe, needsCare);
 }

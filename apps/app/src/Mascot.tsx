@@ -201,14 +201,18 @@ let phoneVoiceUnlocked = false;
  * Called inside a tap. iOS lets the phone's voice start later on its own only
  * once it has spoken during a gesture; when the natural voice took that first
  * line, the phone's voice was never unlocked, so every fallback afterwards was
- * silent (simulation, 2026-12-20). A silent blank utterance unlocks it.
+ * silent (simulation, 2026-12-20). An empty utterance unlocks it.
+ *
+ * Empty, never a blank at volume 0: iOS lowers every other sound while its
+ * speech engine is open, and can leave it lowered afterwards. The blank opened
+ * it right as Charline started, so Ève came back very low at each launch
+ * (Thierry, 2026-12-22). WebKit lifts the lock inside speak() and ends an empty
+ * text on the spot, without opening the engine.
  */
 export function unlockPhoneVoice(synth: SpeechSynthesis | undefined): void {
   if (phoneVoiceUnlocked || !synth || typeof SpeechSynthesisUtterance === "undefined") return;
   phoneVoiceUnlocked = true;
-  const u = new SpeechSynthesisUtterance(" ");
-  u.volume = 0;
-  synth.speak(u);
+  synth.speak(new SpeechSynthesisUtterance(""));
 }
 
 /**

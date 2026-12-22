@@ -74,6 +74,20 @@ describe("speech", () => {
     }
   });
 
+  it("unlocks the phone's voice without opening its engine, which would lower the natural voice", async () => {
+    const { synth, spoken } = fakeSynth();
+    vi.stubGlobal("window", { speechSynthesis: { ...synth, resume: () => {} } });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    try {
+      const { wakeEve } = await import("./Mascot.tsx");
+      wakeEve();
+      // Only an empty text stays out of the iOS engine: a blank, even at volume 0, lowers every other sound.
+      expect(spoken.map((u) => u.text)).toEqual([""]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("refuses what does not fit the queue, and restarts an engine stuck for long", async () => {
     const { synth, spoken } = fakeSynth();
     vi.stubGlobal("window", { speechSynthesis: synth });

@@ -16,6 +16,7 @@ const EXACT: ReadonlySet<string> = new Set([
   "copibus.depot.sprimont",
   "copibus.voice.name",
   "copibus.voice.speed",
+  "copibus.voice.loudness",
   "copibus.voice.ownerCode",
   "copibus.eve.presence",
   "copibus.drive.mapTheme",
@@ -80,6 +81,8 @@ export interface BackupMeta {
   keys: Record<string, { h: string; t: number }>;
   lastOkAt?: number;
   lastError?: string;
+  /** The driver signed out on purpose: a backup at rest is then no surprise. */
+  signedOut?: boolean;
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -88,6 +91,7 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "lengt
 export function ok(meta: BackupMeta, rev: string | null, at = Date.now()): BackupMeta {
   const next: BackupMeta = { ...meta, rev, lastOkAt: at };
   delete next.lastError;
+  delete next.signedOut;
   return next;
 }
 

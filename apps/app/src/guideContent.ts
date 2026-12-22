@@ -84,6 +84,7 @@ const START: readonly GuideStep[] = [
       "Si tu supprimes l'app, le téléphone efface tout ce qu'elle garde. Pour tout retrouver : crée ton compte, puis ton coffre (Moi, « Mon coffre »), et touche « Activer la sauvegarde » dans « Mon compte ».",
       "Garde la phrase du coffre et le code de secours sur papier, chez toi : sans l'un des deux, personne ne peut rouvrir la sauvegarde.",
       "Après une réinstallation : connecte-toi, puis « Retrouver mes réglages ». Tes trajets GPS enregistrés n'y sont pas, ils restent sur le téléphone.",
+      "Changer le mot de passe déconnecte tes autres appareils : reconnecte-toi sur chacun, la sauvegarde repart toute seule. Une mise à jour, elle, ne te déconnecte pas.",
     ],
     go: { href: "#/account", label: "Ouvrir Mon compte" },
   },

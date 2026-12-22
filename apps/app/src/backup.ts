@@ -203,6 +203,21 @@ export function backupNeedsCare(meta: BackupMeta, now = Date.now()): boolean {
   return meta.vault === "unknown" || meta.vault === "old" || meta.vault === "gone" || meta.lastError === "wrong-key" || meta.lastError === "backup too large" || now - meta.lastOkAt > STALE_MS;
 }
 
+/**
+ * True when a phone that was backing up lost its sign-in without the driver asking: a password changed
+ * (or « Déconnecter tous mes appareils ») on another device ends the session here. Nothing is copied until
+ * the next sign-in, and nothing said so (2026-12-22).
+ */
+export function backupCutOff(meta: BackupMeta, signedIn: boolean): boolean {
+  return meta.lastOkAt !== undefined && !signedIn && !meta.signedOut;
+}
+
+/** Called after a sign-out asked on this phone. */
+export function noteSignedOut(): void {
+  if (hasStoredSession()) return;
+  writeMeta(window.localStorage, { ...readMeta(window.localStorage), signedOut: true });
+}
+
 /** Keeps the backup current while the app is open: at start, every 2 minutes, and when it leaves the screen. */
 export function useBackupSync(): void {
   useEffect(() => {

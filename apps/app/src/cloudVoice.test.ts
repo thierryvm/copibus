@@ -28,6 +28,10 @@ class FakeAudio {
   static stall = false;
   /** play() resolves, then iOS pauses the element halfway (a call, Siri). */
   static interrupt = false;
+  /** Same, but only for the first plays: the sound comes back afterwards. */
+  static interruptTimes = 0;
+  /** Where in the clip each play started. */
+  static startedAt: number[] = [];
   src = "";
   duration = Number.NaN;
   currentTime = 0;
@@ -39,6 +43,7 @@ class FakeAudio {
   paused = 0;
   play(): Promise<void> {
     FakeAudio.played.push(this.src);
+    FakeAudio.startedAt.push(this.currentTime);
     if (FakeAudio.failPlay) return Promise.reject(new Error("blocked"));
     if (FakeAudio.hang) return new Promise(() => {});
     if (FakeAudio.stall) {
@@ -47,7 +52,8 @@ class FakeAudio {
       setTimeout(() => this.onloadedmetadata?.(), 0);
       return Promise.resolve();
     }
-    if (FakeAudio.interrupt) {
+    if (FakeAudio.interrupt || FakeAudio.interruptTimes > 0) {
+      FakeAudio.interruptTimes--;
       this.duration = 2;
       this.currentTime = 0.8;
       setTimeout(() => this.onpause?.(), 0);
@@ -84,6 +90,8 @@ beforeEach(() => {
   FakeAudio.hang = false;
   FakeAudio.stall = false;
   FakeAudio.interrupt = false;
+  FakeAudio.interruptTimes = 0;
+  FakeAudio.startedAt = [];
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("fetch", fetchMock);
@@ -262,7 +270,7 @@ describe("cloudSay", () => {
       const a = line();
       cloudSay("Prochain arrêt : Gomzé", a);
       await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
-      await vi.advanceTimersByTimeAsync(3_000);
+      await vi.advanceTimersByTimeAsync(4_500);
       expect(a.fallback).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
@@ -302,13 +310,41 @@ describe("cloudSay", () => {
     }
   });
 
-  it("hands the line to the phone voice at once when iOS pauses the clip halfway", async () => {
+  it("plays a clip on from where iOS cut it, never starting the sentence again in another voice", async () => {
+    FakeAudio.interruptTimes = 1; // cut at 0.8 s, then the sound comes back
+    const a = line();
+    const b = line();
+    cloudSay("Prochain arrêt : Gomzé", a);
+    cloudSay("Deux", b);
+    await vi.waitFor(() => expect(b.onDone).toHaveBeenCalledTimes(1));
+    expect(a.onStart).toHaveBeenCalledTimes(1);
+    expect(a.onDone).toHaveBeenCalledTimes(1);
+    expect(a.fallback).not.toHaveBeenCalled();
+    expect(b.fallback).not.toHaveBeenCalled();
+    expect(FakeAudio.played[1]).toBe(FakeAudio.played[0]);
+    expect(FakeAudio.startedAt[1]).toBeCloseTo(0.55);
+  });
+
+  it("does not play a cut clip on once Ève was silenced", async () => {
+    FakeAudio.interruptTimes = 1;
+    const a = line();
+    cloudSay("Un", a);
+    await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
+    await flush();
+    hushCloud();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(FakeAudio.played).toHaveLength(1);
+    expect(a.fallback).not.toHaveBeenCalled();
+  });
+
+  it("hands the line to the phone voice when iOS keeps pausing the clip", async () => {
     FakeAudio.interrupt = true;
     const a = line();
     const b = line();
     cloudSay("Un", a);
     cloudSay("Deux", b);
-    await vi.waitFor(() => expect(a.fallback).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(a.fallback).toHaveBeenCalledTimes(1), 2_000);
+    expect(FakeAudio.played).toHaveLength(3);
     // No watchdog wait: the cut line and the next one are said by the phone's voice.
     expect(b.fallback).toHaveBeenCalledTimes(1);
     expect(cloudPending()).toBe(0);

@@ -146,4 +146,29 @@ describe("speech", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("says a sentence once more when something else took the sound, but never after our own cut", async () => {
+    const { synth, spoken } = fakeSynth();
+    vi.stubGlobal("window", { speechSynthesis: synth });
+    vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
+    try {
+      const { hushEve, sayNow } = await import("./Mascot.tsx");
+      sayNow("Terminus.");
+      const before = spoken.length;
+      spoken.at(-1)?.onerror?.({ error: "interrupted" });
+      expect(spoken).toHaveLength(before + 1);
+      expect(spoken.at(-1)?.text).toBe("Terminus.");
+      // Once only: a sound that stays taken must not make her loop.
+      spoken.at(-1)?.onerror?.({ error: "interrupted" });
+      expect(spoken).toHaveLength(before + 1);
+      // An engine that reports the cancel at once must not bring back what we silenced.
+      sayNow("Prochain arrêt.");
+      const last = spoken.at(-1);
+      synth.cancel = () => last?.onerror?.({ error: "canceled" });
+      hushEve();
+      expect(spoken.at(-1)).toBe(last);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

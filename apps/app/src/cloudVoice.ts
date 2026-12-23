@@ -42,7 +42,15 @@ const END_SLACK_S = 0.3;
 const STUCK_MAX_MS = 30_000;
 /** A started clip whose position has not moved for this long is stalled (iPhone): no need to wait for its end. */
 const NO_PROGRESS_MS = 2_000;
+/** Less patience once it was picked up again: a clip that freezes twice goes to the phone's voice. */
+const NO_PROGRESS_AGAIN_MS = 1_000;
 const PROGRESS_CHECK_MS = 500;
+/** How many times a clip cut short is picked up again before the phone's voice takes it. */
+const MAX_RESUMES = 2;
+/** Left to iOS to give the sound back before playing on. */
+const RESUME_DELAY_MS = 250;
+/** Taken back on resuming, in seconds, so the syllable that was cut is whole. */
+const RESUME_REWIND_S = 0.25;
 const CACHE_SIZE = 30;
 
 /** The natural voice that will speak: Azure (owner only) or Piper (downloaded), or none. */
@@ -294,8 +302,12 @@ async function playNext(): Promise<void> {
   el.playbackRate = item.paced ? 1 : Math.min(1.5, Math.max(0.75, item.rate));
   let settled = false;
   let started = false;
+  let resumes = 0;
+  /** Cut short and about to play on: the pause we ask for ourselves is no news. */
+  let resuming = false;
   let stuck: ReturnType<typeof setTimeout> | undefined;
   let progress: ReturnType<typeof setInterval> | undefined;
+  let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   // The element can stay silent without any event (iOS: playback interrupted,
   // a play() that never settles): then the queue would hold every later line
   // and Ève would fall mute (simulation x8, 2026-12-20). A watchdog ends it.
@@ -311,11 +323,17 @@ async function playNext(): Promise<void> {
     const at = Number(el.currentTime);
     return Number.isFinite(seconds) && seconds > 0 && Number.isFinite(at) && at >= seconds - END_SLACK_S;
   };
+  const where = () => {
+    const at = Number(el.currentTime);
+    const len = Number(el.duration);
+    return Number.isFinite(at) && Number.isFinite(len) ? ` at ${at.toFixed(1)}/${len.toFixed(1)} s` : "";
+  };
   const finish = (ok: boolean, why = "ended") => {
     if (settled || gen !== generation) return;
     settled = true;
     clearTimeout(stuck);
     clearInterval(progress);
+    clearTimeout(resumeTimer);
     el.onended = null;
     el.onerror = null;
     el.onpause = null;
@@ -324,10 +342,7 @@ async function playNext(): Promise<void> {
       // Silence the element first: the phone's voice must never talk over it.
       el.pause();
       releaseUrl();
-      const at = Number(el.currentTime);
-      const len = Number(el.duration);
-      const where = Number.isFinite(at) && Number.isFinite(len) ? ` at ${at.toFixed(1)}/${len.toFixed(1)} s` : "";
-      failOver(item, "audio-failed", `${why}${started ? ", started" : ", not started"}${where}`);
+      failOver(item, "audio-failed", `${why}${started ? ", started" : ", not started"}${where()}`);
       return;
     }
     releaseUrl();
@@ -335,25 +350,50 @@ async function playNext(): Promise<void> {
     item.onDone();
     void playNext();
   };
+  // A clip cut short plays on from where it stopped. Handing it to the phone's
+  // voice at once made Ève say "Prochain", then "Prochain" again in another
+  // voice, itself often cut by the same interruption (Thierry, 2026-12-23).
+  const cutShort = (why: string) => {
+    if (settled || gen !== generation) return;
+    if (playedToEnd() || resumes >= (why === "no-progress" ? 1 : MAX_RESUMES)) {
+      finish(playedToEnd(), why);
+      return;
+    }
+    resumes++;
+    resuming = true;
+    clearInterval(progress);
+    logVoiceCut({ text: item.text, engine: item.engine, cause: "audio-failed", detail: `${why}${where()}, played on`, retried: true });
+    el.pause();
+    resumeTimer = setTimeout(() => {
+      if (settled || gen !== generation) return;
+      el.currentTime = Math.max(0, Number(el.currentTime) - RESUME_REWIND_S);
+      watchLength();
+      void play();
+    }, RESUME_DELAY_MS);
+  };
   el.onended = () => finish(true);
   el.onerror = () => finish(false, "error");
   // iOS pauses the element on its own when something else takes the sound (a
   // call, Siri, a notification, another app): before, the line stayed cut until
   // the watchdog, seconds later. A natural end also pauses, just before "ended".
   el.onpause = () => {
-    if (started) finish(playedToEnd(), "pause");
+    if (started && !resuming) cutShort("pause");
   };
-  el.onloadedmetadata = () => {
+  const watchLength = () => {
     const seconds = Number(el.duration);
     if (Number.isFinite(seconds) && seconds > 0) watch((seconds * 1000) / (el.playbackRate || 1) + STUCK_MARGIN_MS);
   };
+  el.onloadedmetadata = watchLength;
   watch(STUCK_MAX_MS);
-  el.play().then(
+  const play = () => el.play().then(
     () => {
       if (gen !== generation || settled) return;
-      started = true;
-      currentStarted = true;
-      item.onStart();
+      resuming = false;
+      if (!started) {
+        started = true;
+        currentStarted = true;
+        item.onStart();
+      }
       // A clip frozen halfway (iOS) is noticed after a couple of seconds, not
       // after its whole length plus the margin: the blank in the middle of an
       // announcement was that wait (simulation, 2026-12-21).
@@ -368,13 +408,14 @@ async function playNext(): Promise<void> {
         if (at !== lastAt) {
           lastAt = at;
           since = Date.now();
-        } else if (Date.now() - since >= NO_PROGRESS_MS && !el.ended) {
-          finish(playedToEnd(), "no-progress");
+        } else if (Date.now() - since >= (resumes > 0 ? NO_PROGRESS_AGAIN_MS : NO_PROGRESS_MS) && !el.ended) {
+          cutShort("no-progress");
         }
       }, PROGRESS_CHECK_MS);
     },
     () => finish(false, "play-rejected"),
   );
+  void play();
 }
 
 /**

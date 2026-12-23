@@ -93,7 +93,7 @@ import { quaiChange, quaiRun, trackQuai, type QuaiRun, type QuaiTrack } from "./
 import { SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
-import { useWakeLock } from "./ScreenOn.tsx";
+import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
@@ -766,7 +766,7 @@ export default function Drive({
   }, [sim !== null]); // eslint-disable-line react-hooks/exhaustive-deps -- only whether it simulates sets the pace
 
   // Keep the screen on while driving mode is open.
-  const { controller: wakeLock } = useWakeLock();
+  const { state: screen, controller: wakeLock } = useWakeLock();
   // The on-phone voice loads its model now, so the first announcement is not late.
   useEffect(() => warmVoice(), []);
   useEffect(() => {
@@ -1706,9 +1706,11 @@ export default function Drive({
             Rejoins le départ : {stopLabel(firstStopOfLeg.stop)} à {formatClock(firstStopOfLeg.departure)}
           </p>
         )}
+        {/* One big button at a time: the touch that brings the voice back also keeps the screen on. */}
+        {!(voiceWaits && muted) && <ScreenOffWarning state={screen} />}
         {voiceWaits && muted && (
           <button type="button" className="btn btn-big btn-go drive-voice-back" onClick={unmute}>
-            Remettre la voix d'Ève
+            Remettre la voix d'Ève{screen === "error" || screen === "lost" ? " et garder l'écran allumé" : ""}
           </button>
         )}
         {!sim && (longOff || step?.kind === "end") && (

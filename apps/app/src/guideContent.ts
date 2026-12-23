@@ -100,6 +100,7 @@ const DRIVE: readonly GuideStep[] = [
       "Dans Aujourd'hui, touche « C'est parti » : la prochaine étape en grand, la carte qui suit le bus, et Ève qui annonce virages, départs, correspondances et terminus.",
       "En haut : ta ligne, ta destination, ton avance ou ton retard. Le prochain virage s'affiche au-dessus de la carte.",
       "En bas : « Menu », « Suivant » et le son. L'écran reste allumé tout seul ; branche le téléphone.",
+      "Si un gros bouton « Garder l'écran allumé » apparaît sur la carte, touche-le à l'arrêt : l'iPhone attend un toucher quand l'app s'est rouverte toute seule. Pour l'avoir aussi hors conduite : Moi, « Ève, la voix et l'écran », tout en bas.",
       "Règle et regarde à l'arrêt. En roulant, laisse parler Ève.",
     ],
     go: { href: "#/today", label: "Aller à Aujourd'hui" },

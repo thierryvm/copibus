@@ -28,7 +28,7 @@ import {
   type Place,
   type TurnManeuver,
 } from "@copibus/core";
-import { useWakeLock } from "./ScreenOn.tsx";
+import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { hushEve, sayAfter as say, sayNow, wakeEve } from "./Mascot.tsx";
 import { warmVoice } from "./cloudVoice.ts";
@@ -96,7 +96,7 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
     return () => window.clearInterval(id);
   }, [simulate]);
 
-  const { controller: wakeLock } = useWakeLock();
+  const { state: screen, controller: wakeLock } = useWakeLock();
   useEffect(() => warmVoice(), []);
   useEffect(() => {
     void wakeLock.enable();
@@ -244,6 +244,7 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
             <p className="drive-map-cover-title">{map.failed ? "Carte indisponible · Guidage vocal actif" : "Chargement de la carte…"}</p>
           </div>
         )}
+        <ScreenOffWarning state={screen} />
         {rerouting && <p className="drive-off">Nouvel itinéraire…</p>}
         {!simulate && gps === "denied" && <p className="drive-off">GPS refusé : autorise la position pour Copibus.</p>}
         {!follow && (

@@ -20,6 +20,7 @@ const EXACT: ReadonlySet<string> = new Set([
   "copibus.voice.ownerCode",
   "copibus.eve.presence",
   "copibus.drive.mapTheme",
+  "copibus.screen.on",
   "copibus.duties",
   "copibus.duties.updates",
   "copibus.duties.history",

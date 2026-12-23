@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { browserOfflineData } from "./offlineData.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
+import { restoreScreenOn } from "./ScreenOn.tsx";
 import "./fonts.css";
 import "./styles.css";
 
@@ -15,6 +16,8 @@ void navigator.storage?.persist?.().catch(() => undefined);
 
 // First visit: the services are kept for a dead zone before the service worker takes over.
 void browserOfflineData().catch(() => undefined);
+
+restoreScreenOn();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

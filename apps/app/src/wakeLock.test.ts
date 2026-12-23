@@ -14,9 +14,12 @@ class FakeSentinel {
   }
 }
 
-function fakeEnv(options: { supported?: boolean; fail?: boolean } = {}) {
+function fakeEnv(options: { supported?: boolean; fail?: boolean; needsTouch?: boolean } = {}) {
   let visible = true;
   let onVisibility: (() => void) | null = null;
+  let touched = false;
+  let onTouch: (() => void) | null = null;
+  let onTick: (() => void) | null = null;
   const sentinels: FakeSentinel[] = [];
   const env: WakeLockEnv = {
     wakeLock:
@@ -24,7 +27,7 @@ function fakeEnv(options: { supported?: boolean; fail?: boolean } = {}) {
         ? undefined
         : {
             async request() {
-              if (options.fail) throw new Error("NotAllowedError");
+              if (options.fail || (options.needsTouch && !touched)) throw new Error("NotAllowedError");
               const s = new FakeSentinel();
               sentinels.push(s);
               return s;
@@ -37,10 +40,33 @@ function fakeEnv(options: { supported?: boolean; fail?: boolean } = {}) {
         onVisibility = null;
       };
     },
+    onGesture(listener) {
+      onTouch = listener;
+      return () => {
+        onTouch = null;
+      };
+    },
+    every(_ms, listener) {
+      onTick = listener;
+      return () => {
+        onTick = null;
+      };
+    },
   };
   return {
     env,
     sentinels,
+    async touch() {
+      touched = true;
+      onTouch?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    },
+    async tick() {
+      onTick?.();
+      await Promise.resolve();
+      await Promise.resolve();
+    },
     // Like the browser: hiding the page releases the lock.
     async hide() {
       visible = false;
@@ -127,6 +153,42 @@ describe("wake lock controller", () => {
     const c = createWakeLockController(env);
     await c.enable();
     expect(c.state()).toBe("error");
+  });
+
+  it("gets the lock on the first touch when the page resumed without one (Safari, 23/12)", async () => {
+    const fake = fakeEnv({ needsTouch: true });
+    const c = createWakeLockController(fake.env);
+    c.watch();
+    await c.enable();
+    expect(c.state()).toBe("error");
+    const seen: string[] = [];
+    c.subscribe(() => seen.push(c.state()));
+    await fake.tick();
+    expect(seen).toEqual([]);
+    await fake.touch();
+    expect(c.state()).toBe("on");
+    await fake.touch();
+    expect(fake.sentinels).toHaveLength(1);
+  });
+
+  it("takes back a lock the phone dropped while the page stayed visible", async () => {
+    const fake = fakeEnv();
+    const c = createWakeLockController(fake.env);
+    c.watch();
+    await c.enable();
+    await fake.sentinels[0]?.release();
+    expect(c.state()).toBe("lost");
+    await fake.tick();
+    expect(c.state()).toBe("on");
+  });
+
+  it("never asks on a touch the driver made with the lock off", async () => {
+    const fake = fakeEnv();
+    const c = createWakeLockController(fake.env);
+    c.watch();
+    await fake.touch();
+    await fake.tick();
+    expect(fake.sentinels).toHaveLength(0);
   });
 
   it("notifies subscribers of each change", async () => {

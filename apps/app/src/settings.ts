@@ -9,6 +9,9 @@ export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 /** Remembered on the phone: the driver starts and ends the day at the Sprimont depot, not Banneux. */
 export const SPRIMONT_DEPOT_KEY = "copibus.depot.sprimont";
 
+/** Remembered on the phone: keep the screen on whenever the app is open, not only while driving. */
+export const SCREEN_ON_KEY = "copibus.screen.on";
+
 /** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
 /** Settings that are on until the driver turns them off. */
 const ON_BY_DEFAULT: ReadonlySet<string> = new Set([AUTO_PREPARE_KEY]);

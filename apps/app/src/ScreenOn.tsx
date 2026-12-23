@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { readFlag, SCREEN_ON_KEY, writeFlag } from "./settings.ts";
 import { browserWakeLockEnv, createWakeLockController, type WakeLockController, type WakeLockState } from "./wakeLock.ts";
 
 export function useWakeLock(): { state: WakeLockState; controller: WakeLockController } {
@@ -22,6 +23,11 @@ function sharedWakeLock(): WakeLockController {
   return shared;
 }
 
+/** At launch: the choice made in Moi holds until the driver changes it (it was lost at each launch before). */
+export function restoreScreenOn(): void {
+  if (readFlag(SCREEN_ON_KEY)) void sharedWakeLock().enable();
+}
+
 function useSharedWakeLock(): { state: WakeLockState; controller: WakeLockController } {
   const controller = sharedWakeLock();
   const state = useSyncExternalStore(controller.subscribe, controller.state, controller.state);
@@ -34,8 +40,22 @@ const STATUS: Record<WakeLockState, string> = {
   pending: "Activation…",
   on: "L'écran reste allumé tant que Copibus est ouvert, quel que soit l'onglet.",
   lost: "Coupé pendant que Copibus était caché : il revient dès que tu rouvres l'app.",
-  error: "Le téléphone a refusé (mode économie d'énergie ?). Utilise le réglage ci-dessous.",
+  error: "Le téléphone a refusé pour l'instant : Copibus réessaie à chaque toucher.",
 };
+
+/**
+ * Over the driving map, only when the phone does not keep the screen on: after a
+ * reload Safari wants a touch first, and any touch will do.
+ */
+export function ScreenOffWarning({ state }: { state: WakeLockState }) {
+  const [asked, setAsked] = useState(false);
+  if (state !== "error" && state !== "lost") return null;
+  return (
+    <button type="button" className="btn btn-big btn-go drive-voice-back" onClick={() => setAsked(true)}>
+      {asked ? "Le téléphone refuse : je réessaie tout seul" : "Garder l'écran allumé"}
+    </button>
+  );
+}
 
 export function ScreenOnCard() {
   const { state, controller } = useSharedWakeLock();
@@ -54,7 +74,10 @@ export function ScreenOnCard() {
             type="button"
             className="btn btn-ghost"
             aria-pressed={active}
-            onClick={() => void (active ? controller.disable() : controller.enable())}
+            onClick={() => {
+              writeFlag(SCREEN_ON_KEY, !active);
+              void (active ? controller.disable() : controller.enable());
+            }}
           >
             {active ? "Laisser l'écran se mettre en veille" : "Garder l'écran allumé"}
           </button>
@@ -64,8 +87,9 @@ export function ScreenOnCard() {
         </>
       )}
       <p className="muted small">
-        Le plus sûr sur iPhone : Réglages → Luminosité et affichage → Verrouillage automatique → Jamais, et le
-        téléphone branché sur le chargeur. Remets le réglage après ton service.
+        Ton choix est gardé d'une fois à l'autre. L'écran consomme : coupe-le ici si ta batterie est faible, le mode
+        conduite garde l'écran allumé de toute façon. En secours sur iPhone : Réglages → Luminosité et affichage →
+        Verrouillage automatique → Jamais (bloqué sur 30 secondes en mode économie d'énergie).
       </p>
     </div>
   );

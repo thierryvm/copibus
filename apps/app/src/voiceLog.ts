@@ -26,6 +26,8 @@ export type CutCause =
   | "system-paused"
   /** A sentence ended without ever starting. */
   | "ended-without-start"
+  /** A sentence ended far too soon to have been said whole. */
+  | "ended-early"
   /** The natural voice had no clip in time (network, phone too slow). */
   | "clip-deadline"
   /** The audio element failed, was paused by the system, or stalled. */

@@ -32,6 +32,14 @@ export function pickFrenchVoice(synth: SpeechSynthesis): SpeechSynthesisVoice | 
 /** Engine errors that mean the voice itself cannot speak (often an online voice without network). */
 const VOICE_FAILURES = new Set(["network", "synthesis-failed", "synthesis-unavailable", "voice-unavailable"]);
 
+/**
+ * Engine errors that mean something else took the sound mid-sentence (our own
+ * cancels empty `live` first, so they never come here): said once more, whole.
+ */
+const SOUND_TAKEN = new Set(["interrupted", "canceled", "audio-busy", "audio-hardware"]);
+/** No voice speaks a character faster than this: a sentence ended sooner was cut. */
+const MIN_MS_PER_CHAR = 25;
+
 /** Abbreviations that end with a dot inside a name (« St. Hubert »): never a sentence end. */
 const ABBREVIATION = /(?:^|\s)(?:St|Ste|Sts|Av|Bd|Pl|Gén|Gen|Dr|Mgr|Mt|Ch|Rte|R|N|Me|Mme|M)\.$/u;
 
@@ -130,6 +138,7 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   u.pitch = pitch;
   const meta = { text: said, engine: `phone:${voice?.name ?? "default"}`, started: false };
   liveMeta.set(u, meta);
+  let startedAt = 0;
   const done = () => {
     live.delete(u);
     lastActivity = Date.now();
@@ -137,24 +146,30 @@ function utter(synth: SpeechSynthesis, text: string, tone: Tone = "info", spoken
   };
   u.onstart = () => {
     meta.started = true;
+    startedAt = Date.now();
     lastActivity = Date.now();
     if (live.has(u)) setSpeaking(tone);
   };
   u.onend = () => {
     // A sentence that ends without ever starting was not heard.
     if (live.has(u) && !meta.started) logVoiceCut({ text: said, engine: meta.engine, cause: "ended-without-start" });
+    // Noted only, not said again: some engines report the start late.
+    else if (live.has(u) && Date.now() - startedAt < said.length * MIN_MS_PER_CHAR) {
+      logVoiceCut({ text: said, engine: meta.engine, cause: "ended-early", detail: `${Date.now() - startedAt} ms` });
+    }
     done();
   };
   u.onerror = (event?: SpeechSynthesisErrorEvent) => {
     // Our own cancel already noted its sentence (the journal) and emptied the set.
     const wasLive = live.has(u);
-    const willRetry = !retried && !!voice && !!event && VOICE_FAILURES.has(event.error);
+    const voiceFailed = !!voice && !!event && VOICE_FAILURES.has(event.error);
+    const willRetry = wasLive && !retried && (voiceFailed || (!!event && SOUND_TAKEN.has(event.error)));
     if (wasLive) logVoiceCut({ text: said, engine: meta.engine, cause: "engine-error", detail: event?.error ?? "unknown", retried: willRetry });
     done();
-    // An online voice without network: never again this session, and this
-    // sentence is said once more with the next voice, so nothing is lost.
-    if (!retried && voice && event && VOICE_FAILURES.has(event.error)) {
-      failedVoices.add(voice.voiceURI || voice.name);
+    // The sentence is said once more, so nothing is lost. An online voice
+    // without network is not used again this session: the next one says it.
+    if (willRetry) {
+      if (voiceFailed) failedVoices.add(voice.voiceURI || voice.name);
       utter(synth, text, tone, said, true);
     }
   };
@@ -233,8 +248,9 @@ export function hushEve(): void {
   hushCloud();
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
   logLive("cut-by-app", "hush", true);
-  synth?.cancel();
+  // Emptied before the cancel: its errors must not look like a system cut.
   live.clear();
+  synth?.cancel();
   setSpeaking(null);
 }
 
@@ -272,8 +288,8 @@ export function sayAfter(text: string, now: number = Date.now(), tone: Tone = "i
   if (synth && live.size > 0 && now - lastActivity > STALL_MS) {
     // The engine claims to talk but has said nothing for a long while: restart it.
     logLive("engine-stalled", `${Math.round((now - lastActivity) / 1000)} s`);
-    synth.cancel();
     live.clear();
+    synth.cancel();
     setSpeaking(null);
   }
   if (live.size === 0) {

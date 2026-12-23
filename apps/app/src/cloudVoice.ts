@@ -12,7 +12,7 @@
  */
 import { boostClip } from "./loudness.ts";
 import { readLoudness, readOwnerCode, readVoiceChoice } from "./settings.ts";
-import { logVoiceCut, type CutCause } from "./voiceLog.ts";
+import { logVoiceCut, noteLineEnd, noteLineStart, type CutCause } from "./voiceLog.ts";
 import { DEFAULT_PIPER, PIPER_VOICES, piperClip, piperLoaded, piperReady, piperVoiceOf, warmPiper, type PiperVoice } from "./piperVoice.ts";
 
 export const CLOUD_PREFIX = "azure:";
@@ -338,6 +338,7 @@ async function playNext(): Promise<void> {
     el.onerror = null;
     el.onpause = null;
     el.onloadedmetadata = null;
+    if (started) noteLineEnd(ok && resumes === 0 ? (Number(el.duration) * 1000) / (el.playbackRate || 1) : undefined);
     if (!ok) {
       // Silence the element first: the phone's voice must never talk over it.
       el.pause();
@@ -371,7 +372,11 @@ async function playNext(): Promise<void> {
       void play();
     }, RESUME_DELAY_MS);
   };
-  el.onended = () => finish(true);
+  // Some players report the end too soon: unless the clip got there, play it on.
+  el.onended = () => {
+    if (started && !resuming && Number(el.duration) > 0 && !playedToEnd()) cutShort("ended-early");
+    else finish(true);
+  };
   el.onerror = () => finish(false, "error");
   // iOS pauses the element on its own when something else takes the sound (a
   // call, Siri, a notification, another app): before, the line stayed cut until
@@ -392,6 +397,7 @@ async function playNext(): Promise<void> {
       if (!started) {
         started = true;
         currentStarted = true;
+        noteLineStart(item.text, item.engine);
         item.onStart();
       }
       // A clip frozen halfway (iOS) is noticed after a couple of seconds, not
@@ -440,9 +446,12 @@ export function cloudSay(text: string, line: CloudLine, now: number = Date.now()
   return true;
 }
 
-/** Stops the cloud voice and forgets every waiting line. */
-export function hushCloud(): void {
-  if (current && currentStarted) logVoiceCut({ text: current.text, engine: current.engine, cause: "cut-by-app", detail: "hush" });
+/** Stops the cloud voice and forgets every waiting line. `why` goes to the journal of voice cuts. */
+export function hushCloud(why = "hush"): void {
+  if (current && currentStarted) {
+    noteLineEnd();
+    logVoiceCut({ text: current.text, engine: current.engine, cause: "cut-by-app", detail: why });
+  }
   currentStarted = false;
   generation++;
   queue.length = 0;

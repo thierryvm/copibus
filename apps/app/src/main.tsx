@@ -4,6 +4,7 @@ import { App } from "./App.tsx";
 import { browserOfflineData } from "./offlineData.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
 import { restoreScreenOn } from "./ScreenOn.tsx";
+import { noteClosedMidLine } from "./voiceLog.ts";
 import "./fonts.css";
 import "./styles.css";
 
@@ -18,6 +19,9 @@ void navigator.storage?.persist?.().catch(() => undefined);
 void browserOfflineData().catch(() => undefined);
 
 restoreScreenOn();
+
+// Before Ève speaks again: a line still open means the phone closed the app in the middle of it.
+noteClosedMidLine();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

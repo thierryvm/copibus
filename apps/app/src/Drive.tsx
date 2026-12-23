@@ -917,11 +917,11 @@ export default function Drive({
   const aheadRef = useRef("");
   useEffect(() => {
     muteRef.current = muted;
-    if (muted) hushEve();
+    if (muted) hushEve("silence button");
   }, [muted]);
   useEffect(() => writeFlag(EVERY_STOP_KEY, everyStop), [everyStop]);
   // Leaving the driving screen silences the voice.
-  useEffect(() => () => hushEve(), []);
+  useEffect(() => () => hushEve("drive screen closed"), []);
   // Each step is announced once: the key, not the object, says whether it is new,
   // so a re-render with an equal step never repeats the sentence.
   const lastStepSaidRef = useRef("");
@@ -1557,7 +1557,7 @@ export default function Drive({
           : `Service ${service} terminé`;
 
   const startSim = (at: number) => {
-    hushEve();
+    hushEve("simulation moved");
     setManual(null);
     setFix(null);
     setFollow(true);
@@ -1579,7 +1579,7 @@ export default function Drive({
       setPausedSpeed(null);
     } else {
       // Paused means still: the bus and Ève both stop, mid-sentence if need be.
-      hushEve();
+      hushEve("simulation paused");
       setPausedSpeed(sim.speed);
       setSim(withSpeed(sim, 0, now));
     }
@@ -1588,7 +1588,7 @@ export default function Drive({
   // own (discovery, "Simuler") closes; one started from the real drive gives it
   // back, without reading out the real step.
   const stopSim = () => {
-    hushEve();
+    hushEve("simulation stopped");
     setPausedSpeed(null);
     if (simulate) {
       onClose();

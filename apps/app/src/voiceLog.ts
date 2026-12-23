@@ -9,6 +9,11 @@
 export const VOICE_LOG_KEY = "copibus.voice.cuts";
 /** Oldest entries are dropped beyond this, so the journal stays small. */
 export const VOICE_LOG_MAX = 200;
+/** The last lines of the natural voice, cut or not: shows whether a line heard broken looked whole to the app. */
+export const VOICE_SAID_KEY = "copibus.voice.said";
+export const VOICE_SAID_MAX = 60;
+/** A line played this much longer or shorter than its clip was not heard as it should. */
+const UNEVEN_MS = 700;
 /** The text is cut here: stop names only, never a long message. */
 const TEXT_MAX = 200;
 
@@ -32,6 +37,10 @@ export type CutCause =
   | "clip-deadline"
   /** The audio element failed, was paused by the system, or stalled. */
   | "audio-failed"
+  /** The clip was reported whole, but took far more or less time than it lasts: a freeze or a skip. */
+  | "audio-uneven"
+  /** The app was closed or reloaded by the phone in the middle of the line. */
+  | "app-closed"
   /** A stop announcement came too late (fast simulation) and was dropped, not said. */
   | "stale-skipped";
 
@@ -51,6 +60,16 @@ export interface VoiceCut {
   detail?: string;
   /** Whether the phone's voice then said the sentence again. */
   retried: boolean;
+}
+
+/** One line of the natural voice; `ms` is missing while it plays. */
+export interface SaidLine {
+  at: string;
+  text: string;
+  engine: string;
+  /** How long it played, and how long its clip lasts, in ms. */
+  ms?: number;
+  clipMs?: number;
 }
 
 interface Where {
@@ -90,6 +109,8 @@ function write(list: readonly VoiceCut[]): void {
 /** Notes one cut. Never throws: it runs inside speech callbacks. */
 export function logVoiceCut(entry: { text: string; engine: string; cause: CutCause; detail?: string; retried?: boolean }, now: Date = new Date()): void {
   try {
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const detail = [entry.detail, hidden ? "screen off or other app" : undefined].filter((d) => d !== undefined).join(", ");
     const cut: VoiceCut = {
       at: now.toISOString(),
       pos: where.pos,
@@ -98,7 +119,7 @@ export function logVoiceCut(entry: { text: string; engine: string; cause: CutCau
       engine: entry.engine,
       cause: entry.cause,
       retried: entry.retried ?? false,
-      ...(entry.detail !== undefined ? { detail: entry.detail } : {}),
+      ...(detail !== "" ? { detail } : {}),
     };
     write([...readVoiceLog(), cut]);
   } catch {
@@ -106,8 +127,56 @@ export function logVoiceCut(entry: { text: string; engine: string; cause: CutCau
   }
 }
 
+export function readSaid(): SaidLine[] {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(VOICE_SAID_KEY) ?? "[]");
+    return Array.isArray(data) ? (data as SaidLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSaid(list: readonly SaidLine[]): void {
+  try {
+    localStorage.setItem(VOICE_SAID_KEY, JSON.stringify(list.slice(-VOICE_SAID_MAX)));
+  } catch {
+    // Same as the journal: a help, never a requirement.
+  }
+}
+
+/** A line of the natural voice starts to be heard. */
+export function noteLineStart(text: string, engine: string, now: Date = new Date()): void {
+  writeSaid([...readSaid(), { at: now.toISOString(), text: text.slice(0, TEXT_MAX), engine }]);
+}
+
+/**
+ * The line under way is over. `clipMs` is how long its clip lasts when it was
+ * reported whole: a real duration far from it means a freeze or a skip that no
+ * event told. Leave it out for a line already noted as cut.
+ */
+export function noteLineEnd(clipMs?: number, now: Date = new Date()): void {
+  const list = readSaid();
+  const last = list.at(-1);
+  if (!last || last.ms !== undefined) return;
+  const ms = now.getTime() - Date.parse(last.at);
+  writeSaid([...list.slice(0, -1), { ...last, ms, ...(clipMs !== undefined ? { clipMs: Math.round(clipMs) } : {}) }]);
+  if (clipMs !== undefined && Math.abs(ms - clipMs) > UNEVEN_MS) {
+    logVoiceCut({ text: last.text, engine: last.engine, cause: "audio-uneven", detail: `${(ms / 1000).toFixed(1)} s for ${(clipMs / 1000).toFixed(1)} s` }, now);
+  }
+}
+
+/** At launch: a line still under way means the app went away in the middle of it. */
+export function noteClosedMidLine(): void {
+  const list = readSaid();
+  const last = list.at(-1);
+  if (!last || last.ms !== undefined) return;
+  writeSaid([...list.slice(0, -1), { ...last, ms: 0 }]);
+  logVoiceCut({ text: last.text, engine: last.engine, cause: "app-closed" }, new Date(last.at));
+}
+
 export function clearVoiceLog(): void {
   try {
+    localStorage.removeItem(VOICE_SAID_KEY);
     localStorage.removeItem(VOICE_LOG_KEY);
   } catch {
     // Nothing to clear.
@@ -116,7 +185,7 @@ export function clearVoiceLog(): void {
 
 /** The journal as a readable JSON text, to send for analysis. */
 export function exportVoiceLog(list: readonly VoiceCut[] = readVoiceLog()): string {
-  return JSON.stringify({ app: "copibus", kind: "voice-cuts", exportedAt: new Date().toISOString(), cuts: list }, null, 2);
+  return JSON.stringify({ app: "copibus", kind: "voice-cuts", exportedAt: new Date().toISOString(), cuts: list, said: readSaid() }, null, 2);
 }
 
 /** One line per cut for the screen. */

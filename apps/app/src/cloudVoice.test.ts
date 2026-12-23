@@ -30,6 +30,8 @@ class FakeAudio {
   static interrupt = false;
   /** Same, but only for the first plays: the sound comes back afterwards. */
   static interruptTimes = 0;
+  /** The end comes at 0.5 s of a 2 s clip, for the first plays only. */
+  static endEarlyTimes = 0;
   /** Where in the clip each play started. */
   static startedAt: number[] = [];
   src = "";
@@ -57,6 +59,13 @@ class FakeAudio {
       this.duration = 2;
       this.currentTime = 0.8;
       setTimeout(() => this.onpause?.(), 0);
+      return Promise.resolve();
+    }
+    if (FakeAudio.endEarlyTimes > 0) {
+      FakeAudio.endEarlyTimes--;
+      this.duration = 2;
+      this.currentTime = 0.5;
+      setTimeout(() => this.onended?.(), 0);
       return Promise.resolve();
     }
     // A real element ends well after play() has resolved, and fires "pause" just before "ended".
@@ -91,6 +100,7 @@ beforeEach(() => {
   FakeAudio.stall = false;
   FakeAudio.interrupt = false;
   FakeAudio.interruptTimes = 0;
+  FakeAudio.endEarlyTimes = 0;
   FakeAudio.startedAt = [];
   fetchMock = vi.fn(async () => new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" })));
   vi.stubGlobal("Audio", FakeAudio);
@@ -323,6 +333,15 @@ describe("cloudSay", () => {
     expect(b.fallback).not.toHaveBeenCalled();
     expect(FakeAudio.played[1]).toBe(FakeAudio.played[0]);
     expect(FakeAudio.startedAt[1]).toBeCloseTo(0.55);
+  });
+
+  it("plays a clip on when its end is reported too soon", async () => {
+    FakeAudio.endEarlyTimes = 1;
+    const a = line();
+    cloudSay("Prochain arrêt : Trooz", a);
+    await vi.waitFor(() => expect(a.onDone).toHaveBeenCalledTimes(1));
+    expect(FakeAudio.startedAt[1]).toBeCloseTo(0.25);
+    expect(a.fallback).not.toHaveBeenCalled();
   });
 
   it("does not play a cut clip on once Ève was silenced", async () => {

@@ -243,11 +243,11 @@ export function wakeEve(): void {
   unlockPhoneVoice(synth);
 }
 
-/** Silences Ève at once, whichever voice is speaking. */
-export function hushEve(): void {
-  hushCloud();
+/** Silences Ève at once, whichever voice is speaking. `why` tells the journal of voice cuts who asked. */
+export function hushEve(why = "hush"): void {
+  hushCloud(why);
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  logLive("cut-by-app", "hush", true);
+  logLive("cut-by-app", why, true);
   // Emptied before the cancel: its errors must not look like a system cut.
   live.clear();
   synth?.cancel();
@@ -257,7 +257,7 @@ export function hushEve(): void {
 /** Speaks now, cutting any sentence still playing. Called inside a tap, it also unlocks speech on iOS. */
 export function sayNow(text: string, tone: Tone = "info"): void {
   const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-  hushEve();
+  hushEve(`for "${text.slice(0, 40)}"`);
   unlockCloudAudio();
   if (sayInCloud(text, tone, synth, Date.now())) {
     unlockPhoneVoice(synth);
@@ -479,7 +479,7 @@ export function Mascot() {
       window.clearTimeout(alertRef.current);
       window.clearTimeout(watchdogRef.current);
       currentRef.current = null;
-      hushEve();
+      hushEve("header closed");
     },
     [],
   );
@@ -501,7 +501,7 @@ export function Mascot() {
     const synth = window.speechSynthesis as SpeechSynthesis | undefined;
     // Queued or speaking: a second press stops it (synth.speaking is still false while queued).
     if (currentRef.current) {
-      hushEve();
+      hushEve("tap on her face");
       finish(false);
       return;
     }
@@ -509,7 +509,7 @@ export function Mascot() {
     setStatus("");
     const text = naturalPhrasing(spokenText(smile("bonjour", GREETING)));
     const { rate, pitch } = voiceSettings("detente");
-    hushEve();
+    hushEve("tap on her face");
     unlockCloudAudio();
     // The cloud voice first; the phone's voice when it cannot or when it fails.
     const token = {};

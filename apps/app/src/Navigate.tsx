@@ -102,7 +102,7 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
     void wakeLock.enable();
     return () => void wakeLock.disable();
   }, [wakeLock]);
-  useEffect(() => () => hushEve(), []);
+  useEffect(() => () => hushEve("free GPS closed"), []);
 
   // The GPS callback matches each fix on the route shown now, without restarting the watch.
   const routeRef = useRef(route);
@@ -276,7 +276,7 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
           aria-pressed={muted}
           onClick={() => {
             if (muted) wakeEve();
-            else hushEve();
+            else hushEve("silence button");
             setMuted(!muted);
           }}
         >

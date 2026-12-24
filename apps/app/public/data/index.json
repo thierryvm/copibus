@@ -60,5 +60,23 @@
    "text_color": "000000",
    "file": "lines/gr_tec_L0389-24121.json"
   }
+ ],
+ "partners": [
+  {
+   "route_id": "gr:tec:L0165-23090",
+   "short_name": "165",
+   "long_name": "Aywaille - Hamoir",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0165-23090.json"
+  },
+  {
+   "route_id": "gr:tec:L0727-23616",
+   "short_name": "727",
+   "long_name": "Verviers - Banneux - Aywaille - Houssonloge",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0727-23616.json"
+  }
  ]
 }

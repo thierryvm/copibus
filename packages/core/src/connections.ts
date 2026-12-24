@@ -89,13 +89,14 @@ export function connectionRole(c: Connection): ConnectionRole {
   return "unknown";
 }
 
-/** What Copibus knows of the other bus, live or from the sheet alone. */
+/** What Copibus knows of the connection's own bus from the live feed. */
 export interface ConnectionLive {
   /** Straight-line metres from the other bus to the stop. */
   readonly metres: number;
-  readonly motion: "at-stop" | "approaching" | "leaving" | "unknown";
-  /** Seconds behind (positive) or ahead of its timetable, when the feed gives it. */
-  readonly delaySec?: number | undefined;
+  /** "arrived": it ended its trip at the stop and left the feed. */
+  readonly motion: "at-stop" | "approaching" | "leaving" | "arrived" | "unknown";
+  /** When it is expected at the stop (seconds since the service day's midnight), when its route tells. */
+  readonly etaSec?: number | undefined;
 }
 
 export type ConnectionState =
@@ -103,6 +104,8 @@ export type ConnectionState =
   | { readonly kind: "coming"; readonly minutes: number }
   /** Live: the other bus stands at the stop. */
   | { readonly kind: "here" }
+  /** The other bus ended its trip at the stop: its passengers are there. */
+  | { readonly kind: "arrived" }
   /** Live: the other bus has left the stop, or drives away from it. */
   | { readonly kind: "gone" }
   /** Live but its way is not clear (standing away from the stop, no heading). */
@@ -114,7 +117,7 @@ export type ConnectionState =
   /** No live position and no time on the sheet. */
   | { readonly kind: "none" };
 
-/** A bus at 30 km/h on average, for minutes from a distance when the timetable says nothing. */
+/** A bus at 30 km/h on average, for minutes from a distance when its route says nothing. */
 const BUS_MPS = 30_000 / 3600;
 
 /**
@@ -126,13 +129,11 @@ export function connectionState(c: Connection, nowSec: number, live: ConnectionL
   const due = c.time ? minutes(c.time) * 60 : null;
   if (live) {
     if (live.motion === "at-stop") return { kind: "here" };
-    // A bus driving away long before its time is another trip of the line, not ours gone early.
-    if (live.motion === "leaving") return due !== null && due + (live.delaySec ?? 0) - nowSec > 10 * 60 ? { kind: "seen", metres: live.metres } : { kind: "gone" };
+    if (live.motion === "arrived") return { kind: "arrived" };
+    if (live.motion === "leaving") return { kind: "gone" };
     if (live.motion === "approaching") {
-      const byTimetable = due !== null ? due + (live.delaySec ?? 0) - nowSec : -1;
-      const byRoad = live.metres / BUS_MPS;
-      // The timetable (with the feed's delay) is the better guess, unless it says the bus is already late.
-      const sec = byTimetable > 0 ? byTimetable : byRoad;
+      const byRoute = live.etaSec !== undefined ? live.etaSec - nowSec : -1;
+      const sec = byRoute > 0 ? byRoute : live.metres / BUS_MPS;
       return { kind: "coming", minutes: Math.max(1, Math.round(sec / 60)) };
     }
     return { kind: "seen", metres: live.metres };
@@ -179,6 +180,10 @@ export function connectionVerdict(c: Connection, state: ConnectionState): Connec
         : role === "unknown"
           ? { tone: "wait", label: `${Bus} est à l'arrêt : échangez les voyageurs`, sentence: `${Bus} est à l'arrêt : échangez les voyageurs avant de partir.` }
           : { tone: "wait", label: `${Bus} est à l'arrêt : prends ses voyageurs`, sentence: `${Bus} est à l'arrêt : prends ses voyageurs avant de partir.` };
+    case "arrived":
+      return role === "other"
+        ? { tone: "info", label: `${Bus} est arrivée`, sentence: `${Bus} est arrivée à l'arrêt.` }
+        : { tone: "go", label: `${Bus} est arrivée : prends ses voyageurs`, sentence: `${Bus} est arrivée : prends ses voyageurs et tu peux y aller.` };
     case "coming":
       return role === "other"
         ? { tone: "info", label: `${Bus} arrive ${inMinutes(state.minutes, false)}`, sentence: `${Bus} arrive ${inMinutes(state.minutes, true)}, elle prendra tes voyageurs.` }

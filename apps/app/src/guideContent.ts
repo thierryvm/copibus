@@ -133,6 +133,7 @@ const DRIVE: readonly GuideStep[] = [
     title: "Correspondances et déviations",
     lines: [
       "Quand une correspondance approche, Copibus dit qui attend qui et montre le bus du collègue quand le TEC donne sa position.",
+      "Copibus suit le voyage écrit sur ta feuille, jamais un autre bus de la même ligne. Sans position en direct, il te donne l'heure de la feuille et te dit de vérifier.",
       "Si le TEC annonce une déviation ou des travaux sur ta course, Ève te prévient. Dans la zone, suis les panneaux : elle se tait sur les virages et reprend après.",
     ],
   },

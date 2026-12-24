@@ -95,7 +95,9 @@ export const DAY_DATA_FILES: readonly string[] = ["/data/index.json", "/data/dut
  */
 export function linePackageUrls(index: unknown): string[] {
   if (!isRecord(index) || !Array.isArray(index.lines)) return [];
-  return index.lines.flatMap((line) =>
+  // The partners are the colleagues' lines, met at connections.
+  const partners: unknown[] = Array.isArray(index.partners) ? index.partners : [];
+  return [...(index.lines as unknown[]), ...partners].flatMap((line) =>
     isRecord(line) && typeof line.file === "string" && /^lines\/[\w.-]+\.json$/.test(line.file) ? [`/data/${line.file}`] : [],
   );
 }

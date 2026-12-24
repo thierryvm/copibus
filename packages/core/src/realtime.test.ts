@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { busMotion, connectionBusLabel, isoDurationSeconds, lineOfRoute, nearestBus, nearestBusLabel, nearestBusSentence, parseLinesQuery, parseVehicleMonitoring, type LiveFeed, type LiveVehicle } from "./realtime.ts";
+import { haversine } from "./geo.ts";
+import { busMotion, connectionBusLabel, isoDurationSeconds, lineOfRoute, parseLinesQuery, parseVehicleMonitoring, type LiveFeed, type LiveVehicle } from "./realtime.ts";
 
 const activity = (line: string, lat: number, lon: number, recorded: string, extra: Record<string, unknown> = {}) => ({
   RecordedAtTime: recorded,
@@ -52,19 +53,6 @@ describe("realtime", () => {
     expect(parseLinesQuery("727;drop")).toBeNull();
     expect(parseLinesQuery("1,2,3,4,5,6,7")).toBeNull();
   });
-
-  it("takes the nearest fresh bus of the line, never one of the same number far away", () => {
-    const f = parseVehicleMonitoring(doc);
-    const now = Date.parse("2026-12-13T16:00:00+01:00");
-    const b = nearestBus(f, "727", { lat: 50.48, lon: 5.69 }, now);
-    expect(b?.vehicle.route).toBe("gr_tec_L0727_24310");
-    expect(b && Math.round(b.metres / 100)).toBe(11);
-    expect(b?.ageSec).toBe(20);
-    expect(b && nearestBusLabel(b)).toBe("à 1,1 km, vu il y a 20 s");
-    expect(b && nearestBusSentence("727", b)).toBe("Le bus de la 727 est à 1,1 kilomètre.");
-    expect(nearestBus(f, "727", { lat: 50.48, lon: 5.69 }, now + 10 * 60_000)).toBeNull();
-    expect(nearestBus(f, "165", { lat: 50.48, lon: 5.69 }, now)).toBeNull();
-  });
 });
 
 describe("which way the colleague's bus goes", () => {
@@ -73,17 +61,10 @@ describe("which way the colleague's bus goes", () => {
   const now = Date.parse("2026-12-19T07:01:00+01:00");
   const feed = (vehicles: LiveVehicle[], at = "2026-12-19T07:00:30+01:00"): LiveFeed => ({ at, vehicles });
 
-  it("leaves out a bus heading where the connection comes from", () => {
-    const back = bus({ vehicle: "A", lat: 50.601, destination: "SPRIMONT Fond Leval" });
-    const ours = bus({ vehicle: "B", lat: 50.61, destination: "LIEGE Guillemins" });
-    expect(nearestBus(feed([back, ours]), "65", stop, now, { from: "Sprimont Fond Leval" })?.vehicle.vehicle).toBe("B");
-    expect(nearestBus(feed([back, ours]), "65", stop, now)?.vehicle.vehicle).toBe("A");
-  });
-
   const found = (f: LiveFeed) => {
-    const b = nearestBus(f, "65", stop, now);
-    if (!b) throw new Error("no bus");
-    return b;
+    const v = f.vehicles[0];
+    if (!v) throw new Error("no bus");
+    return { vehicle: v, metres: haversine([stop.lat, stop.lon], [v.lat, v.lon]), ageSec: Math.round((now - Date.parse(v.recordedAt)) / 1000) };
   };
 
   it("sees a bus come, stand, or drive away", () => {

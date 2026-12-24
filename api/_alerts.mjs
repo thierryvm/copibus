@@ -344,8 +344,39 @@ var COFFEE_MIN_S = 10 * 60;
 var BREATHER_MIN_S = 5 * 60;
 var DEPARTURE_NUDGES_S = [5 * 60, 2 * 60];
 
+// ../core/src/guidance.ts
+var TURNAROUND = 100;
+var SIGNS = {
+  9: { icon: "slight-right", label: "L\xE9g\xE8rement \xE0 droite" },
+  10: { icon: "right", label: "\xC0 droite" },
+  11: { icon: "right", label: "Franchement \xE0 droite" },
+  13: { icon: "uturn", label: "Demi-tour" },
+  14: { icon: "left", label: "Franchement \xE0 gauche" },
+  15: { icon: "left", label: "\xC0 gauche" },
+  16: { icon: "slight-left", label: "L\xE9g\xE8rement \xE0 gauche" },
+  18: { icon: "slight-right", label: "Bretelle \xE0 droite" },
+  19: { icon: "slight-left", label: "Bretelle \xE0 gauche" },
+  20: { icon: "slight-right", label: "Sortie \xE0 droite" },
+  21: { icon: "slight-left", label: "Sortie \xE0 gauche" },
+  23: { icon: "slight-right", label: "Garde la droite" },
+  24: { icon: "slight-left", label: "Garde la gauche" },
+  [TURNAROUND]: { icon: "uturn", label: "Demi-tour" }
+};
+
+// ../core/src/pauseForecast.ts
+var FORECAST_S = 4 * 60;
+
 // ../core/src/connections.ts
 var BUS_MPS = 3e4 / 3600;
+
+// ../core/src/connectionBus.ts
+var CONNECTION_ROUTES = Object.freeze({
+  ...DEPOT_ROUTES,
+  "165": "gr:tec:L0165-23090",
+  "727": "gr:tec:L0727-23616"
+});
+var SPLIT_TRIPS = Object.freeze({ "727-12": "727-121" });
+var ENDED_WITHIN_S = 15 * 60;
 
 // ../core/src/alerts.ts
 var EFFECTS = {
@@ -448,25 +479,6 @@ function parseRoutesQuery(q) {
   return ids;
 }
 var OLD_LINE_NOTICE_MS = 90 * 24 * 36e5;
-
-// ../core/src/guidance.ts
-var TURNAROUND = 100;
-var SIGNS = {
-  9: { icon: "slight-right", label: "L\xE9g\xE8rement \xE0 droite" },
-  10: { icon: "right", label: "\xC0 droite" },
-  11: { icon: "right", label: "Franchement \xE0 droite" },
-  13: { icon: "uturn", label: "Demi-tour" },
-  14: { icon: "left", label: "Franchement \xE0 gauche" },
-  15: { icon: "left", label: "\xC0 gauche" },
-  16: { icon: "slight-left", label: "L\xE9g\xE8rement \xE0 gauche" },
-  18: { icon: "slight-right", label: "Bretelle \xE0 droite" },
-  19: { icon: "slight-left", label: "Bretelle \xE0 gauche" },
-  20: { icon: "slight-right", label: "Sortie \xE0 droite" },
-  21: { icon: "slight-left", label: "Sortie \xE0 gauche" },
-  23: { icon: "slight-right", label: "Garde la droite" },
-  24: { icon: "slight-left", label: "Garde la gauche" },
-  [TURNAROUND]: { icon: "uturn", label: "Demi-tour" }
-};
 
 // ../core/src/turnaround.ts
 var TURNAROUND_SPOTS = Object.freeze({

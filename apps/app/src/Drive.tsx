@@ -33,9 +33,9 @@ import {
   connectionRoleLabel,
   connectionState,
   connectionVerdict,
-  busMotion,
   connectionBusLabel,
-  nearestBus,
+  partnerBus,
+  partnerTrip,
   formatClock,
   headingAlong,
   nextStopIndex,
@@ -99,7 +99,7 @@ import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
-import { useLiveBuses } from "./live.ts";
+import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { useRoads } from "./roads.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
@@ -645,13 +645,23 @@ export default function Drive({
       : [];
   // Where the colleague's bus is, for today's real drive only (another day, or a
   // simulation running on its own clock, has no live bus to compare with).
-  const live = useLiveBuses(otherDay || sim ? [] : nearConnections.map((n) => n.c.line));
+  const liveLines = otherDay || sim ? [] : nearConnections.map((n) => n.c.line);
+  const live = useLiveBuses(liveLines);
+  const partnerLines = usePartnerLines(otherDay || sim ? [] : legs.flatMap((l) => l.connections?.map((c) => c.line) ?? []));
+  // The very trip the sheet names, never "a bus of the line": the next one may be a quarter of an hour behind.
+  const nearKey = nearConnections.map((n) => n.key).join("|");
+  const partners = useMemo(
+    () => new Map(partnerLines ? nearConnections.map((n) => [n.key, partnerTrip(partnerLines, n.c, ymd, n.where)] as const) : []),
+    // nearKey says whether the list changed; the list itself is rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [partnerLines, nearKey, ymd],
+  );
   // Do I wait or do I go: from the colleague's live bus and which way it moves, else from the sheet's time.
   const verdictOf = (n: (typeof nearConnections)[number]) => {
-    const bus = live ? nearestBus(live.now, n.c.line, n.where, nowMs, { from: n.c.from, toward: n.c.toward }) : null;
-    const motion = bus ? busMotion(bus, n.where, live?.before ?? null) : null;
-    const state = connectionState(n.c, nowSec, bus && motion ? { metres: bus.metres, motion, delaySec: bus.vehicle.delaySec } : null);
-    return { state, verdict: connectionVerdict(n.c, state), bus, motion };
+    const partner = partners.get(n.key);
+    const bus = live && partner ? partnerBus(live, partner, nowMs, nowSec) : null;
+    const state = connectionState(n.c, nowSec, bus);
+    return { state, verdict: connectionVerdict(n.c, state), bus };
   };
   const nextDistance = nextIdx !== null && nextIdx > 0 ? distanceToStop(alongs, nextIdx, along) : null;
   // Opened before the day's first departure (possibly the day before): say so
@@ -1100,7 +1110,7 @@ export default function Drive({
       const said = `${sim ? "sim" : "road"}:${n.key}`;
       const first = connectionsSeenRef.current.get(said) ?? nowMs;
       connectionsSeenRef.current.set(said, first);
-      if (!sim && live === null && nowMs - first < LIVE_WAIT_MS) continue;
+      if (!sim && (live === null || partnerLines === null) && nowMs - first < LIVE_WAIT_MS) continue;
       const { state, verdict } = verdictOf(n);
       if (!connectionsSaidRef.current.has(said)) {
         if (say(`${connectionSentence(n.c)} ${verdict.sentence}`)) {
@@ -1111,11 +1121,13 @@ export default function Drive({
       }
       const news = `${said}:${state.kind}`;
       if (state.kind === "seen" || connectionsSaidRef.current.has(news)) continue;
+      // "At the stop, take its passengers" was said: that its trip has ended there is no news.
+      if (state.kind === "arrived" && connectionsSaidRef.current.has(`${said}:here`)) continue;
       if (say(verdict.sentence)) connectionsSaidRef.current.add(news);
     }
     // The keys say whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nearConnections.map((n) => n.key).join("|"), offLine, otherDay, muted, along === null, sim !== null, nowMs]);
+  }, [nearKey, offLine, otherDay, muted, along === null, sim !== null, nowMs]);
 
   // Map: created once per style (day or night); its sources follow the step and the bus.
   const mapBox = useRef<HTMLDivElement>(null);
@@ -1793,12 +1805,12 @@ export default function Drive({
             </p>
             {forecast && <p className="drive-first">{forecast.label}</p>}
             {nearConnections.map((n) => {
-              const { verdict, bus, motion } = verdictOf(n);
+              const { verdict, bus } = verdictOf(n);
               const role = connectionRoleLabel(n.c);
               return (
                 <div key={n.key} className={`drive-connection drive-connection-${verdict.tone}`}>
                   <p className="drive-connection-verdict">{verdict.label}</p>
-                  {bus && motion && <p className="drive-connection-bus">{connectionBusLabel(n.c.line, bus, motion)}</p>}
+                  {bus && <p className="drive-connection-bus">{connectionBusLabel(n.c.line, bus, bus.motion)}</p>}
                   <p className="drive-connection-sheet">
                     Correspondance{role ? ` · ${role}` : ""} · {connectionLabel(n.c)}
                   </p>

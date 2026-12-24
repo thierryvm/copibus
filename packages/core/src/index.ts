@@ -115,22 +115,20 @@ export {
   connectionState,
   connectionVerdict,
 } from "./connections.ts";
+export { CONNECTION_ROUTES, partnerBus, partnerTrip, tripKey } from "./connectionBus.ts";
+export type { FeedHistory, PartnerBus, PartnerTrip } from "./connectionBus.ts";
 export type { ConnectionRole, ConnectionLive, ConnectionState, ConnectionVerdict } from "./connections.ts";
 export {
   parseVehicleMonitoring,
   parseLinesQuery,
   lineOfRoute,
   isoDurationSeconds,
-  nearestBus,
-  nearestBusLabel,
-  nearestBusSentence,
-  CONNECTION_RADIUS_M,
   AT_STOP_M,
   busMotion,
   fleetNumber,
   connectionBusLabel,
 } from "./realtime.ts";
-export type { LiveVehicle, LiveFeed, NearestBus, BusMotion, BusDirection } from "./realtime.ts";
+export type { LiveVehicle, LiveFeed, SeenBus, BusMotion } from "./realtime.ts";
 export {
   parseGtfsRtAlerts,
   alertRoutes,

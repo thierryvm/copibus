@@ -89,6 +89,8 @@ export interface NetworkIndex {
   readonly format: typeof LINE_PACKAGE_FORMAT;
   readonly source: Source;
   readonly lines: readonly NetworkIndexEntry[];
+  /** Lines only met at connections (the colleagues'): never offered to drive, never used for the day code. */
+  readonly partners?: readonly NetworkIndexEntry[];
 }
 
 const TRIP_COLUMNS = ["pattern", "profile", "start_s", "service", "headsign", "block_id", "trip_id", "short_name"];
@@ -210,10 +212,11 @@ const LINE_FILE = /^lines\/[A-Za-z0-9_.-]+\.json$/;
 export function parseNetworkIndex(json: unknown): NetworkIndex {
   if (!isObject(json)) fail("index is not an object");
   if (json.format !== LINE_PACKAGE_FORMAT) fail(`unknown format ${String(json.format)}`);
-  const { source, lines } = json;
+  const { source, lines, partners = [] } = json;
   checkSource(source);
   if (!Array.isArray(lines) || lines.length === 0) fail("index lines");
-  for (const l of lines) {
+  if (!Array.isArray(partners)) fail("index partners");
+  for (const l of [...(lines as unknown[]), ...(partners as unknown[])]) {
     if (!isObject(l) || typeof l.route_id !== "string") fail("index line");
     checkLabels(l, "index line");
     if (typeof l.file !== "string" || !LINE_FILE.test(l.file) || l.file.includes("..")) {

@@ -1,12 +1,14 @@
 """Build the app's line packages for TEC routes from GTFS.
 
 Usage (always with -I, the GTFS is downloaded data):
-    python -I tools/gtfs/build_network.py <gtfs_dir> <out_dir> <route_id> [<route_id> ...]
+    python -I tools/gtfs/build_network.py <gtfs_dir> <out_dir> <route_id> [<route_id> ...] [--partners <route_id> ...]
 
 Stdlib only. Derived from spikes/tec-line-package (ADR 0003). Writes, in
 <out_dir>:
   - lines/<route_id-sanitised>.json : one compact package per route;
   - index.json : the list of packages with their feed version and validity.
+Routes after --partners are only met at connections (the colleagues' lines):
+the index lists them apart, so the app never offers them as courses.
 Fails (exit code 1) when a pattern's stops cannot be placed in order along
 its shape or sit too far from it, so bad geometry never reaches the app.
 """
@@ -361,7 +363,12 @@ def main():
     if len(sys.argv) < 4:
         sys.exit(__doc__)
     gtfs, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
-    route_ids = list(dict.fromkeys(sys.argv[3:]))
+    args = sys.argv[3:]
+    split = args.index("--partners") if "--partners" in args else len(args)
+    partners = set(args[split + 1:]) - set(args[:split])
+    route_ids = list(dict.fromkeys(a for a in args if a != "--partners"))
+    if split == 0:
+        sys.exit(__doc__)
     lines_dir = out_dir / "lines"
     data = build(gtfs, route_ids)
     pkgs = [make_package(rid, *data) for rid in route_ids]
@@ -401,7 +408,9 @@ def main():
             "bytes_gzip9": len(gzip.compress(raw, 9)),
         }
     src = pkgs[0]["source"]
-    idx = {"format": FORMAT, "source": src, "lines": index}
+    idx = {"format": FORMAT, "source": src, "lines": [e for e in index if e["route_id"] not in partners]}
+    if partners:
+        idx["partners"] = [e for e in index if e["route_id"] in partners]
     (out_dir / "index.json").write_text(
         json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=1))

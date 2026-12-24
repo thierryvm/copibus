@@ -64,18 +64,21 @@ describe("do I wait or do I go", () => {
     expect(v.sentence).toBe("Ta correspondance, la 65, est déjà passée : tu peux y aller.");
   });
 
-  it("tells how long to wait, from the timetable and the feed's delay", () => {
-    const s = connectionState(chenee, at("07:02"), { metres: 2500, motion: "approaching", delaySec: 120 });
+  it("tells how long to wait, from when it is expected at the stop", () => {
+    const s = connectionState(chenee, at("07:02"), { metres: 2500, motion: "approaching", etaSec: at("07:05") });
     expect(s).toEqual({ kind: "coming", minutes: 3 });
     expect(connectionVerdict(chenee, s)).toMatchObject({ tone: "wait", label: "Attends la 65 : elle arrive dans 3 min", sentence: "Attends la 65, elle arrive dans 3 minutes." });
   });
 
-  it("falls back on the distance when the bus is already late on its timetable", () => {
+  it("falls back on the distance when its route does not tell", () => {
     expect(connectionState(chenee, at("07:10"), { metres: 1000, motion: "approaching" })).toEqual({ kind: "coming", minutes: 2 });
   });
 
-  it("never calls a bus of the line driving away long before its time ours gone", () => {
-    expect(connectionState(chenee, at("06:40"), { metres: 900, motion: "leaving" })).toEqual({ kind: "seen", metres: 900 });
+  it("says when the bus has ended its trip at the stop", () => {
+    const s = connectionState(chenee, at("07:06"), { metres: 200, motion: "arrived" });
+    expect(s).toEqual({ kind: "arrived" });
+    expect(connectionVerdict(chenee, s)).toMatchObject({ tone: "go", sentence: "La 65 est arrivée : prends ses voyageurs et tu peux y aller." });
+    expect(connectionVerdict(hamoir, s)).toMatchObject({ tone: "info", sentence: "La 165 est arrivée à l'arrêt." });
   });
 
   it("says when the bus is at the stop", () => {

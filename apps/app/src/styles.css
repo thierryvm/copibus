@@ -341,7 +341,9 @@ h2, h3 { font-family: var(--font-display); }
 /* Driving mode: full screen, read at a glance, three big buttons. */
 .drive {
   position: fixed; inset: 0; z-index: 50;
-  display: grid; grid-template-rows: auto 1fr auto auto;
+  display: grid;
+  /* The panel may shrink (and scroll) so that the three buttons are never pushed off a short screen. */
+  grid-template-rows: auto 1fr minmax(0, auto) auto;
   /* minmax(0, 1fr): without it the implicit column grows to the widest child and the screen overflows. */
   grid-template-columns: minmax(0, 1fr);
   background: var(--bg);
@@ -389,7 +391,7 @@ h2, h3 { font-family: var(--font-display); }
 .gps-sim { color: var(--warn); }
 .gps-rough { color: var(--warn); font-weight: 700; }
 
-.drive-view { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; margin: 8px 12px 0; }
+.drive-view { min-width: 0; display: flex; flex-direction: column; gap: 8px; margin: 8px 12px 0; }
 /* The next turn: arrow and distance first, bright when it is there. */
 .turn {
   flex: none; padding: 12px 16px; border-radius: 24px;
@@ -455,11 +457,17 @@ h2, h3 { font-family: var(--font-display); }
   border-radius: 28px; background: rgb(12 20 34 / 0.86); border: 1px solid #1a2538;
   -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: end;
+  min-height: 0; overflow-y: auto;
 }
 .drive-next p { margin: 0; }
 .drive-label { grid-column: 1 / -1; font-size: 1.1rem; font-weight: 700; color: var(--sub); }
 .drive-stop { font-size: 1.85rem; font-weight: 800; line-height: 1.1; overflow-wrap: break-word; }
 .drive-time { font-size: 2.2rem; font-weight: 700; line-height: 1.05; text-align: right; color: var(--text); }
+/* Stopped before a departure: the time goes up beside the label, the stop name takes the whole width. */
+.drive-next.is-parked { column-gap: 8px; }
+.drive-next.is-parked .drive-label { grid-column: 1; align-self: center; font-size: 1.05rem; color: var(--text); }
+.drive-next.is-parked .drive-time { grid-column: 2; grid-row: 1; }
+.drive-next.is-parked .drive-stop { grid-column: 1 / -1; margin-top: 2px; }
 .drive-first { grid-column: 1 / -1; margin-top: 6px !important; font-size: 1.15rem; font-weight: 600; color: var(--sub); font-variant-numeric: tabular-nums; }
 /* Orange is kept for a bus off its time, with a clock icon so the colour is never the only sign. */
 .drive-time.is-off { color: var(--warn); }
@@ -479,7 +487,11 @@ h2, h3 { font-family: var(--font-display); }
 .drive-eve-face .eve-sign > * { animation-iteration-count: 3; }
 .drive-eve-face { transition: border-color 0.4s, box-shadow 0.4s; }
 .drive-eve-face.s-alerte { border-color: var(--warn); box-shadow: 0 0 14px color-mix(in srgb, var(--warn) 45%, transparent); }
-.drive-eve-line { margin: 0; font-size: 1rem; line-height: 1.3; color: var(--sub); overflow-wrap: anywhere; }
+.drive-eve-line { margin: 0; font-size: 1.2rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+/* A long briefing runs under Ève's face, on the whole width: every warning stays readable and the map keeps its place. */
+.drive-eve.is-long { display: block; }
+.drive-eve.is-long .drive-eve-face { float: left; width: 48px; height: 48px; margin: 0 12px 4px 0; }
+.drive-eve.is-long .drive-eve-line { font-size: 1rem; }
 .drive-eve-line strong { color: var(--accent); }
 
 .drive-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; }
@@ -552,7 +564,7 @@ h2, h3 { font-family: var(--font-display); }
   .drive-gps .clock { font-size: 1.6rem; }
   .drive-eve { margin-top: 8px; padding-top: 8px; gap: 10px; }
   .drive-eve-face { width: 44px; height: 44px; }
-  .drive-eve-line { font-size: 0.95rem; }
+  .drive-eve-line { font-size: 1.1rem; }
   .drive-view { margin: 6px 8px 0; gap: 6px; }
   .turn { padding: 6px 12px; column-gap: 12px; border-radius: 20px; }
   .turn-ico { width: 56px; height: 56px; }
@@ -604,13 +616,13 @@ h2, h3 { font-family: var(--font-display); }
   .drive-dest { font-size: 1rem; }
   .drive-gps .clock { font-size: 1.05rem; }
   .drive-next { grid-column: 2; grid-row: 2; align-self: start; margin: 6px 6px 0; padding: 8px 12px; border-radius: 20px; overflow: auto; max-height: 100%; }
-  .drive-label { font-size: 0.875rem; }
+  .drive-label, .drive-next.is-parked .drive-label { font-size: 0.875rem; }
   .drive-stop { font-size: 1.5rem; }
   .drive-time { font-size: 1.6rem; }
   .drive-dist { font-size: 1.25rem; }
   .drive-eve { margin-top: 6px; padding-top: 6px; gap: 8px; }
   .drive-eve-face { width: 40px; height: 40px; }
-  .drive-eve-line { font-size: 0.9rem; }
+  .drive-eve-line { font-size: 1rem; }
   .drive-actions { grid-column: 2; grid-row: 3; gap: 6px; padding: 6px; }
   .drive-btn { min-height: 56px; font-size: 0.95rem; }
   .drive-simbtn { min-height: 44px; font-size: 0.95rem; }

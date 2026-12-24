@@ -88,7 +88,7 @@ import {
 } from "@copibus/core";
 import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
-import { shortDestination, stepBrief } from "./driveBrief.ts";
+import { pauseSentence, restLine, shortDestination, stepBrief, turnaroundBriefing } from "./driveBrief.ts";
 import { quaiChange, quaiRun, trackQuai, type QuaiRun, type QuaiTrack } from "./quaiChange.ts";
 import { SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
@@ -116,6 +116,8 @@ setWorkerUrl(workerUrl);
 const ROLLING_MS = 1.5;
 /** Standing still this long, the bus is at rest: longer than most stops and lights. */
 const REST_MS = 12_000;
+/** Past this many characters (the school run's warnings), Ève's line takes the whole width, or it pushes the buttons off the screen. */
+const LONG_LINE = 140;
 
 /** A strong blue with a white edge stands out on both backgrounds. */
 const ROUTE_COLOR = "#1660ff";
@@ -233,12 +235,12 @@ type GpsState = "waiting" | "ok" | "denied" | "unavailable";
 const dayLabel = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 const ymdDate = (ymd: string) => new Date(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8));
 
-/** "dans 25 min", "dans 2 h 05", or the day when it is not today. */
+/** "dans 25 min", "dans 2 h 05" (never split over two lines), or the day when it is not today. */
 function untilLabel(seconds: number, ymd: string, todayYmd: string): string {
   if (ymd !== todayYmd) return dayLabel.format(ymdDate(ymd));
   const min = Math.max(0, Math.round(seconds / 60));
-  if (min < 60) return `dans ${min} min`;
-  return `dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+  if (min < 60) return `dans\u00a0${min}\u00a0min`;
+  return `dans\u00a0${Math.floor(min / 60)}\u00a0h\u00a0${String(min % 60).padStart(2, "0")}`;
 }
 
 const localYmd = (ms: number) => {
@@ -332,16 +334,6 @@ function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnMan
   return withTurnarounds(base, leg.turnarounds, displayStopName);
 }
 
-/** " Attention, 3 demi-tours sur ce parcours : après …, après … et après …." or "". */
-function turnaroundBriefing(turnarounds: readonly Turnaround[] | undefined): string {
-  if (!turnarounds?.length) return "";
-  const places = turnarounds.map((t) => (t.after ? `après ${displayStopName(t.after)}` : null)).filter((p): p is string => p !== null);
-  const count = turnarounds.length === 1 ? "un demi-tour" : `${turnarounds.length} demi-tours`;
-  if (places.length === 0) return ` Attention, ${count} sur ce parcours.`;
-  const list = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} et ${places[places.length - 1]}`;
-  return ` Attention, ${count} sur ce parcours : ${list}.`;
-}
-
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
 function useManeuvers(): ReadonlyMap<string, readonly TurnManeuver[]> {
   const [map, setMap] = useState<ReadonlyMap<string, readonly TurnManeuver[]>>(new Map());
@@ -415,7 +407,7 @@ interface Feature {
   properties: Record<string, string | number | boolean>;
   geometry: Geometry;
 }
-/** What Ève says when a step begins; also shown under the next stop and repeated on demand. */
+/** What Ève says when a step begins, repeated on demand; on screen, `restLine` keeps the short form. */
 /**
  * `liveNowSec`: the clock, only once the bus is confirmed at the terminus (GPS
  * or simulation); then the pause is the time really left. Without it, Ève
@@ -443,7 +435,7 @@ function stepSentence(step: DriveStep<DriveLeg>, next?: DriveStep<DriveLeg>, liv
     const quai = quaiChange(step);
     // At the terminus, how long until the next departure: from the clock once the
     // arrival is confirmed (a late arrival leaves less), otherwise as planned.
-    const rest = pauseSaid ? "" : waiting && liveNowSec !== undefined ? ` ${pauseLeft(step.to.departure - liveNowSec)}` : ` ${(liveNowSec !== undefined ? layover(step.to.departure - liveNowSec) : layover(step.to.departure - step.start, true)).sentence}`;
+    const rest = pauseSaid ? "" : ` ${pauseSentence(step, liveNowSec, waiting)}`;
     if (quai) return `Dépose au quai ${quai.from}, puis va au quai ${quai.to}. Départ à ${spokenClock(step.to.departure)}.${rest}`;
     return step.empty
       ? `Haut le pied, sans voyageurs, vers ${displayStopName(step.to.stop.name)}. Départ à ${spokenClock(step.to.departure)}.`
@@ -1547,6 +1539,11 @@ export default function Drive({
 
   if (!step) return null;
 
+  // Waiting for a departure (not a stop on the way): the stop name gets the whole width, the time moves up.
+  const parked = atRest && (before || step.kind !== "course" || nextIdx === 0);
+  const eveNow = liveLayover || waiting ? nowSec : undefined;
+  const eveLine = atRest ? (restLine(step, steps[idx + 1], { before, waiting, nowSec: eveNow }) ?? stepSentence(step, steps[idx + 1], eveNow, false, waiting)) : "";
+
   // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
   const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
   const firstCourse = steps.find((s) => s.kind === "course");
@@ -1783,7 +1780,7 @@ export default function Drive({
       </div>
       </div>
 
-      <section className="drive-next" aria-live="polite">
+      <section className={`drive-next${parked ? " is-parked" : ""}`} aria-live="polite">
         {before && firstStart !== undefined ? (
           <>
             <p className="drive-label">{step.kind === "course" ? "Premier départ" : "Prise de service"} · {untilLabel(firstStart - nowSec, ymd, localYmd(nowMs))}</p>
@@ -1853,7 +1850,7 @@ export default function Drive({
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
-        {atRest && <div className="drive-eve">
+        {atRest && <div className={`drive-eve${eveLine.length > LONG_LINE ? " is-long" : ""}`}>
           {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
           <EveAvatar
             className="drive-eve-face"
@@ -1867,7 +1864,7 @@ export default function Drive({
               step: before ? "before" : step.kind,
             })}
           />
-          <p className="drive-eve-line"><strong>Ève :</strong> « {stepSentence(step, steps[idx + 1], liveLayover || waiting ? nowSec : undefined, false, waiting)} »</p>
+          <p className="drive-eve-line"><strong>Ève :</strong> {`«\u00a0${eveLine}\u00a0»`}</p>
         </div>}
       </section>
 

@@ -76,6 +76,18 @@ describe("the connection's own bus", () => {
     expect(verdict("06:49", feed("06:48:50", other)).state).toEqual({ kind: "due", minutes: 1 });
   });
 
+  it("keeps a bus that drove off after its last stop as arrived once it leaves the feed", () => {
+    // Off its route, half a kilometre away, a minute after the end of its trip.
+    const off = { ...bus(ours, ours.at, "06:51"), lat: where.lat + 0.0045, lon: where.lon - 0.004 };
+    expect(verdict("06:52", feed("06:51:50", bus(next, 3, "06:51:50")), new Map([[tripKey(ours.id), off]])).state).toEqual({ kind: "arrived" });
+  });
+
+  it("keeps a bus seen past the stop as gone once it leaves the feed", () => {
+    const last = new Map([[tripKey(next.id), bus(next, next.stops.length - 5, "07:50")]]);
+    const seen = partnerBus({ now: feed("07:55"), before: null, last }, next, ms("07:55"), at("07:55"));
+    expect(seen?.motion).toBe("leaving");
+  });
+
   it("takes a bus lost far from the stop, or long ago, for nothing", () => {
     const far = new Map([[tripKey(ours.id), bus(ours, 2, "06:49")]]);
     expect(verdict("06:52", feed("06:51:50"), far).state.kind).toBe("unsure");

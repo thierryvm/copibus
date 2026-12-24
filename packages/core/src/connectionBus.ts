@@ -36,8 +36,8 @@ const ON_ROUTE_M = 80;
 const MAX_AGE_S = 300;
 /** A bus last seen this close to the end of its trip, then gone from the feed, has ended it. */
 const ENDED_WITHIN_M = 1_000;
-/** ... and this long ago at most. */
-const ENDED_WITHIN_S = 15 * 60;
+/** How long the last sight of a bus gone from the feed still counts. */
+const LAST_SEEN_S = 15 * 60;
 
 /** The other bus's trip on the service day, and the stop of it where the buses meet. */
 export interface PartnerTrip {
@@ -199,13 +199,18 @@ export function partnerBus(feeds: FeedHistory, p: PartnerTrip, nowMs: number, no
     const bus = seen(live);
     if (bus.ageSec <= MAX_AGE_S) return locate(bus);
   }
-  // A bus that ends its trip here leaves the feed on arriving: that is no unknown.
+  // Gone from the feed (or its position is old): what was last seen of it still counts.
   const last = feeds.last?.get(key);
-  if (last && p.at === p.stops.length - 1) {
-    const bus = seen(last);
-    const then = locate(bus);
-    const there = then.motion === "at-stop" || (then.etaSec !== undefined && then.etaSec <= nowSec);
-    if (there && bus.metres <= ENDED_WITHIN_M && bus.ageSec <= ENDED_WITHIN_S) return { ...bus, motion: "arrived" };
-  }
+  if (!last) return null;
+  const bus = seen(last);
+  if (bus.ageSec > LAST_SEEN_S) return null;
+  const then = locate(bus);
+  // Seen driving on after the stop: it has passed, and nothing changes that.
+  if (then.motion === "leaving") return then;
+  // A bus that ends its trip here leaves the feed on arriving, or as it drives off empty.
+  const endsHere = p.stops.slice(p.at).every((s) => haversine([stop.lat, stop.lon], [s.stop.lat, s.stop.lon]) <= SAME_PLACE_M);
+  const due = p.stops[p.at]?.arrival ?? Infinity;
+  const there = then.motion === "at-stop" || (then.etaSec !== undefined ? then.etaSec <= nowSec : nowSec - bus.ageSec >= due);
+  if (endsHere && there && bus.metres <= ENDED_WITHIN_M) return { ...bus, motion: "arrived" };
   return null;
 }

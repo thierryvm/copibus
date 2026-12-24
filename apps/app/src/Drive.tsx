@@ -1121,6 +1121,8 @@ export default function Drive({
       }
       const news = `${said}:${state.kind}`;
       if (state.kind === "seen" || connectionsSaidRef.current.has(news)) continue;
+      // Once it has passed or ended its trip there, nothing more to say: Ève never goes back on it.
+      if (connectionsSaidRef.current.has(`${said}:gone`) || connectionsSaidRef.current.has(`${said}:arrived`)) continue;
       // "At the stop, take its passengers" was said: that its trip has ended there is no news.
       if (state.kind === "arrived" && connectionsSaidRef.current.has(`${said}:here`)) continue;
       if (say(verdict.sentence)) connectionsSaidRef.current.add(news);

@@ -90,7 +90,7 @@ import { useConfirm } from "./Confirm.tsx";
 import { BLIND_HOLD_MS, backToGuidance, placeOnLine, regainsCourse } from "./drivePeek.ts";
 import { pauseSentence, restLine, shortDestination, stepBrief, turnaroundBriefing } from "./driveBrief.ts";
 import { quaiChange, quaiRun, trackQuai, type QuaiRun, type QuaiTrack } from "./quaiChange.ts";
-import { SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type Standing } from "./driveChain.ts";
+import { arrivedAt, followedStep, movesOn, pullsIn, standing, type Standing } from "./driveChain.ts";
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
@@ -496,6 +496,7 @@ export default function Drive({
   const maneuvers = useManeuvers();
   const roads = useRoads();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
+  const turnsByLeg = useMemo(() => new Map(legs.map((l) => [l, legTurns(l, maneuvers)])), [legs, maneuvers]);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [sim, setSim] = useState<SimClock | null>(() =>
@@ -558,10 +559,12 @@ export default function Drive({
   const held = !sim && goodFix !== null && (!blind || nowMs - goodFix.time <= BLIND_HOLD_MS) ? goodFix : null;
   const heldStep = held ? steps[held.step] : undefined;
   const heldAlongs = heldStep?.kind === "course" ? alongsByLeg.get(heldStep.leg) : undefined;
-  const heldEnd = heldAlongs?.at(-1);
-  // At the last stop, or parked a little before it: a late course is over, the pause or the next one begins.
-  const heldArrived = held !== null && heldAlongs !== undefined && arrivedAt(heldAlongs, held);
-  const late = held && !heldArrived ? { step: held.step, offM: held.off, remainingM: heldEnd !== undefined && held.along !== null ? heldEnd - held.along : null } : null;
+  const heldTurns = (heldStep?.kind === "course" ? turnsByLeg.get(heldStep.leg) : undefined) ?? [];
+  // A phone lying still may send no new position: the time since the last one counts as standing.
+  const heldFix = held && { ...held, stillMs: held.stillMs + Math.max(0, nowMs - held.time) };
+  // Stopped at the last stop, or parked a little before it: a late course is over, the pause or the next one begins.
+  const heldArrived = heldFix !== null && heldAlongs !== undefined && arrivedAt(heldAlongs, heldFix, heldTurns);
+  const late = held && !heldArrived ? { step: held.step, offM: held.off } : null;
   const timeIdx = activeStep(steps, nowSec, clockIdx, late !== null && late.step > doneIdx ? late : null);
   const idx = Math.min(manual ?? timeIdx, steps.length - 1);
   const step = steps[idx];
@@ -681,7 +684,7 @@ export default function Drive({
       ? pauseForecast(pauseNext.to.departure - (nowSec + toTerminus), delay, pauseNext.to.departure)
       : null;
   // Standing near the last stop, a light or the stop itself: early enough to tell the pause left.
-  const settled = held !== null && held.step === idx && !offLine && leg !== null && arrivedAt(alongs, held, SETTLED_MS);
+  const settled = heldFix !== null && heldFix.step === idx && !offLine && leg !== null && pullsIn(alongs, heldFix, heldTurns);
   // The finished course's delay stays on screen through the pause that follows it,
   // and a course counts as arrived only when the bus was seen at its terminus.
   const [lastCourse, setLastCourse] = useState<{ idx: number; punct: Punctuality | null; arrived: boolean } | null>(null);
@@ -1288,15 +1291,13 @@ export default function Drive({
   // or deadhead (bus-profile route), and where the bus is along that same line.
   // A turn whose side the bus's own line contradicts is left unsaid: silence beats "à droite" for a left.
   const turns = useMemo((): readonly TurnManeuver[] | undefined => {
-    if (step?.kind === "course") {
-      return legTurns(step.leg, maneuvers);
-    }
+    if (step?.kind === "course") return turnsByLeg.get(step.leg);
     if (step?.kind === "transfer") {
       const d = deadheads.get(`${step.from.stop.id}>${step.to.stop.id}`);
       return d ? dropContradictedTurns(d.line, d.maneuvers) : undefined;
     }
     return undefined;
-  }, [step, maneuvers, deadheads]);
+  }, [step, turnsByLeg, deadheads]);
   let turnAlong: number | null = null;
   if (leg) turnAlong = along;
   else if (deadhead && step?.kind === "transfer") {

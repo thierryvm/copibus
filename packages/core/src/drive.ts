@@ -249,22 +249,21 @@ export function stepAt<L extends DayLeg>(steps: readonly DriveStep<L>[], nowSec:
 
 /** How long a late course keeps the screen after its planned arrival. */
 export const HOLD_MAX_S = 30 * 60;
-/** Closer than this to the last stop, the course counts as arrived. */
+/** Closer than this to the last stop, the bus is pulling in: "Terminus" on screen, the course goes on until it stops. */
 export const ARRIVED_M = 30;
 
 /** The last GPS fix, as matched to the step it was projected on. */
 export interface HeldFix {
   readonly step: number;
-  /** Metres left to the course's last stop, or null when unknown. */
-  readonly remainingM: number | null;
   /** Metres from the course line, or null when unknown. */
   readonly offM: number | null;
 }
 
 /**
  * The step to show: the clock's, unless the bus is still driving an earlier
- * course (late running). A course is held while the last fix is on its line,
- * short of its last stop, and no more than HOLD_MAX_S past its planned end.
+ * course (late running). A course is held while the last fix is on its line and
+ * no more than HOLD_MAX_S past its planned end. The caller says when it is over
+ * (`last`: null), from how the bus stands at its terminus.
  */
 export function activeStep<L extends DayLeg>(
   steps: readonly DriveStep<L>[],
@@ -278,7 +277,6 @@ export function activeStep<L extends DayLeg>(
   if (held?.kind !== "course") return clockIdx;
   if (nowSec > held.end + HOLD_MAX_S) return clockIdx;
   if (last.offM === null || last.offM > offRouteM) return clockIdx;
-  if (last.remainingM === null || last.remainingM <= ARRIVED_M) return clockIdx;
   return last.step;
 }
 

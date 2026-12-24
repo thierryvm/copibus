@@ -212,23 +212,23 @@ describe("activeStep", () => {
   const late = end0 + 120;
   const clock = stepAt(steps, late);
 
-  it("keeps a late course while the bus is on its line short of the end", () => {
+  it("keeps a late course while the bus is on its line", () => {
     expect(clock).toBeGreaterThan(0);
-    expect(activeStep(steps, late, clock, { step: 0, remainingM: 800, offM: 20 })).toBe(0);
+    expect(activeStep(steps, late, clock, { step: 0, offM: 20 })).toBe(0);
   });
 
-  it("lets the clock win once the course is arrived, off its line, or far too late", () => {
-    expect(activeStep(steps, late, clock, { step: 0, remainingM: 10, offM: 20 })).toBe(clock);
-    expect(activeStep(steps, late, clock, { step: 0, remainingM: 800, offM: 400 })).toBe(clock);
-    expect(activeStep(steps, end0 + HOLD_MAX_S + 1, stepAt(steps, end0 + HOLD_MAX_S + 1), { step: 0, remainingM: 800, offM: 20 })).toBe(
+  it("lets the clock win once the course is over, off its line, or far too late", () => {
+    expect(activeStep(steps, late, clock, { step: 0, offM: null })).toBe(clock);
+    expect(activeStep(steps, late, clock, { step: 0, offM: 400 })).toBe(clock);
+    expect(activeStep(steps, end0 + HOLD_MAX_S + 1, stepAt(steps, end0 + HOLD_MAX_S + 1), { step: 0, offM: 20 })).toBe(
       stepAt(steps, end0 + HOLD_MAX_S + 1),
     );
     expect(activeStep(steps, late, clock, null)).toBe(clock);
   });
 
   it("never holds a transfer or a step ahead of the clock", () => {
-    expect(activeStep(steps, 7 * 3600 + 60, 2, { step: 1, remainingM: 800, offM: 20 })).toBe(2);
-    expect(activeStep(steps, late, clock, { step: clock, remainingM: 800, offM: 20 })).toBe(clock);
+    expect(activeStep(steps, 7 * 3600 + 60, 2, { step: 1, offM: 20 })).toBe(2);
+    expect(activeStep(steps, late, clock, { step: clock, offM: 20 })).toBe(clock);
   });
 });
 

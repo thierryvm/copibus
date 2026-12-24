@@ -123,6 +123,7 @@ const DRIVE: readonly GuideStep[] = [
     title: "Au terminus : la pause et la course suivante",
     lines: [
       "Dans les dernières minutes, l'écran affiche la pause qu'il te restera, avance ou retard compris. Ève la dit tout près du terminus, dans les 600 derniers mètres et hors des virages, puis la confirme quand le bus est arrêté.",
+      "Le tracé et les virages restent affichés jusqu'à l'arrêt du bus, même en retard. L'écran passe à la pause environ 5 secondes après l'arrêt au poteau, ou 30 secondes si tu te gares juste avant.",
       "À l'arrêt, l'heure du départ et ton arrêt sont en grand. Ève n'écrit que ce qui manque : la course, la girouette, le changement de quai, les pièges. Sa voix, elle, dit tout.",
       "La course suivante arrive toute seule. Si l'écran ne bouge pas alors que tu es au terminus, touche « Suivant ».",
       "Touché trop tôt ? « Menu », puis « Revenir à l'étape en cours ».",

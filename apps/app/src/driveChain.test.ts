@@ -23,7 +23,7 @@ import shipped from "../public/data/duties.json";
 import shippedTurns from "../public/data/maneuvers.json";
 import { courseLeg } from "./courseLeg.ts";
 import { stepBrief } from "./driveBrief.ts";
-import { PARKED_MS, SETTLED_MS, arrivedAt, followedStep, movesOn, standing, type ChainFix } from "./driveChain.ts";
+import { PARKED_MS, QUEUE_MS, SETTLED_MS, arrivedAt, followedStep, movesOn, pullsIn, standing, type ChainFix } from "./driveChain.ts";
 
 /** Every shipped service, as the driving screen cuts it into steps. */
 const dir = join(__dirname, "../public/data/lines");
@@ -41,11 +41,14 @@ const services = versionsForDepot(parseDutyFile(shipped), "Banneux").flatMap((v)
   });
   return [{ id: v.id, steps: driveSteps(legs, { stop: BANNEUX_DEPOT, visits: depotVisits(v.entries, BANNEUX_DEPOT) }) }];
 });
+const turnsOf = (shippedTurns as { lines: Record<string, Record<string, { maneuvers: TurnManeuver[] }>> }).lines;
 const courses = services.flatMap(({ id, steps }) =>
   steps.flatMap((s, index) => {
     if (s.kind !== "course") return [];
     const alongs = stopsAlong(s.leg.line, s.leg.stops);
-    return [{ name: `${id} ${s.leg.course}`, steps, index, line: s.leg.line, alongs, end: alongs.at(-1) ?? 0 }];
+    const raw = s.leg.turns ? (turnsOf[s.leg.turns.routeId]?.[String(s.leg.turns.pattern)]?.maneuvers ?? []) : [];
+    const turns = dropContradictedTurns(s.leg.line, [...raw].sort((x, y) => x.along - y.along));
+    return [{ name: `${id} ${s.leg.course}`, steps, index, line: s.leg.line, alongs, end: alongs.at(-1) ?? 0, turns }];
   }),
 );
 const fixAt = (line: readonly LatLon[], along: number, stillMs: number): ChainFix => ({ pos: pointAlong(line, along) ?? [0, 0], along, off: 5, stillMs });
@@ -54,33 +57,61 @@ const LONG = 10 * 60_000;
 describe("arriving at the terminus", () => {
   it("has every shipped course", () => expect(courses.length).toBeGreaterThan(60));
 
+  const lastTurnAhead = (c: (typeof courses)[number], left: number) => c.turns.some((t) => t.along > c.end - left && t.along <= c.end);
+
   it("counts a bus parked 40 m before the last stop as arrived, on every course (Ninane, Place, 22/12)", () => {
+    expect(courses.some((c) => c.name === "203-NV0 65-23" && !lastTurnAhead(c, 40))).toBe(true);
     for (const c of courses) {
-      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, PARKED_MS)), c.name).toBe(true);
-      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 20, 0)), c.name).toBe(true);
+      const parked = (stillMs: number) => arrivedAt(c.alongs, fixAt(c.line, c.end - 40, stillMs), c.turns);
+      expect(parked(PARKED_MS), c.name).toBe(!lastTurnAhead(c, 40));
+      expect(parked(PARKED_MS - 1), c.name).toBe(false);
+      expect(parked(QUEUE_MS), c.name).toBe(true);
+    }
+  });
+
+  it("keeps the course to the very last metres, and ends it once the bus stops there (Aywaille Gare, 24/12)", () => {
+    for (const c of courses) {
+      for (const left of [30, 20, 10, 0]) {
+        expect(arrivedAt(c.alongs, fixAt(c.line, c.end - left, 0), c.turns), `${c.name}, ${left} m left`).toBe(false);
+        expect(arrivedAt(c.alongs, fixAt(c.line, c.end - left, SETTLED_MS), c.turns), `${c.name}, ${left} m left`).toBe(true);
+      }
+    }
+  });
+
+  it("does not take a light or a queue on the last bends for the terminus (Aywaille Gare, 24/12)", () => {
+    const aywaille = courses.find((c) => c.name === "202-NV0 64-11");
+    if (!aywaille) throw new Error("64-11 missing");
+    for (const left of [97, 90, 75, 62]) expect(arrivedAt(aywaille.alongs, fixAt(aywaille.line, aywaille.end - left, 60_000), aywaille.turns), `${left} m left`).toBe(false);
+    for (const c of courses) expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 90, QUEUE_MS - 1), c.turns), c.name).toBe(false);
+  });
+
+  it("ends the course of a bus that drives past its last stop without stopping", () => {
+    for (const c of courses) {
+      expect(arrivedAt(c.alongs, { ...fixAt(c.line, c.end, 0), off: 25 }, c.turns), c.name).toBe(true);
+      expect(arrivedAt(c.alongs, { ...fixAt(c.line, c.end - 20, 0), off: 25 }, c.turns), c.name).toBe(false);
     }
   });
 
   it("never ends a course that is still under way, however long the bus stands (12/12)", () => {
     for (const c of courses) {
-      // Rolling, or stopped a moment: still on its way.
-      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, PARKED_MS - 1)), c.name).toBe(false);
-      for (let left = 101; left < c.end; left += 50) expect(arrivedAt(c.alongs, fixAt(c.line, c.end - left, LONG)), `${c.name}, ${left} m left`).toBe(false);
+      for (let left = 101; left < c.end; left += 50) expect(arrivedAt(c.alongs, fixAt(c.line, c.end - left, LONG), c.turns), `${c.name}, ${left} m left`).toBe(false);
       // At every stop but the last, also where the line passes its own terminus.
-      for (const a of c.alongs.slice(0, -1)) expect(arrivedAt(c.alongs, fixAt(c.line, a, LONG)), c.name).toBe(false);
+      for (const a of c.alongs.slice(0, -1)) expect(arrivedAt(c.alongs, fixAt(c.line, a, LONG), c.turns), c.name).toBe(false);
     }
   });
 
-  it("tells the pause sooner than the screen moves on", () => {
+  it("tells the pause sooner than the screen moves on, but not before a last turn", () => {
     for (const c of courses) {
-      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, SETTLED_MS), SETTLED_MS), c.name).toBe(true);
-      expect(arrivedAt(c.alongs, fixAt(c.line, c.end - 40, SETTLED_MS - 1), SETTLED_MS), c.name).toBe(false);
+      const at = (stillMs: number) => pullsIn(c.alongs, fixAt(c.line, c.end - 40, stillMs), c.turns);
+      expect(at(SETTLED_MS), c.name).toBe(!lastTurnAhead(c, 40));
+      expect(at(SETTLED_MS - 1), c.name).toBe(false);
+      expect(pullsIn(c.alongs, fixAt(c.line, c.end - 90, LONG), c.turns), c.name).toBe(false);
     }
   });
 
   it("knows nothing off the line or without a place on it", () => {
-    expect(arrivedAt([0, 500, 1000], { pos: [50, 5], along: 990, off: 400, stillMs: LONG })).toBe(false);
-    expect(arrivedAt([0, 500, 1000], { pos: [50, 5], along: null, off: null, stillMs: LONG })).toBe(false);
+    expect(arrivedAt([0, 500, 1000], { pos: [50, 5], along: 990, off: 400, stillMs: LONG }, [])).toBe(false);
+    expect(arrivedAt([0, 500, 1000], { pos: [50, 5], along: null, off: null, stillMs: LONG }, [])).toBe(false);
   });
 });
 
@@ -132,16 +163,11 @@ describe("« Suivant »", () => {
 });
 
 describe("the pause told before the terminus", () => {
-  const turnsOf = (shippedTurns as { lines: Record<string, Record<string, { maneuvers: TurnManeuver[] }>> }).lines;
-
   const paused = courses.flatMap((c) => {
     const next = c.steps[c.index + 1];
     const step = c.steps[c.index];
     if (step?.kind !== "course" || next?.kind !== "transfer" || next.empty || next.role !== "between") return [];
-    const { leg } = step;
-    const raw = leg.turns ? (turnsOf[leg.turns.routeId]?.[String(leg.turns.pattern)]?.maneuvers ?? []) : [];
-    const turns = dropContradictedTurns(leg.line, [...raw].sort((x, y) => x.along - y.along));
-    return [{ ...c, stops: leg.stops, turns, at: pauseSaidAt(leg.stops, c.alongs, turns) ?? -1 }];
+    return [{ ...c, stops: step.leg.stops, at: pauseSaidAt(step.leg.stops, c.alongs, c.turns) ?? -1 }];
   });
 
   it("is told in the last 600 m, clear of turns, on every course with a pause", () => {
@@ -175,7 +201,7 @@ describe("« Revenir à l'étape en cours »", () => {
       const step = c.steps[c.index];
       if (step?.kind !== "course") throw new Error(c.name);
       const now = step.end + 240;
-      expect(followedStep(c.steps, now, { step: c.index, offM: 5, remainingM: 900 }), c.name).toBe(c.index);
+      expect(followedStep(c.steps, now, { step: c.index, offM: 5 }), c.name).toBe(c.index);
       expect(followedStep(c.steps, now, null), c.name).toBeGreaterThan(c.index);
     }
   });

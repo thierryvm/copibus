@@ -1,17 +1,27 @@
-import { ARRIVED_M, OFF_ROUTE_M, PASSED_STOP_M, activeStep, haversine, stepAt, type DayLeg, type DriveStep, type HeldFix, type LatLon } from "@copibus/core";
+import { ARRIVED_M, OFF_ROUTE_M, PASSED_STOP_M, activeStep, haversine, isAnnounced, stepAt, type DayLeg, type DriveStep, type HeldFix, type LatLon, type TurnManeuver } from "@copibus/core";
 
 /**
  * From one course to the next at the terminus. A bus often waits a few tens of metres before the
  * stop (Ninane, Place, 22/12: 40 m), so reaching the very stop cannot be the only sign that a
  * course is over; and "Suivant" touched there means "I am done", not "let me have a look".
+ *
+ * The other way round, being close is not being done: at Aywaille Gare the last 100 m go round the
+ * station square, and a late bus lost its line, its last turn and Ève there, while still rolling
+ * (24/12, 16:07). A course ends once the bus has stopped, never because it draws near.
  */
 
-/** Parked this close before the last stop, a late course is over... */
-export const PARKED_M = 100;
+/** Parked this close before the last stop with no turn left to make, a late course is over... */
+export const PARKED_M = 60;
 /** ...once the bus has stood still this long: longer than most lights. */
 export const PARKED_MS = 30_000;
-/** Standing this long there, Ève already tells the pause (the screen waits for PARKED_MS). */
+/** Further back, or before a last turn, it is more likely a light or a queue... */
+export const QUEUE_M = 100;
+/** ...so it takes this long to call it parked. */
+export const QUEUE_MS = 120_000;
+/** Standing this long at the last stop, the course is over; parked before it, Ève already tells the pause. */
 export const SETTLED_MS = 5_000;
+/** At the very end of the line and this far beyond it, the bus drove past its last stop. */
+const PASSED_END_M = 20;
 /** Within this distance of the end, "Suivant" ends the step under way. */
 export const DONE_M = 200;
 /** GPS noise allowed around a bus that stands still. */
@@ -48,10 +58,27 @@ function leftToTerminus(alongs: readonly number[], fix: ChainFix): number | null
   return end - fix.along;
 }
 
-/** The bus is at the end of its course: at the last stop, or parked just before it. */
-export function arrivedAt(alongs: readonly number[], fix: ChainFix, parkedMs: number = PARKED_MS): boolean {
+/** Parked where a bus waits before its last stop, with nothing left to guide. */
+function inWaitingPlace(left: number, fix: ChainFix, turns: readonly TurnManeuver[]): boolean {
+  const along = fix.along ?? 0;
+  return left <= PARKED_M && !turns.some((t) => isAnnounced(t) && t.along > along && t.along <= along + left);
+}
+
+/**
+ * The course is over: the bus has stopped at its last stop, drove past it, or is parked just before
+ * it. Until then the line, the turns and Ève stay, however late it is.
+ */
+export function arrivedAt(alongs: readonly number[], fix: ChainFix, turns: readonly TurnManeuver[]): boolean {
   const left = leftToTerminus(alongs, fix);
-  return left !== null && (left <= ARRIVED_M || (left <= PARKED_M && fix.stillMs >= parkedMs));
+  if (left === null) return false;
+  if (left <= ARRIVED_M) return fix.stillMs >= SETTLED_MS || (left <= 1 && (fix.off ?? 0) > PASSED_END_M);
+  return left <= QUEUE_M && fix.stillMs >= (inWaitingPlace(left, fix, turns) ? PARKED_MS : QUEUE_MS);
+}
+
+/** Early enough to tell the pause left: at the last stop, or standing a moment where buses wait before it. */
+export function pullsIn(alongs: readonly number[], fix: ChainFix, turns: readonly TurnManeuver[]): boolean {
+  const left = leftToTerminus(alongs, fix);
+  return left !== null && (left <= ARRIVED_M || (fix.stillMs >= SETTLED_MS && inWaitingPlace(left, fix, turns)));
 }
 
 /** A pause at the same place, or a stay at the depot: nothing is guided, the driver may move on at any time. */

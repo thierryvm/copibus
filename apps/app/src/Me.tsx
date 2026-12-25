@@ -30,6 +30,8 @@ import {
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 import { accountsEnabled } from "./authClient.ts";
 import { useBackupCare } from "./useBackupCare.ts";
+import { readLocalVault } from "./vault.ts";
+import { isEmptyVault } from "./vaultHistory.ts";
 import { useUpdateReady } from "./updateNotice.ts";
 import { useConfirm } from "./Confirm.tsx";
 import { UpdateCard } from "./UpdateCard.tsx";
@@ -476,6 +478,8 @@ export function Me() {
 
   const updateReady = useUpdateReady();
   const backupCare = useBackupCare();
+  const localVault = readLocalVault();
+  const vaultEmpty = localVault !== null && isEmptyVault(localVault);
   const section = useMeSection();
   const legal = (
     <div className="card me-card">
@@ -621,7 +625,11 @@ export function Me() {
         )}
         <a className="card me-link" href="#/vault">
           <span className="toggle-label">Mon coffre</span>
-          <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>
+          {vaultEmpty ? (
+            <span className="toggle-help warn-text">Vide : aucun code n'est gardé. Touche ici pour les ranger</span>
+          ) : (
+            <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>
+          )}
         </a>
       </nav>
       <h2 className="me-title">Réglages</h2>

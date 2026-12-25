@@ -3,11 +3,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PassField } from "./Vault.tsx";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient } from "./authClient.ts";
-import { backgroundSync, deleteBackupRow, exclusive, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
+import { backgroundSync, deleteBackupRow, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
+import { exclusive } from "./exclusive.ts";
 import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
 import { BACKUP_META_KEY, ok, readMeta, writeMeta, type VaultMatch } from "./backupSnapshot.ts";
-import { clearFailures, fetchAccountVault, planSync, pushAccountVault, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
+import { clearFailures, readLocalVault, recordFailure, waitBeforeTry, writeLocalVault } from "./vault.ts";
+import { fetchAccountVault, syncVault } from "./vaultSync.ts";
 import { WrongSecretError, unlockVault, unlockVaultWithRecovery, type VaultBlob } from "./vaultCrypto.ts";
 
 /** A weak network can leave a request hanging: past this, say so instead of waiting forever. */
@@ -112,9 +114,7 @@ export function BackupCard({ session }: { session: Session }) {
       } else {
         // The backup key is wrapped by the vault's key: the vault itself must be safe in the account first,
         // or a reinstalled phone would find a backup it can never open.
-        const plan = planSync(readLocalVault(), await fetchAccountVault(sb, userId));
-        if (plan.kind === "choose") throw new Error("two-vaults");
-        if (plan.kind === "push") await pushAccountVault(sb, userId, v.vault);
+        if ((await syncVault(sb, userId)).kind === "choose") throw new Error("two-vaults");
         const made = await newBackupKey(open.key);
         key = made.key;
         options = { rekey: { ...made, vaultId: v.vault.id }, restoring: true };

@@ -5,7 +5,8 @@ import { BACKUP_VERSION, newBackupKey, openBackupKey, openSnapshot, parseBackupB
 import { upgradeSnapshot } from "./backupDuties.ts";
 import { loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
 import { applyRemote, covers, gatherSnapshot, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta, type Snapshot, type VaultMatch } from "./backupSnapshot.ts";
-import { fetchAccountVault } from "./vault.ts";
+import { exclusive } from "./exclusive.ts";
+import { fetchAccountVault, syncVaultNow } from "./vaultSync.ts";
 import type { Sealed, VaultBlob } from "./vaultCrypto.ts";
 
 /** The account copy: one opaque row per driver (table `backups`). The server cannot open it. */
@@ -109,15 +110,6 @@ export function manualBackupMessage(res: Extract<SyncResult, { kind: "ok" }>, at
   return res.pushed ? `Sauvegardé à ${time}. La copie est sur ton compte.` : `Déjà à jour, vérifié à ${time}. Rien de nouveau à envoyer.`;
 }
 
-let last: Promise<unknown> = Promise.resolve();
-
-/** One backup task at a time: a round with the old key must not cross a change of key. */
-export function exclusive<T>(task: () => Promise<T>): Promise<T> {
-  const run = last.then(task, task);
-  last = run.catch(() => undefined);
-  return run;
-}
-
 /** Can the vault kept in the account open this backup? Decided on ids: nothing is decrypted. */
 export function matchVault(row: BackupRow, account: Pick<VaultBlob, "id"> | null): VaultMatch {
   if (!account) return "gone";
@@ -165,7 +157,7 @@ export function alignBackup(sb: SupabaseClient, userId: string, vault: Pick<Vaul
 let vaultChecked = false;
 let running: Promise<void> | null = null;
 
-/** Background round for a phone that already holds its key; silent on failure (Moi and the card show it). */
+/** Background round: the vault, then the backup for a phone that already holds its key; silent on failure (Moi and the card show it). */
 export function backgroundSync(): Promise<void> {
   running ??= exclusive(async () => {
     try {
@@ -174,6 +166,9 @@ export function backgroundSync(): Promise<void> {
       const { data } = await sb.auth.getSession();
       const userId = data.session?.user.id;
       if (!userId) return;
+      // The vault first, whether or not the backup is on: a code just typed must not wait for the vault's screen.
+      // On failure the next round tries again, and the vault's screen says where its copy stands.
+      await syncVaultNow(sb, userId).catch(() => undefined);
       const key = await loadBackupKey(userId);
       if (!key) return;
       const res = await syncBackup(sb, userId, key);

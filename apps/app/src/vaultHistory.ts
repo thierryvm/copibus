@@ -1,3 +1,4 @@
+import { MAX_BLOB_CHARS, joinAside, withAside } from "./vaultAside.ts";
 import type { Sealed, VaultBlob, VaultItem } from "./vaultCrypto.ts";
 
 /**
@@ -12,8 +13,6 @@ export interface VaultVersion {
 }
 
 export const MAX_VERSIONS = 8;
-/** The account refuses a vault above 64 KB: the oldest versions go first, well before that. */
-const MAX_BLOB_CHARS = 48_000;
 
 /** "[]" sealed: 2 bytes and the 16 of the AES-GCM tag, in base64. */
 const EMPTY_CT_CHARS = 24;
@@ -30,6 +29,7 @@ function withVersions(blob: VaultBlob, versions: readonly VaultVersion[]): Vault
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
     .filter((v) => !isEmptyVault(v) && !seen.has(v.data.ct) && seen.add(v.data.ct))
     .slice(0, MAX_VERSIONS);
+  // The oldest versions go first when the vault gets too big for the account.
   while (prev.length > 0 && JSON.stringify({ ...blob, prev }).length > MAX_BLOB_CHARS) prev.pop();
   return { ...blob, prev };
 }
@@ -56,15 +56,40 @@ export function forgetVersions(blob: VaultBlob, now = new Date()): VaultBlob {
  * something the winner never knew (saved on two phones), it joins the earlier versions.
  */
 export function reconcile(local: VaultBlob, remote: VaultBlob): VaultBlob {
-  const [win, lose] = remote.updatedAt > local.updatedAt ? [remote, local] : [local, remote];
+  const [newest, lose] = remote.updatedAt > local.updatedAt ? [remote, local] : [local, remote];
+  const win = joinAside(newest, lose);
   const known = win.data.ct === lose.data.ct || (win.prev ?? []).some((v) => v.data.ct === lose.data.ct);
   if (known || isEmptyVault(lose) || lose.updatedAt <= (win.forgotAt ?? "")) return win;
   return withVersions(win, [{ data: lose.data, at: lose.updatedAt }, ...(win.prev ?? [])]);
 }
 
+/**
+ * `keep` becomes the vault in use and `other`, a different vault, is set aside in it. Dated after both,
+ * so that no other copy takes the choice back.
+ */
+export function setAside(keep: VaultBlob, other: VaultBlob, now = new Date()): VaultBlob {
+  const holdsCodes = !isEmptyVault(other) || (other.prev ?? []).length > 0;
+  const vaults = [...(holdsCodes ? [other] : []), ...(other.aside ?? []), ...(keep.aside ?? [])];
+  const gone = [...(keep.gone ?? []), ...(other.gone ?? [])].filter((id) => id !== other.id && id !== keep.id);
+  const updatedAt = laterThan(keep.updatedAt > other.updatedAt ? keep : other, now);
+  const next = withAside({ ...keep, updatedAt }, vaults, gone);
+  return withVersions(next, next.prev ?? []);
+}
+
+/** Drops a vault kept aside, for good. */
+export function forgetAside(blob: VaultBlob, id: string, now = new Date()): VaultBlob {
+  return withAside({ ...blob, updatedAt: laterThan(blob, now) }, blob.aside ?? [], [...(blob.gone ?? []), id]);
+}
+
+/** Goes back to a vault kept aside; the one in use takes its place there. */
+export function swapAside(blob: VaultBlob, id: string, now = new Date()): VaultBlob | null {
+  const back = blob.aside?.find((v) => v.id === id);
+  return back ? setAside(back, blob, now) : null;
+}
+
 /** Same content, same date, same earlier versions (the account reorders the keys: no text comparison). */
 export function sameCopy(a: VaultBlob, b: VaultBlob): boolean {
-  const print = (v: VaultBlob) => [v.id, v.updatedAt, v.data.ct, v.pass.ct, v.recovery.ct, ...(v.prev ?? []).map((p) => p.data.ct)].join("|");
+  const print = (v: VaultBlob) => [v.id, v.updatedAt, v.data.ct, v.pass.ct, v.recovery.ct, ...(v.prev ?? []).map((p) => p.data.ct), "aside", ...(v.aside ?? []).map((a) => `${a.id}@${a.updatedAt}`), "gone", ...(v.gone ?? [])].join("|");
   return print(a) === print(b);
 }
 
@@ -91,6 +116,18 @@ export function lostItems(current: readonly VaultItem[], versions: readonly { at
 /** Puts one back: over its later value if the code is still there, else at the end. */
 export function putBack(items: readonly VaultItem[], lost: VaultItem): VaultItem[] {
   return items.some((i) => i.id === lost.id) ? items.map((i) => (i.id === lost.id ? lost : i)) : [...items, lost];
+}
+
+/** Adds the codes of another vault to these; the ones already there, same name and same code, are not doubled. */
+export function takeCodes(items: readonly VaultItem[], other: readonly VaultItem[], newId: () => string): VaultItem[] {
+  const out = [...items];
+  for (const item of other) {
+    if (out.some((i) => i.label === item.label && i.value === item.value)) continue;
+    const label = out.some((i) => i.label === item.label) ? `${item.label.slice(0, 30)} (ancien)` : item.label;
+    if (out.some((i) => i.label === label && i.value === item.value)) continue;
+    out.push({ ...item, label, id: out.some((i) => i.id === item.id) ? newId() : item.id });
+  }
+  return out;
 }
 
 /** Versions read from outside: the badly shaped ones are left out, the vault still opens. */

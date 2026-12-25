@@ -1,6 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { PassField } from "./Vault.tsx";
+import { PassField } from "./PassField.tsx";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient } from "./authClient.ts";
 import { backgroundSync, deleteBackupRow, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";

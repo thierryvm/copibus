@@ -4,6 +4,12 @@ import { parseVaultBlob, type VaultBlob } from "./vaultCrypto.ts";
 export const VAULT_KEY = "copibus.vault.v1";
 /** Sent to the page when the vault on this phone changed: the background copy may have brought a newer one. */
 export const VAULT_EVENT = "copibus:vault";
+/** Which writing of the vault is known to exist outside this phone: in the account, or in a file. */
+const COPIED_KEY = "copibus.vault.copied";
+/** Sent to the page when that changed. */
+export const VAULT_COPIED_EVENT = "copibus:vault-copied";
+/** The vault whose recovery code was shown but never confirmed as written down. */
+const RECOVERY_KEY = "copibus.vault.recovery";
 /** Failed unlocks in a row and when the last one happened: slows down a guesser holding the phone. */
 const FAIL_KEY = "copibus.vault.fails";
 
@@ -32,6 +38,46 @@ export function writeLocalVault(blob: VaultBlob | null): boolean {
     if (localStorage.getItem(VAULT_KEY) !== text) return false;
     if (typeof window !== "undefined") window.dispatchEvent(new Event(VAULT_EVENT));
     return true;
+  } catch {
+    return false;
+  }
+}
+
+const mark = (blob: VaultBlob) => `${blob.id}|${blob.updatedAt}`;
+
+/** Called once this very content is outside the phone; null when the account's copy is gone. */
+export function markCopied(blob: VaultBlob | null): void {
+  try {
+    if (blob) localStorage.setItem(COPIED_KEY, mark(blob));
+    else localStorage.removeItem(COPIED_KEY);
+  } catch {
+    // Not remembered: the reminder stays, which is the safe side.
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(VAULT_COPIED_EVENT));
+}
+
+/** True when nothing outside this phone holds the vault as it is now. */
+export function isUncopied(blob: VaultBlob): boolean {
+  try {
+    return localStorage.getItem(COPIED_KEY) !== mark(blob);
+  } catch {
+    return true;
+  }
+}
+
+/** Remembers that this vault's recovery code is on screen, until the driver has proven it is on paper. */
+export function setRecoveryPending(id: string | null): void {
+  try {
+    if (id) localStorage.setItem(RECOVERY_KEY, id);
+    else localStorage.removeItem(RECOVERY_KEY);
+  } catch {
+    // Only a reminder.
+  }
+}
+
+export function isRecoveryPending(id: string): boolean {
+  try {
+    return localStorage.getItem(RECOVERY_KEY) === id;
   } catch {
     return false;
   }

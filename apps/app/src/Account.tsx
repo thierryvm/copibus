@@ -6,7 +6,7 @@ import { noteSignedOut } from "./backup.ts";
 import { MAX_PASSWORD, STRENGTH_LABELS, checkPassword, pwnedCount } from "./password.ts";
 import { PRIVACY_VERSION } from "./Privacy.tsx";
 import { BackupCard } from "./Backup.tsx";
-import { readLocalVault, writeLocalVault } from "./vault.ts";
+import { markCopied, readLocalVault, writeLocalVault } from "./vault.ts";
 
 const DEPOTS = [
   { id: "Banneux", name: "Banneux" },
@@ -647,7 +647,8 @@ function download(name: string, text: string) {
 
 function DataCard({ session }: { session: Session }) {
   const [confirm, setConfirm] = useState("");
-  const [wipeLocal, setWipeLocal] = useState(true);
+  // Off by default: with the account gone, this phone holds the only copy of the codes.
+  const [wipeLocal, setWipeLocal] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -682,6 +683,7 @@ function DataCard({ session }: { session: Session }) {
       const sb = await getClient();
       const { error } = await sb.rpc("delete_my_account");
       if (error) throw error;
+      markCopied(null);
       if (wipeLocal) writeLocalVault(null);
       await sb.auth.signOut({ scope: "local" });
       noteSignedOut();

@@ -14,6 +14,7 @@ import { isAuthReturn } from "./authClient.ts";
 import { importPlanningFromUrl, todayForImport } from "./planning.ts";
 import { useBackupSync } from "./backup.ts";
 import { useBackupCare } from "./useBackupCare.ts";
+import { useVaultCare } from "./useVaultCare.ts";
 import { useUpdateReady } from "./updateNotice.ts";
 
 type Tab = "today" | "week" | "scan" | "me" | "lines" | "discover" | "course" | "gps" | "account" | "vault" | "privacy";
@@ -85,8 +86,9 @@ export function App() {
   useBackupSync();
   const updateReady = useUpdateReady();
   const backupCare = useBackupCare();
+  const vaultCare = useVaultCare();
   // Must match the « À faire » list at the top of Moi.
-  const notices = Number(updateReady) + Number(backupCare !== null);
+  const notices = Number(updateReady) + Number(backupCare !== null) + Number(vaultCare);
 
   useEffect(() => {
     const onHash = () => {

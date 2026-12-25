@@ -1,7 +1,7 @@
 import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
 import { readPresence, readVoiceChoice } from "./settings.ts";
-import { cloudPending, cloudSay, hushCloud, unlockCloudAudio } from "./cloudVoice.ts";
+import { cloudPending, cloudSay, hushCloud, prepareClip, unlockCloudAudio } from "./cloudVoice.ts";
 import { logVoiceCut, type CutCause } from "./voiceLog.ts";
 
 export type MascotState = EveMood;
@@ -208,6 +208,11 @@ function sayInCloud(text: string, tone: Tone, synth: SpeechSynthesis | undefined
     },
     now,
   );
+}
+
+/** Gets a line ready that Ève will most likely say soon, word for word the same. */
+export function prepareLine(text: string, tone: Tone = "info"): void {
+  prepareClip(naturalPhrasing(spokenText(text)), voiceSettings(tone).rate);
 }
 
 let phoneVoiceUnlocked = false;

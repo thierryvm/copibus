@@ -116,9 +116,39 @@ function remember(key: string, blob: Blob): void {
   }
 }
 
-async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<Blob | null> {
+/** A clip, or in a few words why there is none (for the journal of voice cuts). */
+type Clip = Blob | string;
+
+/** Clips on their way, so a line asked for ahead is not asked for twice. */
+const coming = new Map<string, Promise<Clip>>();
+
+function clipKey(text: string, nv: NaturalVoice, rate: number): string {
+  return nv.kind === "azure" ? `${nv.voice}|${readLoudness()}|${text}` : `${nv.voice.id}|${rate}|${readLoudness()}|${text}`;
+}
+
+function getClip(text: string, nv: NaturalVoice, rate: number): Promise<Clip> {
+  const key = clipKey(text, nv, rate);
+  const already = coming.get(key);
+  if (already) return already;
+  const clip = fetchClip(text, nv, rate, key).finally(() => coming.delete(key));
+  coming.set(key, clip);
+  return clip;
+}
+
+/**
+ * Asks for a line of the online voice ahead of time, so a dead spot at the
+ * moment it is due costs neither a blank nor a change of voice (two stops on
+ * 2026-12-23). A failure changes nothing: the line is asked for again when due.
+ */
+export function prepareClip(text: string, rate: number, now: number = Date.now()): void {
+  const voice = naturalVoice(readVoiceChoice().voice);
+  const said = text.trim();
+  if (voice?.kind !== "azure" || said === "" || said.length > CLOUD_MAX_TEXT || !canPlay(now)) return;
+  void getClip(said, voice, rate);
+}
+
+async function fetchClip(text: string, nv: NaturalVoice, rate: number, key: string): Promise<Clip> {
   const loudness = readLoudness();
-  const key = nv.kind === "azure" ? `${nv.voice}|${loudness}|${text}` : `${nv.voice.id}|${rate}|${loudness}|${text}`;
   const hit = cache.get(key);
   if (hit) {
     cache.delete(key);
@@ -127,7 +157,7 @@ async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<
   }
   if (nv.kind === "piper") {
     const raw = await piperClip(text, nv.voice, rate);
-    if (!raw) return null;
+    if (!raw) return "no clip from the phone";
     const clip = await boostClip(raw, loudness);
     remember(key, clip);
     return clip;
@@ -141,15 +171,15 @@ async function fetchClip(text: string, nv: NaturalVoice, rate: number): Promise<
       body: JSON.stringify({ text, voice: nv.voice }),
       signal: ctrl.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) return `server ${res.status}`;
     const blob = await res.blob();
-    if (blob.size === 0) return null;
+    if (blob.size === 0) return "empty clip";
     const clip = await boostClip(blob, loudness);
     remember(key, clip);
     return clip;
   } catch {
     // Network error or timeout: the caller's fallback speaks instead.
-    return null;
+    return ctrl.signal.aborted ? `no answer in ${FETCH_TIMEOUT_MS / 1000} s` : "no network";
   } finally {
     clearTimeout(timer);
   }
@@ -175,7 +205,7 @@ interface Item extends CloudLine {
   /** For the journal of voice cuts. */
   text: string;
   engine: string;
-  clip: Promise<Blob | null>;
+  clip: Promise<Clip>;
   /** Piper already spoke at the right speed: play as is. */
   paced: boolean;
 }
@@ -284,15 +314,15 @@ async function playNext(): Promise<void> {
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const blob = await Promise.race([
     item.clip,
-    new Promise<null>((resolve) => {
-      deadline = setTimeout(() => resolve(null), CLIP_DEADLINE_MS);
+    new Promise<string>((resolve) => {
+      deadline = setTimeout(() => resolve(`${CLIP_DEADLINE_MS / 1000} s`), CLIP_DEADLINE_MS);
     }),
   ]);
   clearTimeout(deadline);
   if (gen !== generation) return;
   if (dropStale(item)) return;
-  if (!blob) {
-    failOver(item, "clip-deadline", `${CLIP_DEADLINE_MS / 1000} s`);
+  if (typeof blob === "string") {
+    failOver(item, "clip-deadline", blob);
     return;
   }
   const el = element();
@@ -441,7 +471,7 @@ export function cloudSay(text: string, line: CloudLine, now: number = Date.now()
     warmPiper(voice.voice);
     return false;
   }
-  queue.push({ ...line, text: said, engine: voice.kind, clip: fetchClip(said, voice, line.rate), paced: voice.kind === "piper" });
+  queue.push({ ...line, text: said, engine: voice.kind, clip: getClip(said, voice, line.rate), paced: voice.kind === "piper" });
   if (!current) void playNext();
   return true;
 }
@@ -473,4 +503,5 @@ export function resetCloudVoice(): void {
   unlocked = false;
   restUntil = 0;
   cache.clear();
+  coming.clear();
 }

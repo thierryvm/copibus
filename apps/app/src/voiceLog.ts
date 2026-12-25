@@ -9,11 +9,14 @@
 export const VOICE_LOG_KEY = "copibus.voice.cuts";
 /** Oldest entries are dropped beyond this, so the journal stays small. */
 export const VOICE_LOG_MAX = 200;
-/** The last lines of the natural voice, cut or not: shows whether a line heard broken looked whole to the app. */
+/** The last lines of the natural voice (a whole service), cut or not: shows whether a line heard broken looked whole to the app. */
 export const VOICE_SAID_KEY = "copibus.voice.said";
-export const VOICE_SAID_MAX = 60;
-/** A line played this much longer or shorter than its clip was not heard as it should. */
-const UNEVEN_MS = 700;
+export const VOICE_SAID_MAX = 300;
+/**
+ * A line played this much longer or shorter than its clip was not heard as it
+ * should. Thierry's iPhone takes 0.3 to 0.5 s more on every line (2026-12-24).
+ */
+const UNEVEN_MS = 1_000;
 /** The text is cut here: stop names only, never a long message. */
 const TEXT_MAX = 200;
 

@@ -39,6 +39,7 @@ import {
   formatClock,
   headingAlong,
   nextStopIndex,
+  approachDistance,
   isApproaching,
   pointAlong,
   forwardNextStop,
@@ -98,7 +99,7 @@ import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { setVoiceContext } from "./voiceLog.ts";
-import { EveAvatar, hushEve, lastSpokeAt, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
+import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { useRoads } from "./roads.ts";
 import { useAlerts } from "./alerts.ts";
@@ -332,6 +333,14 @@ function legTurns(leg: DriveLeg, maneuvers: ReadonlyMap<string, readonly TurnMan
   const base = raw ? dropContradictedTurns(leg.line, raw) : undefined;
   if (!leg.turnarounds?.length) return base;
   return withTurnarounds(base, leg.turnarounds, displayStopName);
+}
+
+/** About half of what a bus drives between two GPS fixes: a stop is announced that much after its distance is reached. */
+const FIX_STEP_M = 7;
+
+/** « Prochain arrêt : …, dans 200 mètres. » One wording for the line fetched ahead and the line said. */
+function stopSentence(last: boolean, name: string, metres: number | null): string {
+  return `${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.`;
 }
 
 /** The courses' turns, keyed "routeId:pattern"; missing or unreadable, Ève keeps quiet about turns. */
@@ -1064,8 +1073,17 @@ export default function Drive({
     // already behind it when its turn comes: it is dropped. On the road never
     // (no check), a late announcement is still useful there.
     const stillAhead = sim !== null ? () => aheadRef.current === key : undefined;
-    if (say(`${last ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}${metres !== null && metres >= 100 ? `, dans ${spokenDistance(metres)}` : ""}.${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
+    if (say(`${stopSentence(last, nextStop.stop.name, metres)}${late}`, undefined, "info", stillAhead)) lastStopSaidRef.current = key;
   }, [approaching, idx, leg, nextStop, nextIdx, everyStop, nowMs, alongs, along, livePunct, nextInDetour, sim, forecastKey, forecast, inDetour]);
+
+  // The next stop's sentence is fetched as soon as the one before is passed: a dead
+  // spot when it is due then costs nothing. The distance is the one it will most
+  // likely be said at; with another one the sentence is simply fetched when due.
+  const ahead = sim === null && !muted && everyStop && !approaching && along !== null && leg !== null && nextIdx !== null && nextIdx > 0 && nextIdx < leg.stops.length - 1 ? leg.stops[nextIdx] : undefined;
+  const aheadLine = ahead && leg && nextIdx !== null ? stopSentence(false, ahead.stop.name, approachDistance(leg.stops, alongs, nextIdx) - FIX_STEP_M) : null;
+  useEffect(() => {
+    if (aheadLine !== null) prepareLine(aheadLine);
+  }, [aheadLine]);
 
   // A course with a TEC notice: Ève reads it once when the course comes up,
   // then warns on entering the zone and says when the normal route resumes.

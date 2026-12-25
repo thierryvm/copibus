@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLIP_DEADLINE_MS, cloudPending, cloudSay, cloudVoiceLabel, hushCloud, naturalVoice, OWNER_HEADER, resetCloudVoice } from "./cloudVoice.ts";
+import { CLIP_DEADLINE_MS, cloudPending, cloudSay, cloudVoiceLabel, hushCloud, naturalVoice, OWNER_HEADER, prepareClip, resetCloudVoice } from "./cloudVoice.ts";
 import { OWNER_CODE_KEY, VOICE_KEY } from "./settings.ts";
 
 /** A phone's storage, in memory. */
@@ -209,6 +209,33 @@ describe("cloudSay", () => {
     expect(FakeAudio.played).toEqual([]);
     // Resting after a failure: the next line goes straight to the phone voice.
     expect(cloudSay("Encore", line())).toBe(false);
+  });
+
+  it("says a line prepared ahead without the network, fetched only once", async () => {
+    prepareClip("Prochain arrêt : Trooz", 1);
+    prepareClip("Prochain arrêt : Trooz", 1);
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockRejectedValue(new Error("dead spot"));
+    const l = line();
+    cloudSay("Prochain arrêt : Trooz", l);
+    await vi.waitFor(() => expect(l.onDone).toHaveBeenCalledTimes(1));
+    expect(l.fallback).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again, when due, for a line that could not be prepared, and notes why it failed", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    prepareClip("Un", 1);
+    await flush();
+    const a = line();
+    cloudSay("Un", a);
+    await vi.waitFor(() => expect(a.onStart).toHaveBeenCalledTimes(1));
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 429 }));
+    const b = line();
+    cloudSay("Deux", b);
+    await vi.waitFor(() => expect(b.fallback).toHaveBeenCalledTimes(1));
+    expect(storage.getItem("copibus.voice.cuts")).toContain("server 429");
   });
 
   it("falls back when the browser refuses to play", async () => {

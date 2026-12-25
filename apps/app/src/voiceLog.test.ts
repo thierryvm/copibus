@@ -40,12 +40,12 @@ describe("voice cut journal", () => {
   it("notes a line that froze or skipped though the player said it was whole", () => {
     const t = Date.parse("2026-12-23T18:00:00Z");
     noteLineStart("Prochain arrêt : Trooz", "azure", new Date(t));
-    noteLineEnd(2_000, new Date(t + 2_300));
+    noteLineEnd(2_000, new Date(t + 2_500));
     expect(readVoiceLog()).toEqual([]);
     noteLineStart("Prochain arrêt : Banneux", "azure", new Date(t));
-    noteLineEnd(2_000, new Date(t + 3_500));
-    expect(readVoiceLog()).toMatchObject([{ cause: "audio-uneven", detail: "3.5 s for 2.0 s" }]);
-    expect(readSaid()).toMatchObject([{ ms: 2_300, clipMs: 2_000 }, { ms: 3_500 }]);
+    noteLineEnd(2_000, new Date(t + 3_600));
+    expect(readVoiceLog()).toMatchObject([{ cause: "audio-uneven", detail: "3.6 s for 2.0 s" }]);
+    expect(readSaid()).toMatchObject([{ ms: 2_500, clipMs: 2_000 }, { ms: 3_600 }]);
     expect(JSON.parse(exportVoiceLog()).said).toHaveLength(2);
   });
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { exclusive } from "./exclusive.ts";
 import { markCopied, readLocalVault, writeLocalVault } from "./vault.ts";
 import { parseVaultBlob, type VaultBlob } from "./vaultCrypto.ts";
-import { holdsAside } from "./vaultAside.ts";
+import { holdsAside, joinAside } from "./vaultAside.ts";
 import { reconcile, sameCopy, setAside } from "./vaultHistory.ts";
 
 /** The copy kept in the driver's account (table `vaults`), and which writing of it was read. */
@@ -70,8 +70,8 @@ export async function syncVaultNow(sb: SupabaseClient, userId: string, keep?: "l
     if (!local || !row) blob = (local ?? row?.blob) as VaultBlob;
     else if (local.id === row.blob.id) blob = reconcile(local, row.blob);
     // Already settled on one side: the vault in use there keeps the other one aside.
-    else if (holdsAside(row.blob, local)) blob = row.blob;
-    else if (holdsAside(local, row.blob)) blob = local;
+    else if (holdsAside(row.blob, local)) blob = joinAside(row.blob, local);
+    else if (holdsAside(local, row.blob)) blob = joinAside(local, row.blob);
     else if (!keep) return { kind: "choose", local, remote: row.blob };
     else blob = keep === "local" ? setAside(local, row.blob) : setAside(row.blob, local);
     if ((!local || !sameCopy(local, blob)) && !writeLocalVault(blob)) throw new Error("storage");

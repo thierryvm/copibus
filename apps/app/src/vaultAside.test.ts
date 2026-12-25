@@ -102,6 +102,13 @@ describe("a vault replaced by another", () => {
     expect(readLocalVault()?.id).toBe(fresh.id);
   });
 
+  it("takes along what that phone kept aside itself", async () => {
+    account.put(setAside(fresh, old, at(10)));
+    writeLocalVault({ ...old, aside: [{ ...fresh, id: "third" }] });
+    expect((await syncVault(sb, U)).kind).toBe("ok");
+    expect(account.blob.aside?.map((v) => v.id).sort()).toEqual([old.id, "third"].sort());
+  });
+
   it("asks again when that phone changed a code since", async () => {
     account.put(setAside(fresh, old, at(10)));
     writeLocalVault({ ...old, updatedAt: at(20).toISOString() });

@@ -29,7 +29,9 @@ import {
 } from "./data.ts";
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 import { accountsEnabled } from "./authClient.ts";
+import { saveFile } from "./saveFile.ts";
 import { useBackupCare } from "./useBackupCare.ts";
+import { useVaultCare } from "./useVaultCare.ts";
 import { readLocalVault } from "./vault.ts";
 import { isEmptyVault } from "./vaultHistory.ts";
 import { useUpdateReady } from "./updateNotice.ts";
@@ -250,27 +252,9 @@ function PlanningHistoryCard({ versions }: { versions: readonly DutyVersion[] })
     if (!got) return;
     const name = `copibus-plannings-${new Date().toISOString().slice(0, 10)}.csv`;
     const file = new File([got.csv], name, { type: "text/csv" });
-    // iPhone and Android: the share sheet offers Numbers, Sheets, Fichiers, Drive, Mail… where a download is hard to open.
-    // Phones only (iPhone, Android): on a computer a plain download is what people expect.
-    const phone = window.matchMedia("(pointer: coarse)").matches;
-    if (phone && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: "Historique de mes plannings" });
-        setNote(`${got.days} jour${got.days > 1 ? "s" : ""} dans le fichier.`);
-        return;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-      }
-    }
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    // Safari (iOS) starts the download after click() returns.
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    const done = await saveFile(file, "Historique de mes plannings");
+    if (done === "cancelled") return;
+    if (done === "shared") return setNote(`${got.days} jour${got.days > 1 ? "s" : ""} dans le fichier.`);
     setNote(`${got.days} jour${got.days > 1 ? "s" : ""} dans le fichier « ${name} » (dossier Téléchargements). Il s'ouvre avec Excel, Numbers ou LibreOffice.`);
   };
 
@@ -415,24 +399,7 @@ function CorrectionsCard() {
   const exportFile = async () => {
     const name = `copibus-corrections-${new Date().toISOString().slice(0, 10)}.csv`;
     const file = new File([correctionsCsv(list)], name, { type: "text/csv" });
-    const phone = window.matchMedia("(pointer: coarse)").matches;
-    if (phone && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: "Mes corrections Copibus" });
-        setNote(`${list.length} correction${list.length > 1 ? "s" : ""} dans le fichier.`);
-        return;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-      }
-    }
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    if ((await saveFile(file, "Mes corrections Copibus")) === "cancelled") return;
     setNote(`${list.length} correction${list.length > 1 ? "s" : ""} dans le fichier.`);
   };
   return (
@@ -478,6 +445,7 @@ export function Me() {
 
   const updateReady = useUpdateReady();
   const backupCare = useBackupCare();
+  const vaultCare = useVaultCare();
   const localVault = readLocalVault();
   const vaultEmpty = localVault !== null && isEmptyVault(localVault);
   const section = useMeSection();
@@ -584,7 +552,7 @@ export function Me() {
     <section aria-labelledby="me-title" className="me">
       <h1 id="me-title">Moi</h1>
       {/* What the badge on the Moi tab counts: seen and settled here, without looking for it. */}
-      {(updateReady || backupCare) && (
+      {(updateReady || backupCare || vaultCare) && (
         <section className="me-notices" aria-labelledby="me-notices-title">
           <h2 className="me-title" id="me-notices-title">
             À faire
@@ -596,6 +564,12 @@ export function Me() {
               <span className="toggle-help">
                 {backupCare === "sign-in" ? "Ce téléphone a été déconnecté : ta sauvegarde est en pause. Rien n'est perdu ici" : "Touche ici pour la remettre en ordre"}
               </span>
+            </a>
+          )}
+          {vaultCare && (
+            <a className="card me-link" href="#/vault">
+              <span className="toggle-label">Tes codes ne sont que sur ce téléphone</span>
+              <span className="toggle-help">Touche ici pour en garder une copie : sans elle, ils partent avec l'icône ou le téléphone</span>
             </a>
           )}
         </section>
@@ -627,6 +601,8 @@ export function Me() {
           <span className="toggle-label">Mon coffre</span>
           {vaultEmpty ? (
             <span className="toggle-help warn-text">Vide : aucun code n'est gardé. Touche ici pour les ranger</span>
+          ) : vaultCare ? (
+            <span className="toggle-help warn-text">Aucune copie hors de ce téléphone : touche ici</span>
           ) : (
             <span className="toggle-help">Matricule, PIN de la carte verte, code de la pompe : chiffrés, pour toi seul</span>
           )}

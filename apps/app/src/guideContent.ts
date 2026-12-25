@@ -255,6 +255,8 @@ const CARE: readonly GuideStep[] = [
     lines: [
       "Dans Moi, « Mon coffre » : matricule, PIN de la carte verte, code de la pompe. Tout est chiffré avec une phrase que toi seul connais.",
       "Connecté à ton compte, le bas de l'écran confirme que la copie est à jour. Un code effacé par erreur ? « Codes effacés ou modifiés », puis « Remettre ».",
+      "Sans compte, touche « Garder une copie en fichier » et range ce fichier hors du téléphone. Pour le retrouver après une réinstallation : « Mon coffre », « Reprendre un fichier ».",
+      "Une phrase oubliée s'ouvre avec le code de secours. Si tu perds les deux, personne ne peut rouvrir le coffre : garde-les sur papier, chez toi.",
     ],
     go: { href: "#/vault", label: "Ouvrir Mon coffre" },
   },

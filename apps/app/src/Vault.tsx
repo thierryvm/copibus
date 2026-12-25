@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { accountsEnabled } from "./authClient.ts";
 import { useConfirm } from "./Confirm.tsx";
+import { PassField } from "./PassField.tsx";
 import {
   CLIPBOARD_MS,
   IDLE_LOCK_MS,
   REVEAL_MS,
   VAULT_EVENT,
   clearFailures,
+  isRecoveryPending,
   readLocalVault,
   recordFailure,
+  setRecoveryPending,
   waitBeforeTry,
   writeLocalVault,
 } from "./vault.ts";
@@ -25,8 +29,11 @@ import {
   type VaultItem,
   type VaultItemKind,
 } from "./vaultCrypto.ts";
-import { forgetVersions, isEmptyVault, putBack } from "./vaultHistory.ts";
+import { AsideSwap, AsideVaults } from "./VaultAside.tsx";
+import { VaultCopyCard, VaultFromFile } from "./VaultFile.tsx";
+import { forgetAside, forgetVersions, isEmptyVault, putBack, swapAside, takeCodes } from "./vaultHistory.ts";
 import { LostCodes } from "./VaultLost.tsx";
+import { RecoveryCodeCard } from "./VaultRecovery.tsx";
 import { useVaultSync } from "./useVaultSync.ts";
 
 const OTHER = { kind: "autre" as const, label: "", numeric: false, help: "Un autre code : digicode, casier, badge…" };
@@ -49,6 +56,8 @@ function withLatestCodes(changed: VaultBlob): VaultBlob {
   if (!now || now.id !== changed.id) return changed;
   const next: VaultBlob = { ...changed, data: now.data };
   if (now.prev) next.prev = now.prev;
+  if (now.aside) next.aside = now.aside;
+  if (now.gone) next.gone = now.gone;
   if (now.updatedAt > next.updatedAt) next.updatedAt = now.updatedAt;
   return next;
 }
@@ -56,56 +65,6 @@ function withLatestCodes(changed: VaultBlob): VaultBlob {
 function secondsText(ms: number): string {
   const s = Math.ceil(ms / 1000);
   return s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
-}
-
-export function PassField({ label, value, onChange, autoComplete, help }: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; help?: string }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      <span className="field-row">
-        <input
-          type={shown ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        <button type="button" className="btn btn-ghost field-eye" aria-pressed={shown} onClick={() => setShown(!shown)}>
-          {shown ? "Cacher" : "Voir"}
-        </button>
-      </span>
-      {help && <span className="field-help">{help}</span>}
-    </label>
-  );
-}
-
-/** Shown once, right after creating the vault or renewing the code. */
-function RecoveryCodeCard({ code, onDone }: { code: string; onDone: () => void }) {
-  const [noted, setNoted] = useState(false);
-  return (
-    <div className="card me-card vault-recovery" role="alert">
-      <p>
-        <strong>Ton code de secours</strong>
-      </p>
-      <p className="vault-code" translate="no">
-        {code}
-      </p>
-      <p className="small">
-        Si tu oublies ta phrase du coffre, ce code est <strong>le seul moyen</strong> de l'ouvrir : personne, pas même l'éditeur de
-        Copibus, ne peut lire ton coffre. Recopie-le sur papier et garde-le chez toi, pas dans ce téléphone. Il ne sera plus affiché.
-      </p>
-      <label className="check-row">
-        <input type="checkbox" checked={noted} onChange={(e) => setNoted(e.target.checked)} />
-        <span>Je l'ai recopié et rangé.</span>
-      </label>
-      <button type="button" className="btn" disabled={!noted} onClick={onDone}>
-        Continuer
-      </button>
-    </div>
-  );
 }
 
 function CreateVault({ signInFirst, onCreated }: { signInFirst: boolean; onCreated: (blob: VaultBlob, vault: OpenVault, code: string) => void }) {
@@ -126,6 +85,7 @@ function CreateVault({ signInFirst, onCreated }: { signInFirst: boolean; onCreat
       // The account's copy came back meanwhile: it is on screen now, never written over.
       if (readLocalVault()) return;
       if (!writeLocalVault(blob)) throw new Error("storage");
+      setRecoveryPending(blob.id);
       onCreated(blob, vault, recoveryCode);
     } catch {
       setError("Impossible de créer le coffre sur ce téléphone (navigation privée ?).");
@@ -500,20 +460,24 @@ export function Vault() {
     }
   }
 
+  /** The vault not chosen is not lost: it stays aside in the one kept (see vaultAside.ts). */
   async function choose(keep: "local" | "remote") {
     if (!conflict) return;
-    const dropped = keep === "local" ? conflict.remote : conflict.local;
-    const yes =
-      isEmptyVault(dropped) ||
-      (await ask({
-        title: keep === "local" ? "Remplacer celui du compte ?" : "Remplacer celui de ce téléphone ?",
-        text: "Le coffre remplacé contient des codes : ils seront perdus. Si tu as un doute, annule et ouvre d'abord l'autre coffre pour les recopier.",
-        ok: "Remplacer",
-      }));
-    if (!yes) return;
     if (keep === "remote") lock();
     await sync(keep);
   }
+
+  /** Any change of the vault that needs no key: made on the phone's copy of this instant, then sent. */
+  function change(next: (now: VaultBlob) => VaultBlob | null) {
+    const now = readLocalVault();
+    const changed = now && next(now);
+    if (!changed) return;
+    if (writeLocalVault(changed)) void sync();
+    else setError("Enregistrement impossible sur ce téléphone.");
+  }
+
+  // Not told "only on this phone" while the account is still being asked.
+  const covered = signedIn || lookup === "wait" || lookup === "second-step";
 
   return (
     <section aria-labelledby="vault-title" className="me">
@@ -534,7 +498,8 @@ export function Vault() {
           <p className="small">
             Ce téléphone a un coffre ({isEmptyVault(conflict.local) ? "vide" : "avec des codes"}, modifié le{" "}
             {new Date(conflict.local.updatedAt).toLocaleString("fr-BE")}) et ton compte en a un autre ({isEmptyVault(conflict.remote) ? "vide" : "avec des codes"},
-            modifié le {new Date(conflict.remote.updatedAt).toLocaleString("fr-BE")}). Lequel garder ? L'autre sera remplacé.
+            modifié le {new Date(conflict.remote.updatedAt).toLocaleString("fr-BE")}). Lequel utiliser ? L'autre sera
+            gardé à part, dans « Ancien coffre » : rien n'est perdu.
           </p>
           <div className="duty-actions">
             <button type="button" className="btn" onClick={() => void choose("remote")}>
@@ -548,7 +513,7 @@ export function Vault() {
       )}
 
       {recovery ? (
-        <RecoveryCodeCard code={recovery} onDone={() => setRecovery(null)} />
+        <RecoveryCodeCard code={recovery} onDone={() => (setRecoveryPending(null), setRecovery(null))} />
       ) : !blob && (lookup === "wait" || lookup === "failed" || lookup === "second-step") ? (
         <div className="card me-card">
           <p>
@@ -567,18 +532,32 @@ export function Vault() {
               Terminer la connexion
             </a>
           )}
+          {lookup !== "wait" && <VaultFromFile />}
         </div>
       ) : !blob ? (
-        <CreateVault
-          signInFirst={lookup === "sign-in"}
-          onCreated={(b, v, code) => {
-            setBlob(b);
-            setVault(v);
-            setRecovery(code);
-          }}
-        />
+        <>
+          <CreateVault
+            signInFirst={lookup === "sign-in"}
+            onCreated={(b, v, code) => {
+              setBlob(b);
+              setVault(v);
+              setRecovery(code);
+            }}
+          />
+          <div className="card me-card">
+            <p>
+              <strong>Tu as une copie en fichier ?</strong>
+            </p>
+            <p className="small muted">Reprends-la ici au lieu de créer un nouveau coffre : tes codes reviennent, ouverts par la même phrase.</p>
+            <VaultFromFile />
+          </div>
+        </>
       ) : !vault ? (
-        <UnlockVault blob={blob} onOpen={setVault} onReplaced={() => void sync()} />
+        <>
+          {/* A vault that takes its place starts with an empty form. */}
+          <UnlockVault key={blob.id} blob={blob} onOpen={setVault} onReplaced={() => void sync()} />
+          <AsideSwap blob={blob} onSwap={(id) => change((now) => swapAside(now, id))} />
+        </>
       ) : editing ? (
         <ItemForm
           initial={editing === "new" ? null : editing}
@@ -591,6 +570,17 @@ export function Vault() {
         />
       ) : (
         <>
+          {isRecoveryPending(blob.id) && settings !== "code" && (
+            <div className="card me-card alert">
+              <p>
+                <strong>Ton code de secours n'est pas confirmé</strong>
+              </p>
+              <p className="small">Sans lui, une phrase oubliée ferme ton coffre pour toujours. Fais-en un nouveau et recopie-le sur papier.</p>
+              <button type="button" className="btn" onClick={() => setSettings("code")}>
+                Nouveau code de secours
+              </button>
+            </div>
+          )}
           {vault.items.length === 0 ? (
             <div className="card me-card">
               <p>
@@ -631,10 +621,12 @@ export function Vault() {
             blob={blob}
             vault={vault}
             onPutBack={(item) => void store((items) => putBack(items, item))}
-            onForget={() => {
-              const now = readLocalVault();
-              if (now && writeLocalVault(forgetVersions(now))) void sync();
-            }}
+            onForget={() => change((now) => forgetVersions(now))}
+          />
+          <AsideVaults
+            blob={blob}
+            onTake={(taken) => store((items) => takeCodes(items, taken, newId))}
+            onForget={(id) => change((now) => forgetAside(now, id))}
           />
           <VaultSettings
             blob={blob}
@@ -644,7 +636,9 @@ export function Vault() {
               // A recovery code is only shown once the vault it opens is saved.
               if (!writeLocalVault(withLatestCodes(b))) throw new Error("storage");
               void sync();
-              if (code) setRecovery(code);
+              if (!code) return;
+              setRecoveryPending(b.id);
+              setRecovery(code);
             }}
             signedIn={signedIn}
             onDeleted={async () => {
@@ -654,6 +648,7 @@ export function Vault() {
           />
         </>
       )}
+      {blob && !recovery && !editing && <VaultCopyCard blob={blob} signedIn={covered} accounts={accountsEnabled} />}
       {notes.map((note) => (
         <p key={note.text} className={`small vault-sync is-${note.tone}`} role="status">
           {note.text}
@@ -746,7 +741,7 @@ function VaultSettings({
           nouveau coffre ici. Ne supprime pas l'app entre-temps.
         </p>
       )}
-      {mode === "delete" && <p className="small danger">{signedIn ? "Tous tes codes seront perdus, sur ce téléphone et dans ton compte." : "Tous les codes de ce téléphone seront perdus."}</p>}
+      {mode === "delete" && <p className="small danger">{signedIn ? "Tous tes codes seront perdus, sur ce téléphone et dans ton compte." : "Tous les codes de ce téléphone seront perdus."}{(blob.aside ?? []).length > 0 && " L'ancien coffre gardé à part sera effacé aussi."}</p>}
       <PassField label="Phrase actuelle" value={old} onChange={setOld} autoComplete="current-password" />
       {mode === "pass" && <PassField label="Nouvelle phrase" value={next} onChange={setNext} autoComplete="new-password" />}
       {mode === "delete" && (

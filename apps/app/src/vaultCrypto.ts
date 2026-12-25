@@ -47,6 +47,10 @@ export interface VaultBlob {
   prev?: VaultVersion[];
   /** Earlier contents up to this date were dropped on purpose. */
   forgotAt?: string;
+  /** Other vaults kept inside this one, each sealed by its own passphrase (see vaultAside.ts). */
+  aside?: VaultBlob[];
+  /** Ids of the vaults once kept aside and dropped on purpose. */
+  gone?: string[];
 }
 
 const AAD = {
@@ -257,7 +261,10 @@ export function parseSealed(x: unknown): Sealed | null {
   return isSealed(x) ? x : null;
 }
 
-/** Shape check of a blob read from the phone or the account; never trusts it further. */
+/** Far above what Copibus ever writes: a crafted file must not freeze the phone. */
+const MAX_ITERATIONS = 5_000_000;
+
+/** Shape check of a blob read from the phone, the account or a file; never trusts it further. */
 export function parseVaultBlob(x: unknown): VaultBlob | null {
   if (typeof x !== "object" || x === null) return null;
   const o = x as Record<string, unknown>;
@@ -266,7 +273,15 @@ export function parseVaultBlob(x: unknown): VaultBlob | null {
   if (!kdf || kdf.alg !== "PBKDF2-SHA256" || typeof kdf.salt !== "string" || typeof kdf.recSalt !== "string") return null;
   // A blob that asks for few rounds would make a guess cheap: refuse it rather than open it.
   if (typeof kdf.iter !== "number" || kdf.iter < PASS_ITERATIONS || typeof kdf.recIter !== "number" || kdf.recIter < RECOVERY_ITERATIONS) return null;
+  if (kdf.iter > MAX_ITERATIONS || kdf.recIter > MAX_ITERATIONS) return null;
   if (!isSealed(o.pass) || !isSealed(o.recovery) || !isSealed(o.data)) return null;
-  const blob = o as unknown as VaultBlob;
-  return o.prev === undefined ? blob : { ...blob, prev: parseVersions(o.prev) };
+  const blob = { ...(o as unknown as VaultBlob) };
+  if (o.prev !== undefined) blob.prev = parseVersions(o.prev);
+  if (o.aside !== undefined)
+    blob.aside = (Array.isArray(o.aside) ? o.aside : []).flatMap((a: unknown) => {
+      const inner = typeof a === "object" && a !== null ? parseVaultBlob({ ...a, aside: undefined, gone: undefined }) : null;
+      return inner ? [inner] : [];
+    });
+  if (o.gone !== undefined) blob.gone = (Array.isArray(o.gone) ? o.gone : []).filter((g): g is string => typeof g === "string");
+  return blob;
 }

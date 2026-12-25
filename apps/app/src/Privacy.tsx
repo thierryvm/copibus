@@ -71,6 +71,7 @@ export function Privacy() {
           Services du jour, planning de la semaine et son historique, heures prestées, corrections de girouette ou de quai, réglages, journées préparées hors
           ligne, et le coffre. Ils sont gardés par le navigateur de ton téléphone et disparaissent si tu effaces les données du site ou si tu enlèves
           l'icône de l'app sur iPhone. Sans compte, ils ne partent nulle part. Avec un compte, voir « La sauvegarde chiffrée ».
+          « Garder une copie en fichier » crée un fichier de ton coffre, chiffré : il va seulement là où tu choisis de le ranger.
         </p>
         <p className="small">
           La position GPS sert seulement au guidage, pendant que l'écran est ouvert. Pour tes services, elle reste sur le téléphone. Seul « Aller à une adresse » l'envoie,
@@ -87,7 +88,8 @@ export function Privacy() {
           <strong>Ce qui est gardé :</strong> ton adresse e-mail, ton mot de passe sous forme protégée (jamais en clair), tes passkeys (seulement leur partie
           publique), le réglage de ta double authentification, ton prénom et ton dépôt si tu les donnes, la date à laquelle tu as lu cette page, et une copie
           de ton coffre <strong>chiffrée sur ton téléphone</strong> : la clé reste chez toi, le serveur ne peut pas l'ouvrir. Tes derniers changements y restent,
-          chiffrés eux aussi, pour retrouver un code effacé par erreur ; « Oublier ces anciens codes » dans Mon coffre les efface.
+          chiffrés eux aussi, pour retrouver un code effacé par erreur ; « Oublier ces anciens codes » dans Mon coffre les efface. Un coffre
+          remplacé par un autre est gardé à part de la même façon, jusqu'à « Oublier ce coffre ».
         </p>
         <p className="small">
           <strong>Pourquoi :</strong> créer et gérer ton compte et te permettre de retrouver tes données sur un autre appareil. Base : l'exécution du service

@@ -75,5 +75,27 @@ Décidé :
 - **Anciennes versions gardées dans le coffre** (8 au plus, 48 000 caractères au total), chiffrées avec la même clé : un code effacé ou modifié se remet depuis « Codes effacés ou modifiés ». Elles suivent le coffre dans le compte, sans changer la base. « Oublier ces anciens codes » les efface vraiment.
 - **Dire ce qui est** : un coffre vide est signalé dans Moi, reconnu à sa taille, sans l'ouvrir. L'heure de la dernière vérification du compte est affichée, seulement après sa réponse. Un nouveau coffre n'est proposé qu'une fois le compte consulté. Avant de remplacer un coffre qui contient des codes, Copibus demande confirmation.
 
-**Risque résiduel :** un code effacé reste, chiffré, dans les anciennes versions jusqu'à ce qu'elles soient oubliées ou poussées dehors. Entre deux coffres différents, celui qui est remplacé reste perdu. Le nombre approximatif de codes se devine à la taille du bloc chiffré.
+**Risque résiduel :** un code effacé reste, chiffré, dans les anciennes versions jusqu'à ce qu'elles soient oubliées ou poussées dehors. (Le coffre remplacé par un autre n'est plus perdu : voir le complément suivant.) Le nombre approximatif de codes se devine à la taille du bloc chiffré.
 
+## Second complément du 2026-12-25 : toujours un moyen de retrouver ses codes
+
+Demande de Thierry : qu'un utilisateur ne perde jamais ses codes, icône supprimée ou non. Cas qui restaient ouverts, et ce qui les ferme :
+
+| Cas | Avant | Maintenant |
+|---|---|---|
+| Icône supprimée, avec un compte | copie dans le compte | inchangé ; Moi prévient si la copie n'est pas partie après une heure |
+| Icône supprimée, sans compte ou déconnecté | tout perdu, dit en petit | avertissement dans Moi et dans le coffre, compte ou **copie en fichier** |
+| Deux coffres différents | celui remplacé était perdu | **gardé à part** dans l'autre, sur le téléphone et dans le compte |
+| Phrase oubliée, code de secours jamais noté | coffre fermé pour toujours | les 5 derniers caractères du code sont redemandés ; rappel tant que ce n'est pas fait |
+| Compte supprimé | le coffre du téléphone partait aussi, case cochée d'avance | case décochée d'avance |
+
+- **Copie en fichier** (`vaultFile.ts`) : le même bloc chiffré que sur le téléphone, dans un `.txt` que la feuille de partage accepte partout. « Reprendre un fichier » ne remplace jamais ce que le téléphone contient : même coffre, les deux copies sont réunies ; autre coffre, il est gardé à part. Le fichier de « Télécharger mes données » marche aussi. Un fichier est refusé s'il dépasse 500 Ko ou annonce un nombre de tours anormal.
+- **Coffre gardé à part** (`vaultAside.ts`) : 3 au plus, chacun fermé par sa propre phrase, dans le bloc du coffre utilisé. Pas de changement de base. On reprend ses codes avec sa phrase ou son code de secours, on peut y revenir depuis l'écran verrouillé, ou l'oublier pour de bon.
+
+**Risque résiduel :**
+
+- Phrase **et** code de secours perdus : personne ne peut rouvrir le coffre. C'est le prix du chiffrement de bout en bout ; donner une clé de secours au serveur est refusé.
+- Effacer soi-même (« Effacer le coffre », « Oublier ») reste définitif : droit à l'effacement.
+- Sans compte ni fichier, malgré l'avertissement, l'icône supprimée emporte les codes. Copibus voit qu'un fichier a été partagé, pas où il a été rangé.
+- Un fichier copié ailleurs peut être attaqué hors ligne : la longueur de la phrase et les 600 000 tours sont la seule barrière. Il garde la phrase et les codes du jour de la copie.
+- Au-delà de 3 coffres gardés à part, ou de 48 000 caractères, le plus ancien part.

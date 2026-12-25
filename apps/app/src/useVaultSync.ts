@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getClient, hasStoredSession, useAuth } from "./authClient.ts";
 import { alignBackup } from "./backup.ts";
 import { exclusive } from "./exclusive.ts";
-import { writeLocalVault } from "./vault.ts";
+import { markCopied, writeLocalVault } from "./vault.ts";
 import type { VaultBlob } from "./vaultCrypto.ts";
 import { deleteAccountVault, syncVault } from "./vaultSync.ts";
 
@@ -83,13 +83,14 @@ export function useVaultSync() {
     await exclusive(async () => {
       if (sb && userId) await deleteAccountVault(sb, userId);
       writeLocalVault(null);
+      markCopied(null);
     });
     setCheck({ s: "none" });
   }, [userId]);
 
   const notes: SyncNote[] = [];
   if (auth.status === "off") notes.push({ tone: "muted", text: "Sur ce téléphone seulement." });
-  else if (auth.status === "out") notes.push({ tone: "warn", text: "Sur ce téléphone seulement : tu n'es pas connecté. Avec un compte, une copie chiffrée te suit sur un autre téléphone." });
+  else if (auth.status === "out") notes.push({ tone: "muted", text: "Tu n'es pas connecté : aucune copie ne part toute seule dans un compte." });
   else if (auth.status === "in" && auth.needsSecondStep) notes.push({ tone: "warn", text: "Termine la double authentification (Mon compte) pour retrouver la copie de ton compte." });
   else if (auth.status === "in" && check.s === "ok") notes.push({ tone: "ok", text: `Copie chiffrée à jour dans ton compte, vérifiée à ${clock(check.at)}.` });
   else if (auth.status === "in" && check.s === "pending") notes.push({ tone: "muted", text: "Vérification de la copie dans ton compte…" });

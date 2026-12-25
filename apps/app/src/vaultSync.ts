@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exclusive } from "./exclusive.ts";
-import { readLocalVault, writeLocalVault } from "./vault.ts";
+import { markCopied, readLocalVault, writeLocalVault } from "./vault.ts";
 import { parseVaultBlob, type VaultBlob } from "./vaultCrypto.ts";
-import { reconcile, sameCopy } from "./vaultHistory.ts";
+import { holdsAside, joinAside } from "./vaultAside.ts";
+import { reconcile, sameCopy, setAside } from "./vaultHistory.ts";
 
 /** The copy kept in the driver's account (table `vaults`), and which writing of it was read. */
 interface VaultRow {
@@ -51,6 +52,11 @@ export type VaultSync =
   /** Two different vaults: the driver chooses, Copibus never merges two vaults on its own. */
   | { kind: "choose"; local: VaultBlob; remote: VaultBlob };
 
+function done(blob: VaultBlob): VaultSync {
+  markCopied(blob);
+  return { kind: "ok", blob };
+}
+
 /**
  * One round, called from inside `exclusive`. The phone's copy is read again after each answer of the
  * account, and nothing is awaited until it is written: a code saved meanwhile is never lost.
@@ -63,14 +69,17 @@ export async function syncVaultNow(sb: SupabaseClient, userId: string, keep?: "l
     let blob: VaultBlob;
     if (!local || !row) blob = (local ?? row?.blob) as VaultBlob;
     else if (local.id === row.blob.id) blob = reconcile(local, row.blob);
+    // Already settled on one side: the vault in use there keeps the other one aside.
+    else if (holdsAside(row.blob, local)) blob = joinAside(row.blob, local);
+    else if (holdsAside(local, row.blob)) blob = joinAside(local, row.blob);
     else if (!keep) return { kind: "choose", local, remote: row.blob };
-    else blob = keep === "local" ? local : row.blob;
+    else blob = keep === "local" ? setAside(local, row.blob) : setAside(row.blob, local);
     if ((!local || !sameCopy(local, blob)) && !writeLocalVault(blob)) throw new Error("storage");
-    if (row && sameCopy(row.blob, blob)) return { kind: "ok", blob };
+    if (row && sameCopy(row.blob, blob)) return done(blob);
     if (await pushVaultRow(sb, userId, blob, row?.rev ?? null)) {
       // Saved again while this one was on its way: send that one too.
       const after = readLocalVault();
-      if (!after || sameCopy(after, blob)) return { kind: "ok", blob };
+      if (!after || sameCopy(after, blob)) return done(blob);
     }
   }
   throw new Error("vault busy");

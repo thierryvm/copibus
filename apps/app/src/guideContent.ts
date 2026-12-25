@@ -254,6 +254,7 @@ const CARE: readonly GuideStep[] = [
     title: "Ranger tes codes",
     lines: [
       "Dans Moi, « Mon coffre » : matricule, PIN de la carte verte, code de la pompe. Tout est chiffré avec une phrase que toi seul connais.",
+      "Connecté à ton compte, le bas de l'écran confirme que la copie est à jour. Un code effacé par erreur ? « Codes effacés ou modifiés », puis « Remettre ».",
     ],
     go: { href: "#/vault", label: "Ouvrir Mon coffre" },
   },

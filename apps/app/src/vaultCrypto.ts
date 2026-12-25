@@ -11,6 +11,8 @@
  *   wrapped key cannot be swapped for the data, or the other way round.
  */
 
+import { keepVersion, laterThan, parseVersions, type VaultVersion } from "./vaultHistory.ts";
+
 export const VAULT_VERSION = 1;
 export const PASS_ITERATIONS = 600_000;
 export const RECOVERY_ITERATIONS = 100_000;
@@ -41,6 +43,10 @@ export interface VaultBlob {
   recovery: Sealed;
   data: Sealed;
   updatedAt: string;
+  /** Earlier contents, newest first (see vaultHistory.ts). */
+  prev?: VaultVersion[];
+  /** Earlier contents up to this date were dropped on purpose. */
+  forgotAt?: string;
 }
 
 const AAD = {
@@ -174,7 +180,8 @@ async function unwrapRaw(blob: VaultBlob, secret: string, by: "pass" | "recovery
   }
 }
 
-async function readItems(key: CryptoKey, blob: VaultBlob): Promise<VaultItem[]> {
+/** The codes of a vault already open: its key does not change from one save to the next. */
+export async function readItems(key: CryptoKey, blob: Pick<VaultBlob, "data">): Promise<VaultItem[]> {
   const parsed: unknown = JSON.parse(dec.decode(await open(key, blob.data, AAD.data)));
   if (!Array.isArray(parsed)) throw new Error("vault data is not a list");
   return parsed.filter(isItem);
@@ -196,10 +203,10 @@ export async function unlockVaultWithRecovery(blob: VaultBlob, recoveryCode: str
   return { key, items: await readItems(key, blob) };
 }
 
-/** Seals new items into the blob; the wrapped keys stay as they are. */
-export async function saveItems(blob: VaultBlob, vault: OpenVault, items: VaultItem[], now = new Date()): Promise<VaultBlob> {
+/** Seals new items into the blob; the wrapped keys stay as they are, and the content replaced is kept as an earlier version. */
+export async function saveItems(blob: VaultBlob, vault: Pick<OpenVault, "key">, items: VaultItem[], now = new Date()): Promise<VaultBlob> {
   const data = await seal(vault.key, enc.encode(JSON.stringify(items)), AAD.data);
-  return { ...blob, data, updatedAt: now.toISOString() };
+  return keepVersion({ ...blob, data, updatedAt: laterThan(blob, now) }, blob);
 }
 
 /**
@@ -213,7 +220,7 @@ export async function changePassphrase(blob: VaultBlob, proof: { passphrase: str
   const passKey = await deriveKey(next, salt, PASS_ITERATIONS);
   const pass = await seal(passKey, raw, AAD.pass);
   raw.fill(0);
-  return { ...blob, kdf: { ...blob.kdf, iter: PASS_ITERATIONS, salt: toB64(salt) }, pass, updatedAt: now.toISOString() };
+  return { ...blob, kdf: { ...blob.kdf, iter: PASS_ITERATIONS, salt: toB64(salt) }, pass, updatedAt: laterThan(blob, now) };
 }
 
 /** A fresh recovery code (the old one stops working), proven by the passphrase. */
@@ -224,7 +231,7 @@ export async function renewRecoveryCode(blob: VaultBlob, passphrase: string, now
   const recKey = await deriveKey(normalizeRecoveryCode(recoveryCode), recSalt, RECOVERY_ITERATIONS);
   const recovery = await seal(recKey, raw, AAD.recovery);
   raw.fill(0);
-  return { blob: { ...blob, kdf: { ...blob.kdf, recIter: RECOVERY_ITERATIONS, recSalt: toB64(recSalt) }, recovery, updatedAt: now.toISOString() }, recoveryCode };
+  return { blob: { ...blob, kdf: { ...blob.kdf, recIter: RECOVERY_ITERATIONS, recSalt: toB64(recSalt) }, recovery, updatedAt: laterThan(blob, now) }, recoveryCode };
 }
 
 const KINDS: readonly VaultItemKind[] = ["matricule", "pin_carte", "code_pompe", "autre"];
@@ -260,5 +267,6 @@ export function parseVaultBlob(x: unknown): VaultBlob | null {
   // A blob that asks for few rounds would make a guess cheap: refuse it rather than open it.
   if (typeof kdf.iter !== "number" || kdf.iter < PASS_ITERATIONS || typeof kdf.recIter !== "number" || kdf.recIter < RECOVERY_ITERATIONS) return null;
   if (!isSealed(o.pass) || !isSealed(o.recovery) || !isSealed(o.data)) return null;
-  return o as unknown as VaultBlob;
+  const blob = o as unknown as VaultBlob;
+  return o.prev === undefined ? blob : { ...blob, prev: parseVersions(o.prev) };
 }

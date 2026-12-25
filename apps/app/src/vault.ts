@@ -1,8 +1,9 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseVaultBlob, type VaultBlob } from "./vaultCrypto.ts";
 
 /** The encrypted vault as kept on this phone. Nothing in clear, ever. */
 export const VAULT_KEY = "copibus.vault.v1";
+/** Sent to the page when the vault on this phone changed: the background copy may have brought a newer one. */
+export const VAULT_EVENT = "copibus:vault";
 /** Failed unlocks in a row and when the last one happened: slows down a guesser holding the phone. */
 const FAIL_KEY = "copibus.vault.fails";
 
@@ -24,8 +25,12 @@ export function readLocalVault(): VaultBlob | null {
 
 export function writeLocalVault(blob: VaultBlob | null): boolean {
   try {
-    if (blob) localStorage.setItem(VAULT_KEY, JSON.stringify(blob));
+    const text = blob && JSON.stringify(blob);
+    if (text) localStorage.setItem(VAULT_KEY, text);
     else localStorage.removeItem(VAULT_KEY);
+    // Read back: "saved" is only said of what is really there.
+    if (localStorage.getItem(VAULT_KEY) !== text) return false;
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(VAULT_EVENT));
     return true;
   } catch {
     return false;
@@ -73,38 +78,4 @@ export function clearFailures(): void {
   } catch {
     // Nothing to do.
   }
-}
-
-/** The copy kept in the driver's account, if any. Never decrypted on the server. */
-export async function fetchAccountVault(sb: SupabaseClient, userId: string): Promise<VaultBlob | null> {
-  const { data, error } = await sb.from("vaults").select("blob").eq("user_id", userId).maybeSingle();
-  if (error) throw error;
-  return data ? parseVaultBlob(data.blob) : null;
-}
-
-export async function pushAccountVault(sb: SupabaseClient, userId: string, blob: VaultBlob): Promise<void> {
-  const { error } = await sb.from("vaults").upsert({ user_id: userId, blob });
-  if (error) throw error;
-}
-
-export async function deleteAccountVault(sb: SupabaseClient, userId: string): Promise<void> {
-  const { error } = await sb.from("vaults").delete().eq("user_id", userId);
-  if (error) throw error;
-}
-
-export type SyncPlan =
-  | { kind: "same" }
-  | { kind: "push" }
-  | { kind: "pull" }
-  /** Two different vaults: the driver chooses, Copibus never merges secrets on its own. */
-  | { kind: "choose"; local: VaultBlob; remote: VaultBlob };
-
-/** What to do with the phone's copy and the account's copy. */
-export function planSync(local: VaultBlob | null, remote: VaultBlob | null): SyncPlan {
-  if (!local && !remote) return { kind: "same" };
-  if (!remote) return { kind: "push" };
-  if (!local) return { kind: "pull" };
-  if (local.id !== remote.id) return { kind: "choose", local, remote };
-  if (local.updatedAt === remote.updatedAt && local.data.ct === remote.data.ct) return { kind: "same" };
-  return local.updatedAt > remote.updatedAt ? { kind: "push" } : { kind: "pull" };
 }

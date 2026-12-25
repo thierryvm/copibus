@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * The controller's name and contact address are personal data: they come from
  * Vercel environment variables, never from this public repository.
  */
-export const PRIVACY_VERSION = "2026-12-22";
+export const PRIVACY_VERSION = "2026-12-25";
 
 const CONTROLLER = (import.meta.env.VITE_PRIVACY_CONTROLLER as string | undefined)?.trim();
 const CONTACT = (import.meta.env.VITE_PRIVACY_CONTACT as string | undefined)?.trim();
@@ -86,7 +86,8 @@ export function Privacy() {
         <p className="small">
           <strong>Ce qui est gardé :</strong> ton adresse e-mail, ton mot de passe sous forme protégée (jamais en clair), tes passkeys (seulement leur partie
           publique), le réglage de ta double authentification, ton prénom et ton dépôt si tu les donnes, la date à laquelle tu as lu cette page, et une copie
-          de ton coffre <strong>chiffrée sur ton téléphone</strong> : la clé reste chez toi, le serveur ne peut pas l'ouvrir.
+          de ton coffre <strong>chiffrée sur ton téléphone</strong> : la clé reste chez toi, le serveur ne peut pas l'ouvrir. Tes derniers changements y restent,
+          chiffrés eux aussi, pour retrouver un code effacé par erreur ; « Oublier ces anciens codes » dans Mon coffre les efface.
         </p>
         <p className="small">
           <strong>Pourquoi :</strong> créer et gérer ton compte et te permettre de retrouver tes données sur un autre appareil. Base : l'exécution du service

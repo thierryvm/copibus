@@ -63,3 +63,17 @@ Le matricule va dans le coffre, pas dans le profil : Thierry l'a rangé avec les
 - **Passkeys expérimentales** chez Supabase : l'API peut changer ; une mise à jour de `supabase-js` doit être relue.
 - Pistes notées, pas faites : ouvrir le coffre avec Face ID (extension WebAuthn PRF), délai d'inactivité des sessions (option payante), captcha à l'inscription.
 - `config.toml` : réglages locaux alignés (site sur `localhost:5173`, passkeys `rp_id = localhost`). Le schéma `spike_push` listé dans `[api] schemas` n'existe plus en local et bloque `supabase start` : à retirer par le fil qui le possède (non touché ici).
+
+## Complément du 2026-12-25 : ne plus jamais perdre le contenu du coffre
+
+Le 21/12, l'icône de l'app a été supprimée avant que le coffre n'ait été copié dans le compte (corrigé le jour même, ADR 0018). Un nouveau coffre a été créé, donc vide, et rien ne le disait : le vide n'a été découvert que le 25/12. En cherchant, un second défaut a été reproduit : un téléphone resté sur une ancienne copie du coffre pouvait effacer les codes du compte en enregistrant.
+
+Décidé :
+
+- **Une seule synchronisation** (`vaultSync.ts`), sur le modèle de la sauvegarde : le compte n'est écrit que si personne ne l'a changé depuis la lecture, et le téléphone est relu juste avant d'écrire. Un enregistrement part toujours des codes présents sur le téléphone à cet instant, jamais de ce que l'écran avait en mémoire.
+- **Copie en arrière-plan**, avec la sauvegarde : un code enregistré sans réseau part tout seul, même si l'écran du coffre est fermé.
+- **Anciennes versions gardées dans le coffre** (8 au plus, 48 000 caractères au total), chiffrées avec la même clé : un code effacé ou modifié se remet depuis « Codes effacés ou modifiés ». Elles suivent le coffre dans le compte, sans changer la base. « Oublier ces anciens codes » les efface vraiment.
+- **Dire ce qui est** : un coffre vide est signalé dans Moi, reconnu à sa taille, sans l'ouvrir. L'heure de la dernière vérification du compte est affichée, seulement après sa réponse. Un nouveau coffre n'est proposé qu'une fois le compte consulté. Avant de remplacer un coffre qui contient des codes, Copibus demande confirmation.
+
+**Risque résiduel :** un code effacé reste, chiffré, dans les anciennes versions jusqu'à ce qu'elles soient oubliées ou poussées dehors. Entre deux coffres différents, celui qui est remplacé reste perdu. Le nombre approximatif de codes se devine à la taille du bloc chiffré.
+

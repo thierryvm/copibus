@@ -108,6 +108,7 @@ import { TurnBanner } from "./TurnBanner.tsx";
 import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, LIVE_BUSES_KEY, SPEED_NOTICE_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
+import { lightenNightMap, routeScale } from "./nightMap.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { ASK_WAIT_MS, ANSWER_SHOWN_MS } from "./EveAnswer.tsx";
 import { BADGE_RATIO, addMapBusLayers, drawMapBuses, lineBadgeImage } from "./liveBusLayer.ts";
@@ -1180,6 +1181,8 @@ export default function Drive({
     });
     map.on("load", () => {
       loaded = true;
+      if (night) lightenNightMap(map);
+      const k = routeScale(map.getContainer().clientWidth);
       window.clearTimeout(slowTimer);
       setMapError(false);
       setMapSlow(false);
@@ -1195,13 +1198,13 @@ export default function Drive({
       map.addSource("bus", { type: "geojson", data: featureCollection([]) });
       map.addSource("connection-buses", { type: "geojson", data: featureCollection([]) });
       // The part already driven, grey and thin, under the part still ahead.
-      map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
+      map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5 * k, "line-opacity": 0.7 } });
       // After the next stretch: the rest of the course, pale and dashed, so that
       // a way back over the same street never hides which way the bus goes first.
-      map.addLayer({ id: "route-later-halo", type: "line", source: "route-later", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.8 } });
-      map.addLayer({ id: "route-later", type: "line", source: "route-later", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": LATER_COLOR, "line-width": 5, "line-dasharray": [2, 1.5] } });
-      map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
-      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 } });
+      map.addLayer({ id: "route-later-halo", type: "line", source: "route-later", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9 * k, "line-opacity": 0.8 } });
+      map.addLayer({ id: "route-later", type: "line", source: "route-later", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": LATER_COLOR, "line-width": 5 * k, "line-dasharray": [2, 1.5] } });
+      map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 * k } });
+      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 * k } });
       // Chevrons along the part ahead show which way the course runs.
       const arrow = arrowImage();
       if (arrow) {
@@ -1214,6 +1217,7 @@ export default function Drive({
             "symbol-placement": "line",
             "symbol-spacing": 70,
             "icon-image": "route-arrow",
+            "icon-size": k,
             "icon-rotation-alignment": "map",
             "icon-allow-overlap": true,
             "icon-ignore-placement": true,
@@ -1229,7 +1233,7 @@ export default function Drive({
         type: "circle",
         source: "stops",
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 7, 2], 15, ["case", big, 10, 5]],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 7 * k, 2 * k], 15, ["case", big, 10 * k, 5 * k]],
           "circle-color": [
             "case",
             ["get", "next"],
@@ -1257,7 +1261,7 @@ export default function Drive({
         source: "connection-buses",
         layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true },
       });
-      map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 } });
+      map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11 * k, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 * k } });
       setMapReady(true);
     });
     // A pan by the driver's finger stops the camera from following the bus.

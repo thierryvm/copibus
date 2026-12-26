@@ -9,6 +9,9 @@ export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 /** Remembered on the phone: the other buses, live, on the driving map. */
 export const LIVE_BUSES_KEY = "copibus.drive.liveBuses";
 
+/** Remembered on the phone: the driver has read that the speed limits are only indicative. */
+export const SPEED_NOTICE_KEY = "copibus.drive.speedNotice";
+
 /** Remembered on the phone: the driver starts and ends the day at the Sprimont depot, not Banneux. */
 export const SPRIMONT_DEPOT_KEY = "copibus.depot.sprimont";
 

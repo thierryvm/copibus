@@ -71,6 +71,10 @@ import {
   routeRevisits,
   nextStretchEnd,
   splitRoad,
+  fixCovers,
+  fixPath,
+  lineAsRoad,
+  postedLimitAt,
   splitRoute,
   streetViewUrl,
   type DayLeg,
@@ -103,7 +107,7 @@ import { arrivedAt, followedStep, movesOn, pullsIn, standing, type Standing } fr
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, LIVE_BUSES_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
+import { EVERY_STOP_KEY, LIVE_BUSES_KEY, SPEED_NOTICE_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { ASK_WAIT_MS, ANSWER_SHOWN_MS } from "./EveAnswer.tsx";
@@ -112,6 +116,8 @@ import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { useRoads } from "./roads.ts";
+import { SpeedNotice, SpeedPickCard, SpeedSign } from "./SpeedSign.tsx";
+import { removeSpeedFix, reportSpeed, useSpeedFixes, useSpeeds } from "./speeds.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
@@ -496,6 +502,8 @@ export default function Drive({
   const deadheads = useDeadheads();
   const maneuvers = useManeuvers();
   const roads = useRoads();
+  const speeds = useSpeeds();
+  const speedFixes = useSpeedFixes();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
   const turnsByLeg = useMemo(() => new Map(legs.map((l) => [l, legTurns(l, maneuvers)])), [legs, maneuvers]);
 
@@ -1468,6 +1476,12 @@ export default function Drive({
   // A course is drawn on its matched road (real streets) when there is one;
   // the cut points stay distances along the TEC shape, as everywhere else.
   const road = step?.kind === "course" && step.leg.turns ? roads.get(`${step.leg.turns.routeId}:${step.leg.turns.pattern}`) : undefined;
+  // The posted limit where the bus is, the driver's corrections first (same distances as the turns).
+  const speedKey =
+    step?.kind === "course" ? (step.leg.turns ? `${step.leg.turns.routeId}:${step.leg.turns.pattern}` : null) : step?.kind === "transfer" ? `${step.from.stop.id}>${step.to.stop.id}` : null;
+  const stretches = speedKey === null ? undefined : speeds.get(speedKey);
+  const speedRoad = useMemo(() => road ?? lineAsRoad(line), [road, line]);
+  const speedCovers = useMemo(() => fixCovers(speedRoad, speedFixes), [speedRoad, speedFixes]);
   const parts = useMemo(() => {
     const end = nextStretchEnd(revisits, cutAt);
     return road ? splitRoad(road, cutAt, end) : splitRoute(line, cutAt, end);
@@ -1598,6 +1612,31 @@ export default function Drive({
   // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
   // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
   const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
+
+  // Off the course, in a diversion or on an unsure position, no limit at all rather than the wrong road's.
+  const speedAlong = peeking || inDetour !== null || turnAlong === null || !stretches ? null : turnAlong;
+  const limit = speedAlong !== null && stretches ? postedLimitAt(stretches, speedCovers, speedAlong) : null;
+  const [speedPick, setSpeedPick] = useState<string | null>(null);
+  const [speedNoticed, setSpeedNoticed] = useFlag(SPEED_NOTICE_KEY);
+  // In a simulation nobody is driving: choosing is always allowed.
+  const handsFree = sim !== null || !onTheMove;
+  if (!handsFree && speedPick !== null) setSpeedPick(null);
+  const pickedFix = handsFree && speedPick !== null ? speedFixes.find((f) => f.id === speedPick) : undefined;
+  const toChoose = speedFixes.filter((f) => f.kmh === null);
+  const tapSpeed = () => {
+    if (!limit || speedAlong === null || !stretches) return;
+    if (limit.fix && (handsFree || limit.fix.kmh === null)) {
+      // Rolling, a second tap takes the report back; standing, the choice opens.
+      if (handsFree) setSpeedPick(limit.fix.id);
+      else removeSpeedFix(limit.fix.id);
+      return;
+    }
+    let behind: string | undefined;
+    if (leg) leg.stops.forEach((st, i) => { if ((alongs[i] ?? Infinity) <= speedAlong) behind = displayStopName(st.stop.name); });
+    const place = leg ? `Ligne ${badge?.shortName ?? ""}${behind ? `, après ${behind}` : ""}` : `À vide vers ${step?.kind === "transfer" ? displayStopName(step.to.stop.name) : "le départ"}`;
+    const fix = reportSpeed(fixPath(speedRoad, stretches, speedCovers, speedAlong), place, limit.kmh);
+    if (fix && handsFree) setSpeedPick(fix.id);
+  };
   useEffect(() => {
     const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
     return () => clearTimeout(t);
@@ -1844,6 +1883,14 @@ export default function Drive({
             )}
           </div>
         )}
+        {limit && !pickedStop && !pickedFix && <SpeedSign limit={limit} onTap={tapSpeed} />}
+        {/* Once the bus has stood a while: what was reported on the road, one tap away. */}
+        {!limit?.fix && toChoose[0] && atRest && following && !sim && !pickedStop && !pickedFix && (
+          <button type="button" className={`btn speed-todo${limit ? " is-beside" : ""}`} onClick={() => setSpeedPick(toChoose[0]?.id ?? null)}>
+            {toChoose.length > 1 ? `${toChoose.length} vitesses à corriger` : "1 vitesse à corriger"}
+          </button>
+        )}
+        {!speedNoticed && handsFree && !pickedStop && !pickedFix && !(voiceWaits && muted) && <SpeedNotice onOk={() => setSpeedNoticed(true)} />}
         {linkedBus && (
           <p className="drive-link-bus">
             <ArrowUp className="ico" style={{ rotate: `${Math.round(linkedBus.turn)}deg` }} aria-hidden="true" />
@@ -2014,6 +2061,9 @@ export default function Drive({
           {muted ? "Muet" : "Son actif"}
         </button>
       </nav>
+
+      {/* Over the whole screen, not in the map: every choice stays in sight on a phone held upright. */}
+      {pickedFix && <SpeedPickCard fix={pickedFix} onClose={() => setSpeedPick(null)} />}
 
       {menu && (
         <div className="drive-menu" role="menu">

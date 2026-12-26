@@ -163,6 +163,18 @@ const DRIVE: readonly GuideStep[] = [
     ],
   },
   {
+    id: "speed",
+    title: "La limitation de vitesse sur la carte",
+    lines: [
+      "Le rond en bas à gauche de la carte montre la limitation de la route où tu roules, pour un bus : 75 là où le panneau dit 90. Le panneau est alors écrit en dessous.",
+      "C'est à titre indicatif : elle vient d'une carte libre et peut être fausse, dépassée ou changer avec les heures d'école et les travaux. Seul le panneau sur la route compte.",
+      "Un « ? » gris : la carte ne connaît pas cette limitation. Copibus ne devine pas.",
+      "Fausse ou inconnue ? Touche le rond une fois en passant le panneau : « Noté ». Un second appui l'annule. À l'arrêt, touche « vitesses à corriger » et choisis le bon panneau. Il vaut jusqu'au prochain changement de limitation, dans ce sens, sur toutes tes courses.",
+      "Tu les retrouves dans Moi, « Vitesses corrigées ».",
+    ],
+    go: { href: "#/me?s=donnees", label: "Voir mes vitesses corrigées" },
+  },
+  {
     id: "interrupted",
     title: "Après un appel ou une app fermée",
     lines: [

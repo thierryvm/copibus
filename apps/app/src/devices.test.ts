@@ -15,6 +15,7 @@ vi.mock("./backupKeyStore.ts", () => ({
 const { syncBackup } = await import("./backup.ts");
 const { announcePulled } = await import("./backupEvents.ts");
 const { isUnused, leaveDevice } = await import("./deviceData.ts");
+const { deleteTrip, readTrips, saveTrip } = await import("./trips.ts");
 const { writeLocalVault } = await import("./vault.ts");
 
 class Device {
@@ -122,6 +123,50 @@ describe("a second device", () => {
     expect(isUnused(pc)).toBe(true);
     pc.setItem(DAY, "{}");
     expect(isUnused(pc)).toBe(false);
+  });
+});
+
+describe("saved GPS trips", () => {
+  const stop = { name: "Verviers-Central", detail: "Gare", lat: 50.588, lon: 5.862 };
+  const names = () => readTrips().map((t) => t.name).sort();
+
+  it("add up between devices, and an erased one goes everywhere", async () => {
+    saveTrip("Navette", [stop], "bus");
+    await sync();
+    const pc = new Device();
+    use(pc);
+    saveTrip("Garage", [stop], "bus");
+    await sync({ restoring: true });
+    expect(names()).toEqual(["Garage", "Navette"]);
+    use(phone);
+    await sync();
+    expect(names()).toEqual(["Garage", "Navette"]);
+    deleteTrip(readTrips().find((t) => t.name === "Navette")?.id ?? "");
+    await sync();
+    use(pc);
+    await sync();
+    expect(names()).toEqual(["Garage"]);
+    deleteTrip(readTrips()[0]?.id ?? "");
+    await sync();
+    use(phone);
+    await sync();
+    expect(names()).toEqual([]);
+  });
+
+  it("a damaged list erases nothing in the account, which puts it right", async () => {
+    saveTrip("Navette", [stop], "bus");
+    await sync();
+    for (const broken of ["{oops", '["junk"]']) {
+      phone.setItem("copibus.gps.trips", broken);
+      await sync();
+      expect(names()).toEqual(["Navette"]);
+    }
+  });
+
+  it("are unreadable in the account row", async () => {
+    saveTrip("Navette", [stop], "bus");
+    await sync();
+    expect(JSON.stringify(rows.backups)).not.toContain("Verviers");
   });
 });
 

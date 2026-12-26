@@ -3,14 +3,14 @@
  * village, a garage, a stop), Copibus computes a road a 12 m bus can take,
  * and Ève guides turn by turn like in the service drive.
  */
-import { Suspense, lazy, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { Clock, MapPin, Route as RouteIcon, Search, Warehouse, X } from "lucide-react";
 import { BANNEUX_DEPOT, NAV_MAX_STOPS, cleanPlaceQuery, searchKnownPlaces, type LatLon, type NavRoute, type Place } from "@copibus/core";
 import { useNetwork } from "./data.ts";
 import { sayNow } from "./Mascot.tsx";
 import { NavFetchError, fetchRoute, forgetRecent, knownPlaces, navErrorText, readRecent, readVehicle, rememberPlace, searchPlaces } from "./navApi.ts";
 import { TripPlan, type Plan } from "./TripPlan.tsx";
-import { deleteTrip, readTrips, saveTrip, type SavedTrip } from "./trips.ts";
+import { TRIPS_KEY, deleteTrip, readTrips, saveTrip, type SavedTrip } from "./trips.ts";
 
 const Navigate = lazy(() => import("./Navigate.tsx"));
 
@@ -51,6 +51,14 @@ export function GoTo() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [recent, setRecent] = useState(readRecent);
   const [trips, setTrips] = useState(readTrips);
+  // Trips saved on another device arrive while this screen is open.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === TRIPS_KEY) setTrips(readTrips());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [stops, setStops] = useState<Place[]>([]);
   const [plan, setPlan] = useState<Plan>({ state: "idle" });
   /** The next place picked is added as a stop instead of replacing the destination. */
@@ -245,7 +253,7 @@ export function GoTo() {
       )}
 
       <p className="muted small">
-        Tes trajets et dernières destinations restent sur ce téléphone. La recherche et l'itinéraire passent par Copibus (qui n'enregistre pas ta position) vers des services
+        Tes trajets restent sur cet appareil et, si ta sauvegarde est active, chiffrés dans ton compte. Tes dernières destinations restent ici. La recherche et l'itinéraire passent par Copibus (qui n'enregistre pas ta position) vers des services
         libres : Photon (komoot) et Valhalla (FOSSGIS), données © OpenStreetMap. Vérifie toujours la signalisation : la carte peut ignorer un chantier ou une limite récente.
       </p>
 

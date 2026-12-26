@@ -78,7 +78,7 @@ export function Privacy() {
           pour calculer l'itinéraire (voir « Les services qui interviennent »). Copibus ne l'enregistre jamais.
         </p>
         <p className="small">
-          Tes trajets enregistrés et tes dernières destinations restent sur ce téléphone, hors de la sauvegarde chiffrée.
+          Tes dernières destinations restent sur ce téléphone. Tes trajets enregistrés aussi, sauf si tu actives la sauvegarde chiffrée : elle les garde alors pour tes autres appareils.
         </p>
         <p className="small">Les photos du Scanner sont lues sur le téléphone. Elles ne sont envoyées à personne.</p>
       </Part>
@@ -112,7 +112,7 @@ export function Privacy() {
         </p>
         <p className="small">
           <strong>Ce qu'elle contient :</strong> tes réglages, ton code voix si tu en as un, tes services scannés, ton planning et son historique, tes heures,
-          tes corrections, les étapes du guide déjà vues et la dernière course libre choisie. Jamais ta position GPS ni les photos du Scanner.
+          tes corrections, les étapes du guide déjà vues, tes trajets enregistrés (noms et adresses de leurs étapes) et la dernière course libre choisie. Jamais ta position GPS ni les photos du Scanner.
         </p>
         <p className="small">
           <strong>Qui peut la lire :</strong> toi seul. Elle est chiffrée sur ton téléphone avec une clé que ton coffre protège. Le serveur garde un bloc

@@ -1425,6 +1425,9 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 .speed.is-unknown .speed-sign, .speed-sign.is-unknown { background: #e3e8ef; border-color: #6b7788; color: #2b3442; }
 .speed.is-noted .speed-sign { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 .speed-sign .ico { width: 32px; height: 32px; stroke-width: 3; }
+/* « Remettre la voix d'Ève » keeps its place at the bottom of the map: the sign moves above it. */
+.drive-map:has(.drive-voice-back) .speed { bottom: 92px; }
+.drive-map:has(.drive-voice-back) .speed-todo { display: none; }
 .speed-todo { position: absolute; left: 12px; bottom: 12px; z-index: 1; min-height: 52px; max-width: calc(100% - 24px); }
 .speed-todo.is-beside { left: 150px; max-width: calc(100% - 162px); }
 .speed-pick { display: grid; gap: 10px; }

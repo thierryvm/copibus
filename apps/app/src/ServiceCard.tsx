@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, Check, Navigation, Play } from "lucide-react";
 import {
   dutyServices,
@@ -12,7 +12,7 @@ import {
 } from "@copibus/core";
 import { DAY_STATUS_LABELS, type DayStatus } from "./dayStatus.ts";
 import { readPlanDay } from "./planning.ts";
-import { DAY_CODE_LABELS, clock, saveDayService, saveDayVersion, savedOrPlannedService, savedVersionId, useDayChoices, ymdToDate } from "./data.ts";
+import { DAY_CODE_LABELS, NO_SERVICE, clock, readDayChoice, restoreDayChoice, saveDayService, saveDayVersion, savedOrPlannedService, savedVersionId, useDayChoices, ymdToDate } from "./data.ts";
 
 const dayMonth = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 
@@ -379,6 +379,10 @@ export function ServiceSheet({
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
+  // The day as it was when the sheet opened: « Annuler » puts it back.
+  const [before] = useState(() => readDayChoice(ymd));
+  const now = readDayChoice(ymd);
+  const removed = now.service === NO_SERVICE && before.service !== NO_SERVICE;
   const planned = readPlanDay(ymd);
   const catalogue = dutyServices(versions);
   // A service of the driver's planning is offered even before Copibus knows a version of it.
@@ -407,8 +411,15 @@ export function ServiceSheet({
             {/* Focus lands on the title, not on « Fermer » (iOS drew it as selected). */}
             <h2 id="sheet-title" tabIndex={-1} autoFocus>Quel service ce jour&#8209;là&nbsp;?</h2>
           </div>
-          <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
-            Fermer
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              if (now.service !== before.service || now.version !== before.version) onStorageError(!restoreDayChoice(ymd, before));
+              ref.current?.close();
+            }}
+          >
+            Annuler
           </button>
         </div>
         <div className="sheet-grid" role="group" aria-label="Services">
@@ -425,10 +436,18 @@ export function ServiceSheet({
               {optionMask(versions, s, ymd, day, special) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day, special)}</span>}
             </button>
           ))}
-          <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={chosen === null} onClick={() => onStorageError(!saveDayService(ymd, null))}>
+          <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={now.service === NO_SERVICE} onClick={() => onStorageError(!saveDayService(ymd, null))}>
             Aucun
           </button>
         </div>
+        {removed && (
+          <div className="sheet-result is-warn" role="status">
+            <p>
+              <strong>Aucun service ce jour-là</strong>
+            </p>
+            <p>Touché par erreur ? « Annuler » remet le jour comme avant.</p>
+          </div>
+        )}
         {result && (
           <div className={`sheet-result${result.ok ? " is-ok" : " is-warn"}`} role="status">
             <p>

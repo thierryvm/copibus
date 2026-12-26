@@ -44,14 +44,14 @@ const STATUS: Record<WakeLockState, string> = {
 };
 
 /**
- * Over the driving map, only when the phone does not keep the screen on: after a
+ * Above the driving map (it used to hide the road), only when the phone does not keep the screen on: after a
  * reload Safari wants a touch first, and any touch will do.
  */
 export function ScreenOffWarning({ state }: { state: WakeLockState }) {
   const [asked, setAsked] = useState(false);
   if (state !== "error" && state !== "lost") return null;
   return (
-    <button type="button" className="btn btn-big btn-go drive-voice-back" onClick={() => setAsked(true)}>
+    <button type="button" className="btn btn-big drive-screen-on" onClick={() => setAsked(true)}>
       {asked ? "Le téléphone refuse : je réessaie tout seul" : "Garder l'écran allumé"}
     </button>
   );

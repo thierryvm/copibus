@@ -254,7 +254,7 @@ export function GoTo() {
 
       <p className="muted small">
         Tes trajets restent sur cet appareil et, si ta sauvegarde est active, chiffrés dans ton compte. Tes dernières destinations restent ici. La recherche et l'itinéraire passent par Copibus (qui n'enregistre pas ta position) vers des services
-        libres : Photon (komoot) et Valhalla (FOSSGIS), données © OpenStreetMap. Vérifie toujours la signalisation : la carte peut ignorer un chantier ou une limite récente.
+        libres : Photon (komoot) et Valhalla (FOSSGIS), données © OpenStreetMap.
       </p>
 
       {driving && (

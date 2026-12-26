@@ -74,6 +74,10 @@ Affichés **en mots et avec une icône**, jamais par la couleur seule. Règle du
 - Avec « réduire les animations », le point du suivi en direct ne pulse plus (point plein fixe) et la bouche d'EVE reste immobile (l'état « parle » est montré par une icône).
 - La bouche d'EVE suit la parole : événements `boundary` de la synthèse vocale, ou volume réel pour la voix premium.
 
+## Facile et rapide (règle de Thierry, 26/12/2026)
+
+Comme dans Waze : chaque action est facile et rapide. En roulant, un seul appui sur un gros bouton, sans passer par un menu ; le détail attend l'arrêt. Une même action n'a qu'une place, celle où on la cherche. Le bouton le plus visible est toujours le choix le plus sûr.
+
 ## Navigation
 
 - Écrans principaux : barre du bas de 84 px, translucide avec flou.

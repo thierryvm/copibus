@@ -759,7 +759,8 @@ export default function Drive({
     asking.current = false;
     if (yes) onClose();
   };
-  useBackGesture(() => void leave());
+  // An open menu closes first: going back out of a menu must never stop the guidance.
+  useBackGesture(() => (menu ? setMenu(false) : void leave()));
 
   const busPos: LatLon | null = !sim
     ? (fix?.pos ?? null)
@@ -1750,6 +1751,7 @@ export default function Drive({
       </header>
 
       <div className="drive-view">
+      {!(voiceWaits && muted) && <ScreenOffWarning state={screen} />}
       {turnShown && <TurnBanner turn={turnShown} />}
       <div className="drive-map">
         <div ref={mapBox} className={`drive-map-canvas${mapReady ? "" : " is-loading"}`} />
@@ -1790,7 +1792,6 @@ export default function Drive({
           </p>
         )}
         {/* One big button at a time: the touch that brings the voice back also keeps the screen on. */}
-        {!(voiceWaits && muted) && <ScreenOffWarning state={screen} />}
         {voiceWaits && muted && (
           <button type="button" className="btn btn-big btn-go drive-voice-back" onClick={unmute}>
             Remettre la voix d'Ève{screen === "error" || screen === "lost" ? " et garder l'écran allumé" : ""}
@@ -2017,6 +2018,9 @@ export default function Drive({
 
       {menu && (
         <div className="drive-menu" role="menu">
+          <button type="button" role="menuitem" className="btn btn-ghost drive-menu-close" onClick={() => setMenu(false)}>
+            <X className="ico" aria-hidden="true" /> Fermer le menu
+          </button>
           {!sim && (
             <button type="button" role="menuitem" className="btn btn-big drive-sync" disabled={!liveDrive && manual === null} onClick={() => { setMenu(false); followClock(); }}>
               Revenir à l'étape en cours

@@ -491,7 +491,7 @@ export function Me() {
               />
               <div className="toggle-row toggle-static">
                 <span className="toggle-text">
-                  <span className="toggle-label">Carte en conduite</span>
+                  <span className="toggle-label">Couleur de la carte en conduite</span>
                   <span className="toggle-help">Auto : sombre du coucher au lever du soleil, pour ne pas être ébloui.</span>
                 </span>
               </div>

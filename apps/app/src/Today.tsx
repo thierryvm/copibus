@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { Pencil, Play, TriangleAlert } from "lucide-react";
 import {
   connectionLabel,
@@ -18,7 +18,6 @@ import {
   planDutyDay,
   versionDayMask,
   stopLabel,
-  streetViewUrl,
   toServiceDate,
   tripGpx,
   vehicleChanges,
@@ -50,6 +49,7 @@ import { planHours, readPlanDay } from "./planning.ts";
 import { secondsSinceMidnight } from "./clock.ts";
 import { dayStillPicked, useServiceDay } from "./serviceDay.ts";
 import { useToday } from "./useToday.ts";
+import { stopLinks, useStreetViews } from "./streetViews.ts";
 import {
   DAY_CODE_LABELS,
   REGION,
@@ -118,11 +118,14 @@ const SAME_PLACE_M = 400;
 
 
 function StreetViewLink({ stop, heading, label }: { stop: Stop; heading: number | null; label: string }) {
-  return (
-    <a className="sv-link" href={streetViewUrl(stop.lat, stop.lon, heading)} target="_blank" rel="noopener noreferrer">
-      {label}
-    </a>
-  );
+  return stopLinks(useStreetViews(), stop, heading).map(({ kind, href }, i) => (
+    <Fragment key={kind}>
+      {i > 0 && " · "}
+      <a className="sv-link" href={href} target="_blank" rel="noopener noreferrer">
+        {kind === "street" ? label : "Voir sur la carte"}
+      </a>
+    </Fragment>
+  ));
 }
 
 /** The route as a small map: equirectangular projection, start and end marked. */
@@ -468,6 +471,7 @@ export function DutySheet({
     // An empty run toward a found course ends at that course's first stop.
     const nextMatch = matches[i + 1];
     const hlpTarget = entry.kind === "HLP" && nextMatch?.status === "found" ? (nextMatch.trip.times[0]?.stop ?? null) : null;
+    const hlpShape = hlpTarget && nextMatch?.status === "found" ? nextMatch.pkg.patterns[nextMatch.trip.pattern]?.shape : undefined;
     const prevMatch = i > 0 ? matches[i - 1] : undefined;
     const hlpFrom = prevMatch?.status === "found" ? (prevMatch.trip.times[prevMatch.trip.times.length - 1]?.stop ?? null) : null;
     const badge = STEP_BADGES[entry.kind];
@@ -573,7 +577,7 @@ export function DutySheet({
           {hlpTarget && (
             <p className="small">
               Place-toi à <strong>{stopLabel(hlpTarget)}</strong>.{" "}
-              <StreetViewLink stop={hlpTarget} heading={null} label="Voir l'arrêt (Street View)" />
+              <StreetViewLink stop={hlpTarget} heading={hlpShape ? headingAlong(decodePolyline(hlpShape), 0) : null} label="Voir l'arrêt (Street View)" />
             </p>
           )}
           {hlpTarget && (

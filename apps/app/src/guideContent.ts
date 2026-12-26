@@ -115,7 +115,7 @@ const DRIVE: readonly GuideStep[] = [
       "Voir les étapes suivantes : « Suivant », autant de fois que tu veux (le bouton passe à droite, à la place du son). La carte montre leur tracé et leurs arrêts.",
       "Revenir à ta place : « Reprendre », au milieu. Ou à tout moment, « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène.",
       "Tant que « Tu regardes une autre étape » est affiché, Ève ne guide plus. Si tu oublies de revenir, elle reprend toute seule quand tu roules sur ta course, après une quinzaine de secondes.",
-      "Voir les arrêts plus loin sans quitter ta course : fais glisser la carte et touche un arrêt pour lire son nom et son heure. Ève continue de te guider. Pour revenir : « Recentrer ».",
+      "Voir les arrêts plus loin sans quitter ta course : fais glisser la carte et touche un arrêt pour lire son nom et son heure, et le voir en photo avec « Voir l'arrêt (Street View) » (à l'arrêt, pas en roulant). Ève continue de te guider. Pour revenir : « Recentrer ».",
       "En pause ou au terminus, « Suivant » passe pour de bon à la course d'après. « Revenir à l'étape en cours » te ramène à la pause.",
       "Toute la journée d'un coup : la liste « étape par étape » dans Aujourd'hui, à regarder avant de partir.",
     ],

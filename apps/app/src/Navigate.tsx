@@ -32,7 +32,9 @@ import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { hushEve, sayAfter as say, sayNow, wakeEve } from "./Mascot.tsx";
 import { warmVoice } from "./cloudVoice.ts";
-import { fetchRoute, readVehicle } from "./navApi.ts";
+import { useConfirm } from "./Confirm.tsx";
+import { useBackGesture } from "./driveSession.ts";
+import { NavFetchError, fetchRoute, readVehicle } from "./navApi.ts";
 import { useNavMap } from "./navMap.ts";
 
 /** Simulated bus speed (m/s): about 50 km/h, sped up 4 times. */
@@ -82,6 +84,8 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
   const [follow, setFollow] = useState(true);
   const [offSince, setOffSince] = useState<number | null>(null);
   const [rerouting, setRerouting] = useState(false);
+  /** The last try for a new route failed: the driver is told to join the planned road again. */
+  const [noRoute, setNoRoute] = useState<"offline" | "failed" | null>(null);
   const [arrived, setArrived] = useState(false);
   const [simStart] = useState(() => Date.now());
   const trackRef = useRef<{ along: number; time: number } | null>(null);
@@ -162,10 +166,12 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
   if (off !== null && off > REROUTE_OFF_M && offSince === null) setOffSince(nowMs);
   if ((off === null || off <= REROUTE_OFF_M) && offSince !== null) setOffSince(null);
   // Decided while rendering (React's "adjust state on change" pattern); the effect below fetches.
+  if (noRoute !== null && along !== null) setNoRoute(null);
   if (!rerouting && !arrived && fix && shouldReroute(off, offSince, routeAt, nowMs)) setRerouting(true);
   useEffect(() => {
     if (!rerouting || !fix) return;
-    if (!muted) sayNow("Je recalcule l'itinéraire.");
+    // Said once per episode: the tries that follow a failure stay silent.
+    if (!muted && noRoute === null) sayNow("Je recalcule l'itinéraire.");
     let alive = true;
     const left = stops.slice(reached);
     fetchRoute(fix.pos, left.map((p): LatLon => [p.lat, p.lon]), fix.heading, vehicle)
@@ -175,9 +181,14 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
         saidRef.current = new Set([...saidRef.current].filter((k) => k === "start" || k.startsWith("stop:")));
         setBase(reached);
         setRoute(r);
+        setNoRoute(null);
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         // Kept on the old route; the next try waits REROUTE_MIN_GAP_MS.
+        if (!alive) return;
+        const why = e instanceof NavFetchError && e.kind === "offline" ? "offline" : "failed";
+        if (!muted && noRoute === null) sayNow(`${why === "offline" ? "Pas de réseau" : "Je ne trouve pas de nouveau chemin"}. Rejoins le trajet prévu, je réessaie.`);
+        setNoRoute(why);
       })
       .finally(() => {
         if (!alive) return;
@@ -218,25 +229,44 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
 
   const map = useNavMap(mapBox, night, { line: route.line, along, bus, heading, stops: stops.slice(reached).map((p): LatLon => [p.lat, p.lon]), follow, fast: simulate }, () => setFollow(false));
 
+  // Leaving in the middle of the road asks first, like the service drive.
+  const [ask, confirmSheet] = useConfirm();
+  const asking = useRef(false);
+  const leave = async () => {
+    if (simulate || arrived) return onClose();
+    if (asking.current) return;
+    asking.current = true;
+    const yes = await ask({ title: "Arrêter le guidage ?", text: `Ève ne te guidera plus vers ${dest.name}.`, ok: "Arrêter" });
+    asking.current = false;
+    if (yes) onClose();
+  };
+  useBackGesture(() => void leave());
+
+  // Without network the driver stays off the road in words too, even when the last fix gets old.
+  const away = offRoute || noRoute !== null;
+  const awayText = noRoute !== null ? "Rejoins le trajet prévu" : "Ève calcule un nouveau chemin…";
   const phrase = next ? maneuverPhrase(next.maneuver) : null;
   return createPortal(
     <div className="drive nav" role="dialog" aria-modal="true" aria-label={`GPS vers ${dest.name}`}>
       <header className="drive-top tone-line">
-        <button type="button" className="drive-exit" onClick={onClose} aria-label="Quitter le GPS">
+        <button type="button" className="drive-exit" onClick={() => void leave()} aria-label="Quitter le GPS">
           <ArrowLeft className="ico" aria-hidden="true" />
           <span className="drive-exit-text">Fin</span>
         </button>
         <span className="drive-badge drive-badge-empty nav-turn" aria-hidden="true">
-          <TurnIcon m={arrived || offRoute ? null : (next?.maneuver ?? null)} />
+          <TurnIcon m={arrived || away ? null : (next?.maneuver ?? null)} />
         </span>
         <div className="drive-head" aria-live="polite">
-          <p className="drive-mode">{arrived ? "Arrivé" : offRoute ? "Hors itinéraire" : next ? formatDistance(next.distM) : formatDistance(left)}</p>
+          <p className="drive-mode">{arrived ? "Arrivé" : away ? "Hors itinéraire" : next ? formatDistance(next.distM) : formatDistance(left)}</p>
           <p className="drive-dest">
-            {arrived ? dest.name : offRoute ? "Ève calcule un nouveau chemin…" : phrase ? capitalize(phrase) : `Continue vers ${target.name}`}
+            {arrived ? dest.name : away ? awayText : phrase ? capitalize(phrase) : `Continue vers ${target.name}`}
           </p>
         </div>
       </header>
 
+      {confirmSheet}
+      <div className="drive-view">
+      <ScreenOffWarning state={screen} />
       <div className="drive-map">
         <div ref={mapBox} className={`drive-map-canvas${map.ready ? "" : " is-loading"}`} />
         {!map.ready && (
@@ -244,14 +274,20 @@ export default function Navigate({ initial, stops, simulate, onClose }: { initia
             <p className="drive-map-cover-title">{map.failed ? "Carte indisponible · Guidage vocal actif" : "Chargement de la carte…"}</p>
           </div>
         )}
-        <ScreenOffWarning state={screen} />
-        {rerouting && <p className="drive-off">Nouvel itinéraire…</p>}
+        {noRoute !== null ? (
+          <p className="drive-off" role="status">
+            {noRoute === "offline" ? "Pas de réseau" : "Pas de nouveau chemin"} : je réessaie tout seul
+          </p>
+        ) : (
+          rerouting && <p className="drive-off">Nouvel itinéraire…</p>
+        )}
         {!simulate && gps === "denied" && <p className="drive-off">GPS refusé : autorise la position pour Copibus.</p>}
         {!follow && (
           <button type="button" className="btn drive-recenter" onClick={() => setFollow(true)}>
             <LocateFixed className="ico" aria-hidden="true" /> Recentrer
           </button>
         )}
+      </div>
       </div>
 
       <footer className="nav-foot">

@@ -1,36 +1,30 @@
 import { PastePlanningLink } from "./Week.tsx";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { ArrowDown, ArrowUp, CalendarDays, Check, FileText, PenLine, Smartphone, X } from "lucide-react";
 import {
   DAY_CODES,
   dutyServices,
-  findCourseTrip,
-  formatClock,
   mergeScreens,
   parseOmSheet,
   parseScreen,
   parseWeekScreens,
-  parseServiceTime,
   scanDays,
   scanToVersion,
   sheetDayMask,
   versionDayMask,
   splitServiceCode,
-  stopLabel,
-  suggestDayCode,
   toServiceDate,
   unresolvedTasks,
   type DayCode,
   type DutyVersion,
   type IsoWeekday,
-  type LinePackage,
   type ScanDay,
-  type ScanEntry,
   type OmSheet,
   type WeekScreenDay,
 } from "@copibus/core";
 import { FardeReview } from "./FardeScan.tsx";
-import { DAY_CODE_LABELS, clock, useDuties, useNetwork } from "./data.ts";
+import { DAY_CODE_LABELS, clock, formatYmd, useDuties, useNetwork } from "./data.ts";
+import { compareWithTec, dayCodeFor, guessScanDate } from "./scanDate.ts";
 import { SaveButtons, ScanImpactCards, useScanImpact } from "./ScanImpact.tsx";
 import { storeScannedVersion, undoLastScan } from "./scanSave.ts";
 import { OcrEngineError, prefetchOcr, readPictures, type OcrProgress } from "./ocr.ts";
@@ -55,45 +49,8 @@ type Step =
 
 const LETTERS = ["L", "M", "M", "J", "V", "S", "D"] as const;
 
-function minutesToClock(min: number): string {
-  return `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-}
-
-/** One course of the reading compared with the TEC timetable of the chosen date. */
-export function compareWithTec(task: ScanEntry, packages: readonly LinePackage[], ymd: string): { ok: boolean; text: string } | null {
-  if (task.type !== "COM" || !task.course) return null;
-  let start: number | undefined;
-  try {
-    start = parseServiceTime(task.start);
-  } catch {
-    start = undefined;
-  }
-  const match = findCourseTrip(packages, task.course, ymd, start);
-  switch (match.status) {
-    case "found": {
-      const first = match.trip.times[0];
-      const last = match.trip.times.at(-1);
-      if (!first || !last) return { ok: false, text: "Course TEC sans arrêts." };
-      if (!match.departsAtStart) return { ok: false, text: `Le TEC la fait partir à ${formatClock(first.departure)}, la capture dit ${clock(task.start)}.` };
-      const arrival = formatClock(last.arrival);
-      const expected = task.durationMin === null || start === undefined ? null : minutesToClock(Math.round(start / 60) + task.durationMin);
-      if (expected !== null && expected !== arrival) {
-        return { ok: false, text: `Départ identique ; arrivée TEC ${arrival}, la capture donne ${expected}.` };
-      }
-      return { ok: true, text: `Identique au TEC : ${stopLabel(first.stop)} → ${stopLabel(last.stop)}, arrivée ${arrival}.` };
-    }
-    case "invalid-course":
-      return { ok: false, text: `« ${task.course} » n'est pas un numéro de course lisible.` };
-    case "unknown-line":
-      return { ok: false, text: `La ligne ${match.line} n'est pas dans Copibus.` };
-    case "none":
-      return { ok: false, text: "Aucune course de ce numéro ne roule ce jour-là au TEC : vérifie la date ou le chiffre." };
-    case "ambiguous":
-      return { ok: false, text: `${match.count} courses TEC portent ce numéro ce jour-là : Copibus ne choisit pas.` };
-  }
-}
-
 export { addToImport } from "./scanSave.ts";
+export { compareWithTec } from "./scanDate.ts";
 
 import { failureMessage } from "./ocrMessages.ts";
 export { failureMessage };
@@ -118,8 +75,18 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
   const [service, setService] = useState(/^\d{1,4}$/.test(code.number) ? code.number : "");
   const [variant, setVariant] = useState(code.variant ?? "");
   const [days, setDays] = useState<IsoWeekday[]>(() => scanDays(day) ?? []);
-  const [dayCode, setDayCode] = useState<DayCode>(() => suggestDayCode(scanDays(day) ?? []));
-  const [checkYmd, setCheckYmd] = useState(() => toServiceDate(new Date()));
+  const [today] = useState(() => toServiceDate(new Date()));
+  // The day type comes from the TEC calendar of the day the sheet runs, never from the weekdays alone:
+  // a school-holiday Monday looks like any other Monday (audit of 2026-12-26). The driver's own choice wins.
+  const [pickedYmd, setPickedYmd] = useState<string | null>(null);
+  const [pickedCode, setPickedCode] = useState<DayCode | null>(null);
+  const guessed = useMemo(
+    () => (network.state === "ok" ? guessScanDate(day, service, days, today, network) : today),
+    [network, day, service, days, today],
+  );
+  const checkYmd = pickedYmd ?? guessed;
+  const services = network.state === "ok" ? network.services : [];
+  const dayCode = pickedCode ?? dayCodeFor(services, checkYmd, days);
   const [error, setError] = useState<string | null>(null);
 
   const draft = service && days.length > 0 ? scanToVersion(day, service, variant.trim() || null, days, dayCode) : null;
@@ -174,7 +141,7 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
         </div>
         <label className="scan-field">
           <span className="small muted">Type de jour TEC</span>
-          <select value={dayCode} onChange={(e) => setDayCode(e.target.value as DayCode)}>
+          <select value={dayCode} onChange={(e) => setPickedCode(e.target.value as DayCode)}>
             {DAY_CODES.map((c) => (
               <option key={c} value={c}>
                 {DAY_CODE_LABELS[c]}
@@ -183,12 +150,19 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
           </select>
         </label>
         <label className="scan-field scan-field-wide">
-          <span className="small muted">Date de la capture (pour comparer au TEC)</span>
+          <span className="small muted">Jour du service (pour comparer au TEC)</span>
           <input
             type="date"
             value={`${checkYmd.slice(0, 4)}-${checkYmd.slice(4, 6)}-${checkYmd.slice(6, 8)}`}
-            onChange={(e) => e.target.value && setCheckYmd(e.target.value.replaceAll("-", ""))}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setPickedYmd(e.target.value.replaceAll("-", ""));
+              setPickedCode(null);
+            }}
           />
+          <span className="small muted">
+            Le {formatYmd(checkYmd)} : {DAY_CODE_LABELS[dayCode]}. Ce n'est pas ce jour-là ? Change la date.
+          </span>
         </label>
       </div>
 
@@ -265,6 +239,13 @@ function Review({ day, onRestart, onSaved }: { day: ScanDay; onRestart: () => vo
 }
 
 type Mode = "week" | "farde" | "planning";
+
+/** What each tab is for, in one line above its button. */
+const PURPOSE: Record<Mode, string> = {
+  week: "Charge tes jours de travail depuis des captures de « Mon planning ». Copibus prépare ensuite chaque journée.",
+  farde: "Ajoute un service que Copibus ne connaît pas encore, avec une photo de la feuille de la farde.",
+  planning: "Ajoute un service que Copibus ne connaît pas encore, avec le détail d'un jour dans « Mon planning ».",
+};
 
 /**
  * What a reading of "Mon planning" captures shows: the week list (one line per
@@ -416,52 +397,14 @@ export default function Scanner() {
               <Smartphone className="scan-mode-ico" aria-hidden="true" /> Détail d'un jour
             </button>
           </div>
-          {mode === "week" ? (
-            <div className="card scan-howto">
-              <p>
-                <strong>À quoi ça sert :</strong> charger tes jours de travail (service, heures, repos) pour que Copibus prépare chaque journée et
-                choisisse tout seul la bonne feuille.
-              </p>
-              <ol className="small">
-                <li>Dans l'appli Keolis, ouvre « Mon planning » : la liste des jours, un jour par ligne.</li>
-                <li>Fais une capture d'écran. Si la semaine ne tient pas, fais-en une deuxième après avoir fait défiler.</li>
-                <li>Appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
-                <li>Copibus les lit sur ce téléphone (rien n'est envoyé) et te montre chaque jour : tu corriges si besoin, puis tu enregistres.</li>
-              </ol>
-              <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
-                <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
-              </button>
-              <PastePlanningLink today={toServiceDate(new Date())} />
-            </div>
-          ) : mode === "farde" ? (
-            <div className="card scan-howto">
-              <p>
-                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir de la feuille papier de la farde
-                du dépôt.
-              </p>
-              <ol className="small">
-                <li>Ouvre la farde à la page du service : le tableau avec toutes les courses (Déb Serv, Fin Serv, lignes, voyages).</li>
-                <li>Photographie la page bien à plat, en entier, sans reflet ni ombre. Tu peux ajouter les pages de chaque voyage : elles aident à lire les numéros.</li>
-                <li>Appuie sur « Choisir mes photos » et prends-les dans tes photos (ou l'appareil photo).</li>
-                <li>Copibus lit la feuille sur ce téléphone, retrouve chaque course dans les horaires TEC, puis te montre la journée. Tu corriges ce qu'il faut et tu enregistres.</li>
-              </ol>
-            </div>
-          ) : (
-            <div className="card scan-howto">
-              <p>
-                <strong>À quoi ça sert :</strong> ajouter un service que Copibus ne connaît pas encore, à partir du détail d'un jour dans
-                l'app « Mon planning ». Pour charger ta semaine, c'est l'onglet « Ma semaine ».
-              </p>
-              <ol className="small">
-                <li>Ouvre « Mon planning » et touche le jour du service : la liste de ses tâches (courses, bus, heures).</li>
-                <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
-                <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
-                <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
-              </ol>
-            </div>
-          )}
           <div className="card me-card">
-            <label className="btn btn-big btn-file">
+            <p>{PURPOSE[mode]}</p>
+            {pages.length > 0 && (
+              <button type="button" className="btn btn-big" onClick={() => void read()}>
+                Lire {mode === "farde" ? (pages.length === 1 ? "la photo" : `les ${pages.length} photos`) : pages.length === 1 ? "la capture" : `les ${pages.length} captures`}
+              </button>
+            )}
+            <label className={`btn btn-file ${pages.length === 0 ? "btn-big" : "btn-ghost"}`}>
               {mode === "farde" ? (pages.length === 0 ? "Choisir mes photos" : "Ajouter des photos") : pages.length === 0 ? "Choisir mes captures" : "Ajouter des captures"}
               <input type="file" accept="image/*" multiple onChange={addFiles} />
             </label>
@@ -490,11 +433,6 @@ export default function Scanner() {
                 ))}
               </ol>
             )}
-            {pages.length > 0 && (
-              <button type="button" className="btn btn-big" onClick={() => void read()}>
-                Lire {mode === "farde" ? (pages.length === 1 ? "la photo" : `les ${pages.length} photos`) : pages.length === 1 ? "la capture" : `les ${pages.length} captures`}
-              </button>
-            )}
             <p className="muted small" role="status">
               {engine === "ready" ? (
                 <>
@@ -504,7 +442,46 @@ export default function Scanner() {
                   ? "Moteur de lecture pas encore téléchargé : il le sera à la lecture (réseau nécessaire, mieux en wifi)."
                   : "Téléchargement du moteur de lecture en arrière-plan (environ 5 Mo, une seule fois)…"}
             </p>
+            {mode === "week" && pages.length === 0 && (
+              <>
+                <button type="button" className="btn btn-ghost" onClick={() => setStep({ name: "week", days: [], how: "manual" })}>
+                  <PenLine className="ico" aria-hidden="true" /> Ou saisir ma semaine à la main
+                </button>
+                <PastePlanningLink today={toServiceDate(new Date())} />
+              </>
+            )}
           </div>
+          {mode === "week" ? (
+            <details className="card scan-howto">
+              <summary>Comment faire, étape par étape</summary>
+              <ol className="small">
+                <li>Dans l'appli Keolis, ouvre « Mon planning » : la liste des jours, un jour par ligne.</li>
+                <li>Fais une capture d'écran. Si la semaine ne tient pas, fais-en une deuxième après avoir fait défiler.</li>
+                <li>Appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+                <li>Copibus les lit sur ce téléphone (rien n'est envoyé) et te montre chaque jour : tu corriges si besoin, puis tu enregistres.</li>
+              </ol>
+            </details>
+          ) : mode === "farde" ? (
+            <details className="card scan-howto">
+              <summary>Comment faire, étape par étape</summary>
+              <ol className="small">
+                <li>Ouvre la farde à la page du service : le tableau avec toutes les courses (Déb Serv, Fin Serv, lignes, voyages).</li>
+                <li>Photographie la page bien à plat, en entier, sans reflet ni ombre. Tu peux ajouter les pages de chaque voyage : elles aident à lire les numéros.</li>
+                <li>Appuie sur « Choisir mes photos » et prends-les dans tes photos (ou l'appareil photo).</li>
+                <li>Copibus lit la feuille sur ce téléphone, retrouve chaque course dans les horaires TEC, puis te montre la journée. Tu corriges ce qu'il faut et tu enregistres.</li>
+              </ol>
+            </details>
+          ) : (
+            <details className="card scan-howto">
+              <summary>Comment faire, étape par étape</summary>
+              <ol className="small">
+                <li>Ouvre « Mon planning » et touche le jour du service : la liste de ses tâches (courses, bus, heures).</li>
+                <li>Fais des captures d'écran du haut vers le bas, en les faisant se chevaucher un peu.</li>
+                <li>Reviens ici, appuie sur « Choisir mes captures » et prends-les dans tes photos.</li>
+                <li>Copibus les lit sur ce téléphone (rien n'est envoyé), compare chaque course au TEC quand les horaires TEC sont chargés, et te montre le résultat avant d'enregistrer.</li>
+              </ol>
+            </details>
+          )}
           <p className="muted small">
             Rien ne quitte ton téléphone : la lecture se fait ici, sans intelligence artificielle, et seuls les heures, lieux, courses, bus et
             jours sont gardés. Les photos ne sont pas conservées, ni les noms ou numéros qu'elles montrent. La première lecture télécharge le

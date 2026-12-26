@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { DutyVersion } from "@copibus/core";
+import { useConfirm } from "./Confirm.tsx";
 import { useDuties } from "./data.ts";
 import { scanImpact, type ScanImpact } from "./scanSave.ts";
 
@@ -27,17 +28,28 @@ export function SaveButtons({
   onRetake: () => void;
   onSave: (update: boolean) => void;
 }) {
+  const [ask, confirmSheet] = useConfirm();
+  const replaceKnown = async () => {
+    const yes = await ask({
+      title: "Remplacer la version connue ?",
+      text: "Seulement si ta feuille a vraiment changé. Copibus suivra ta lecture à la place de la version vérifiée. Tu pourras annuler juste après.",
+      ok: "Remplacer",
+    });
+    if (yes) onSave(true);
+  };
   const differs = impact !== null && impact.catalogue.length > 0 && !impact.identical;
   return (
     <div className="scan-actions">
       {differs ? (
         <>
-          <button type="button" className="btn btn-ghost" onClick={onRetake}>
+          {/* The checked version is the safe answer, so it is the button that stands out. */}
+          <button type="button" className="btn" onClick={onRetake}>
             Garder la version connue
           </button>
-          <button type="button" className="btn" disabled={disabled} onClick={() => onSave(true)}>
+          <button type="button" className="btn btn-ghost" disabled={disabled} onClick={() => void replaceKnown()}>
             C'est une mise à jour
           </button>
+          {confirmSheet}
         </>
       ) : (
         <>
@@ -76,7 +88,7 @@ export function ScanImpactCards({ impact }: { impact: ScanImpact | null }) {
             <p>
               <strong><Check className="ico ico-ok" aria-hidden="true" /> Identique au catalogue de Copibus</strong>
             </p>
-            <p className="small">Le service {c.label} est déjà connu, tâche par tâche. Rien à faire.</p>
+            <p className="small">Le service {c.label} est déjà connu : mêmes courses, mêmes heures. Rien à faire.</p>
           </div>
         ) : (
           <div key={`c-${c.version.id}`} className="card warn-card" role="status">
@@ -86,9 +98,9 @@ export function ScanImpactCards({ impact }: { impact: ScanImpact | null }) {
             <p className="small">Ta lecture diffère sur {c.differences.length} point(s) :</p>
             <Differences items={c.differences} />
             <p className="small">
-              La farde ou le planning a changé ? Touche « C'est une mise à jour » : ta lecture remplace l'ancienne version, gardée dans
-              l'historique, et tu peux annuler juste après. Sinon, c'est sans doute une erreur de lecture : garde la version connue ou corrige
-              les lignes.
+              Regarde d'abord le type de jour ci-dessus : un congé scolaire et un jour d'école n'ont pas la même feuille. Dans le doute, garde la
+              version connue. Ta feuille a vraiment changé ? Touche « C'est une mise à jour » : l'ancienne reste dans l'historique et tu peux
+              annuler juste après.
             </p>
           </div>
         ),

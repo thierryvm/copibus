@@ -9,6 +9,8 @@ import { Me } from "./Me.tsx";
 import { NewDevice } from "./NewDevice.tsx";
 import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
+import { Welcome } from "./Welcome.tsx";
+import { needsWelcome, signedIn, welcomeDone } from "./welcomeState.ts";
 import { Week } from "./Week.tsx";
 import { useOnline } from "./useOnline.ts";
 import { isAuthReturn } from "./authClient.ts";
@@ -81,6 +83,8 @@ function Icon({ d }: { d: string }) {
 
 export function App() {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Read once, at launch: the choices made on the way must not end the welcome before its last screen.
+  const [welcome, setWelcome] = useState(needsWelcome);
   // Bumped when a planning link arrives while the app runs: the week opens afresh on it.
   const [weekKey, setWeekKey] = useState(0);
   const online = useOnline();
@@ -106,6 +110,31 @@ export function App() {
   }, []);
 
   useEffect(() => storeTab(tab), [tab]);
+
+  if (welcome && !signedIn() && (tab === "today" || tab === "week")) {
+    return (
+      <div className="shell">
+        <header className="topbar">
+          <span className="brand">Copibus</span>
+          {!online && <span className="badge" role="status">Hors ligne</span>}
+        </header>
+        <main className="content welcome-content">
+          <ErrorBoundary>
+            <Welcome
+              onDone={(hash) => {
+                // Signing in is not the end of it: back without an account, the welcome is still there.
+                if (hash !== "#/account") {
+                  welcomeDone();
+                  setWelcome(false);
+                }
+                window.location.hash = hash;
+              }}
+            />
+          </ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="shell">

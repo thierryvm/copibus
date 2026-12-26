@@ -3,7 +3,7 @@ import { MAP_THEMES, type MapTheme } from "./mapTheme.ts";
 /** Auto / Sombre / Claire, three big buttons side by side. */
 export function MapThemeChoice({ value, onChange }: { value: MapTheme; onChange: (t: MapTheme) => void }) {
   return (
-    <div className="seg seg-3" role="radiogroup" aria-label="Carte en mode conduite">
+    <div className="seg seg-3" role="radiogroup" aria-label="Couleur de la carte en conduite">
       {MAP_THEMES.map((t) => (
         <button
           key={t.id}

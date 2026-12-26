@@ -40,7 +40,10 @@ function describe(e: DutyEntry): string {
  * What differs between two versions of one service, task by task (by start
  * time and course), in words a driver reads. Vehicles are left out (the bus of
  * the day changes without the version changing), and so are place names:
- * Mon planning and the binder sheets spell them differently.
+ * Mon planning and the binder sheets spell them differently. Waits and tasks
+ * without a course number are left out too: Mon planning lists each short wait,
+ * the sheet does not, and that made 13 false differences on a sheet that had
+ * not changed. When the day starts is compared on its own.
  */
 export function versionDifferences(known: DutyVersion, read: DutyVersion): string[] {
   const out: string[] = [];
@@ -50,10 +53,15 @@ export function versionDifferences(known: DutyVersion, read: DutyVersion): strin
   if ((known.validFrom ?? "") !== (read.validFrom ?? "") || (known.validTo ?? "") !== (read.validTo ?? "") || (known.date ?? "") !== (read.date ?? "")) {
     out.push("Période de validité différente.");
   }
+  const counts = (e: DutyEntry) => e.kind === "HLP" || e.kind === "end" || (e.course ?? "") !== "";
+  // A first task that counts is compared below with the others.
+  const [k0] = known.entries;
+  const [r0] = read.entries;
+  if (k0 && r0 && k0.start !== r0.start && !counts(k0) && !counts(r0)) out.push(`Prise de service : ${k0.start} connue, ${r0.start} lue.`);
   // Several tasks can start at the same minute: keep them all, in order.
   const byStart = (v: DutyVersion) => {
     const map = new Map<string, DutyEntry[]>();
-    for (const e of v.entries) map.set(e.start, [...(map.get(e.start) ?? []), e]);
+    for (const e of v.entries) if (counts(e)) map.set(e.start, [...(map.get(e.start) ?? []), e]);
     return map;
   };
   const a = byStart(known);

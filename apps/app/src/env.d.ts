@@ -15,6 +15,7 @@ interface ImportMetaEnv {
   readonly VITE_PRIVACY_CONTACT?: string;
 }
 declare const __VOICE_BASE__: string;
+declare const __EARS_BASE__: string;
 
 /** The espeak-ng phonemizer (Emscripten), wrapped as an ES module by vite.config.ts. */
 declare module "virtual:piper-phonemize" {

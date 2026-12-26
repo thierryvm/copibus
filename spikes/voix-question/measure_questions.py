@@ -7,6 +7,7 @@ a comparison between models, not as field accuracy.
 """
 
 import glob
+import json
 import math
 import re
 import sys
@@ -153,9 +154,23 @@ def intent_of(text):
     return name if best >= MIN_SCORE and best - second >= MIN_MARGIN else None
 
 
+def dump(clips, folder):
+    """Writes the clips for measure_app.mts, which runs the app's own recogniser on them."""
+    listing = []
+    for snr in (None, 10, 3):
+        for text, want, speech in clips:
+            name = f"{len(listing)}.f32"
+            with_bus(speech, snr).tofile(f"{folder}/{name}")
+            listing.append([name, snr, text, want and want.replace("_", "-")])
+    with open(f"{folder}/clips.json", "w") as f:
+        json.dump(listing, f)
+
+
 def main(models):
     voices = [speaker(f"{models}/vits-piper-fr_FR-siwis-medium"), speaker(f"{models}/vits-piper-fr_FR-tom-medium"), speaker(f"{models}/vits-piper-fr_FR-upmc-medium", 1)]
     clips = [(text, want, say(text)) for text, want in QUESTIONS for say in voices]
+    if len(sys.argv) > 2:
+        return dump(clips, sys.argv[2])
     recognisers = {
         "kroko-fr": kroko(f"{models}/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06"),
         "nemo-en-de-es-fr": nemo(f"{models}/sherpa-onnx-nemo-fast-conformer-ctc-en-de-es-fr-14288-int8"),

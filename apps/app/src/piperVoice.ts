@@ -81,7 +81,8 @@ export function piperSupported(): boolean {
   return typeof caches !== "undefined" && typeof Worker !== "undefined" && typeof WebAssembly !== "undefined";
 }
 
-async function fetchInto(cache: Cache, path: string, onBytes: (n: number) => void): Promise<void> {
+/** Downloads one file into a cache, counting the bytes; nothing to do when it is already there. */
+export async function fetchInto(cache: Cache, path: string, onBytes: (n: number) => void): Promise<void> {
   if (await cache.match(path)) return;
   const res = await fetch(path, { cache: "no-store" });
   if (!res.ok || !res.body) throw new Error(`download ${res.status}`);

@@ -13,4 +13,12 @@ pip install "sherpa-onnx==1.13.8" scipy numpy   # 2.x no longer reads the Piper 
 python -I spikes/voix-question/measure_questions.py data/raw/asr
 ```
 
+The recogniser as the app runs it (`apps/app/src/earsModel.ts`), on the same clips:
+
+```sh
+mkdir -p data/raw/asr/clips
+python -I spikes/voix-question/measure_questions.py data/raw/asr data/raw/asr/clips
+node spikes/voix-question/measure_app.mts data/raw/asr/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06 data/raw/asr/clips
+```
+
 Result and decision: `docs/adr/0019-parler-a-eve.md`.

@@ -3,15 +3,18 @@
  * service number, and the politeness around it. Each is read, then taken out,
  * so "demain" in "mes pauses de demain" no longer drowns the word "pauses".
  */
+import { digitsFor } from "./spokenNumber.ts";
 
-/** Lower case, no accents, single spaces. */
+/** Lower case, no accents, single spaces, numbers in digits. */
 export function plainText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return digitsFor(
+    text
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim(),
+  );
 }
 
 const POLITE = [

@@ -77,6 +77,7 @@ Quand Ève n'est pas sûre, elle le dit et propose les boutons. Pas de « Dis È
 
 - Constaté : le micro et l'autorisation marchent sur son iPhone. Délai et volume pas encore rapportés.
 - « Combien de pauses j'ai sur mon service de dimanche, sur le service 201 ? » n'était pas comprise. Le jour, le numéro de service et la politesse sont maintenant lus à part (`askedWhen.ts`), et la réponse vient de la feuille de ce jour-là (`dayAnswers.ts`).
+- Le micro écrit les nombres en lettres (« deux cent un ») : ils sont remis en chiffres (`spokenNumber.ts`), sinon aucun numéro dit à voix haute n'était reconnu. Mesure refaite : 198 phrases utiles sur 198, 0 hors sujet accepté.
 - Ève ne parle plus à l'ouverture du panneau, sauf correspondance proche.
 - Panneau allégé : le micro, quatre questions en vue, les autres derrière « Autres questions », puis le champ écrit.
 

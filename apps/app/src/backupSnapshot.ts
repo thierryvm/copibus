@@ -15,6 +15,7 @@ import { TRIPS_KEY } from "./trips.ts";
 const EXACT: ReadonlySet<string> = new Set([
   "copibus.drive.everyStop",
   "copibus.drive.liveBuses",
+  "copibus.drive.speedNotice",
   "copibus.prepare.auto",
   "copibus.depot.sprimont",
   "copibus.voice.name",
@@ -44,6 +45,7 @@ const PREFIXES: readonly string[] = [
   "copibus.planlog.",
   "copibus.hours.",
   "copibus.fix.",
+  "copibus.speedfix.",
   "copibus.guide.",
 ];
 

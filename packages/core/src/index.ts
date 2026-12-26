@@ -237,3 +237,15 @@ export {
 export type { Place, NavRoute } from "./navRoute.ts";
 export { VEHICLES, DEFAULT_VEHICLE, parseVehicle, vehicleCosting, vehicleLimits } from "./vehicle.ts";
 export type { VehicleKind, Vehicle } from "./vehicle.ts";
+export {
+  BUS_MAX_KMH,
+  BUS_MAX_WIDE_KMH,
+  SPEED_CHOICES,
+  busLimit,
+  fixCovers,
+  fixPath,
+  lineAsRoad,
+  parseSpeedRows,
+  postedLimitAt,
+} from "./speedLimits.ts";
+export type { FixCover, PostedLimit, SpeedFix, SpeedStretch } from "./speedLimits.ts";

@@ -147,8 +147,9 @@ const DRIVE: readonly GuideStep[] = [
     lines: [
       "En conduite, touche une fois le visage d'Ève sur la carte. Elle dit dans combien de temps le bus du collègue arrive, dans combien de temps toi tu y es, et si tu devras l'attendre. Puis ton avance ou ton retard.",
       "Sans correspondance proche, elle dit ton prochain arrêt ou ton prochain départ. Si un virage arrive, la réponse s'écrit tout de suite et la voix attend.",
-      "Hors conduite, touche Ève au milieu de la barre du bas : « Ma correspondance », « Mon prochain départ » ou « Ma fin de service ».",
-      "Elle ne t'écoute pas encore parler : l'iPhone ne le permet pas à une app posée sur l'écran d'accueil.",
+      "Hors conduite, touche Ève au milieu de la barre du bas. Touche une question (correspondance, départ, pause, fin, travaux, prochain service) ou écris la tienne avec tes mots.",
+      "Pour lui parler, touche la case, puis le micro du clavier de ton téléphone, et dis par exemple « Je travaille demain ? ». Un jour de repos, elle te donne ton prochain service.",
+      "Si elle ne comprend pas, elle le dit : elle n'invente jamais une réponse.",
     ],
   },
   {

@@ -113,12 +113,14 @@ describe("DAY_DATA_FILES", () => {
 });
 
 describe("linePackageUrls", () => {
-  it("lists every line package of the shipped index", () => {
+  it("lists every line package of the shipped index but the neighbours, loaded when asked", () => {
     const dir = fileURLToPath(new URL("../public/data/", import.meta.url));
-    const index: unknown = JSON.parse(readFileSync(`${dir}index.json`, "utf8"));
+    const index = JSON.parse(readFileSync(`${dir}index.json`, "utf8")) as { neighbours: { file: string }[] };
+    const asked = new Set(index.neighbours.map((l) => `/data/${l.file}`));
     const onDisk = readdirSync(`${dir}lines`)
       .filter((n) => n.endsWith(".json"))
       .map((n) => `/data/lines/${n}`)
+      .filter((f) => !asked.has(f))
       .sort();
     expect(linePackageUrls(index).sort()).toEqual(onDisk);
   });

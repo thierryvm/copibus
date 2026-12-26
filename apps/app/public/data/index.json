@@ -78,5 +78,167 @@
    "text_color": "000000",
    "file": "lines/gr_tec_L0727-23616.json"
   }
+ ],
+ "neighbours": [
+  {
+   "route_id": "gr:tec:L0027-24130",
+   "short_name": "27",
+   "long_name": "Rép. Francaise - Vaux - Fléron - Trooz - Beaufays",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0027-24130.json"
+  },
+  {
+   "route_id": "gr:tec:L0028-24288",
+   "short_name": "28",
+   "long_name": "Fléron-Chaudfontaine-Beaufays-Tilff-Sart-Tilman",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0028-24288.json"
+  },
+  {
+   "route_id": "gr:tec:L0030-19953",
+   "short_name": "30",
+   "long_name": "Guillemins - Chênée - Embourg - Mathysart",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0030-19953.json"
+  },
+  {
+   "route_id": "gr:tec:L0031-23728",
+   "short_name": "31",
+   "long_name": "Rép. Francais - Chaudfontaine - Trooz - Nessonvaux",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0031-23728.json"
+  },
+  {
+   "route_id": "gr:tec:L0060-24333",
+   "short_name": "60",
+   "long_name": "Liège - Fléron - Herve - Battice - Verviers",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0060-24333.json"
+  },
+  {
+   "route_id": "gr:tec:L0063-22966",
+   "short_name": "63",
+   "long_name": "Liège - Esneux - Comblain-au-Pont",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0063-22966.json"
+  },
+  {
+   "route_id": "gr:tec:L0097-24208",
+   "short_name": "97",
+   "long_name": "Huy - Strée - Ouffet - Hamoir",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0097-24208.json"
+  },
+  {
+   "route_id": "gr:tec:L0099-22843",
+   "short_name": "99",
+   "long_name": "Ocquier - Durbuy - Barvaux - Bomal",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0099-22843.json"
+  },
+  {
+   "route_id": "gr:tec:L0142-24186",
+   "short_name": "142",
+   "long_name": "Esneux - Trois-Ponts - Gouvy",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0142-24186.json"
+  },
+  {
+   "route_id": "gr:tec:L0188-24158",
+   "short_name": "188",
+   "long_name": "Pepinster - Trooz - Prayon",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0188-24158.json"
+  },
+  {
+   "route_id": "gr:tec:L0242-15648",
+   "short_name": "242",
+   "long_name": "Lierneux - Trois-Ponts",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0242-15648.json"
+  },
+  {
+   "route_id": "gr:tec:L0295-24429",
+   "short_name": "295",
+   "long_name": "Verviers - Tiège - Spa",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0295-24429.json"
+  },
+  {
+   "route_id": "gr:tec:L0387-20652",
+   "short_name": "387",
+   "long_name": "Theux - Oneux - Fays - Jehanster - Polleur - Theux",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0387-20652.json"
+  },
+  {
+   "route_id": "gr:tec:L0388-24158",
+   "short_name": "388",
+   "long_name": "Verviers - Theux - Spa",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0388-24158.json"
+  },
+  {
+   "route_id": "gr:tec:L0399-16913",
+   "short_name": "399",
+   "long_name": "Creppe - Spa",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0399-16913.json"
+  },
+  {
+   "route_id": "gr:tec:L0744-21901",
+   "short_name": "744",
+   "long_name": "Spa - Stavelot - Trois-Ponts",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0744-21901.json"
+  },
+  {
+   "route_id": "gr:tec:L0750-21901",
+   "short_name": "750",
+   "long_name": "Spa - Malchamps - Stavelot - Trois-Ponts",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L0750-21901.json"
+  },
+  {
+   "route_id": "gr:tec:L1020-24203",
+   "short_name": "E20",
+   "long_name": "Liège - Marche - Marloie",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_L1020-24203.json"
+  },
+  {
+   "route_id": "gr:tec:X9100-23956",
+   "short_name": "10",
+   "long_name": "Manhay - Aywaille - Remouchamps",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_X9100-23956.json"
+  },
+  {
+   "route_id": "gr:tec:X9140-23656",
+   "short_name": "14",
+   "long_name": "Manhay - Vielsalm",
+   "color": "FFCD00",
+   "text_color": "000000",
+   "file": "lines/gr_tec_X9140-23656.json"
+  }
  ]
 }

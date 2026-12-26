@@ -1,14 +1,16 @@
 """Build the app's line packages for TEC routes from GTFS.
 
 Usage (always with -I, the GTFS is downloaded data):
-    python -I tools/gtfs/build_network.py <gtfs_dir> <out_dir> <route_id> [<route_id> ...] [--partners <route_id> ...]
+    python -I tools/gtfs/build_network.py <gtfs_dir> <out_dir> <route_id> [<route_id> ...] [--partners <route_id> ...] [--neighbours <route_id> ...]
 
 Stdlib only. Derived from spikes/tec-line-package (ADR 0003). Writes, in
 <out_dir>:
   - lines/<route_id-sanitised>.json : one compact package per route;
   - index.json : the list of packages with their feed version and validity.
 Routes after --partners are only met at connections (the colleagues' lines):
-the index lists them apart, so the app never offers them as courses.
+the index lists them apart, so the app never offers them as courses. Routes
+after --neighbours only answer « is the colleague's connection gone? »: they
+are loaded when asked, never with the day.
 Fails (exit code 1) when a pattern's stops cannot be placed in order along
 its shape or sit too far from it, so bad geometry never reaches the app.
 """
@@ -364,10 +366,15 @@ def main():
         sys.exit(__doc__)
     gtfs, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
     args = sys.argv[3:]
-    split = args.index("--partners") if "--partners" in args else len(args)
-    partners = set(args[split + 1:]) - set(args[:split])
-    route_ids = list(dict.fromkeys(a for a in args if a != "--partners"))
-    if split == 0:
+    groups: dict[str, list[str]] = {"lines": [], "partners": [], "neighbours": []}
+    group = "lines"
+    for a in args:
+        if a in ("--partners", "--neighbours"):
+            group = a[2:]
+        elif not any(a in g for g in groups.values()):
+            groups[group].append(a)
+    route_ids = [rid for g in groups.values() for rid in g]
+    if not groups["lines"]:
         sys.exit(__doc__)
     lines_dir = out_dir / "lines"
     data = build(gtfs, route_ids)
@@ -408,9 +415,10 @@ def main():
             "bytes_gzip9": len(gzip.compress(raw, 9)),
         }
     src = pkgs[0]["source"]
-    idx = {"format": FORMAT, "source": src, "lines": [e for e in index if e["route_id"] not in partners]}
-    if partners:
-        idx["partners"] = [e for e in index if e["route_id"] in partners]
+    idx = {"format": FORMAT, "source": src, "lines": []}
+    for name, ids in groups.items():
+        if ids:
+            idx[name] = [e for e in index if e["route_id"] in ids]
     (out_dir / "index.json").write_text(
         json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=1))

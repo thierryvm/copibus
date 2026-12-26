@@ -1387,7 +1387,10 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 }
 .eve-questions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
 .eve-questions .btn { min-height: 52px; padding-inline: 4px; font-size: 0.95rem; }
-.eve-more { grid-column: 1 / -1; min-height: 44px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.95rem; font-weight: 600; }
+.eve-more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-around; }
+.eve-lines { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.eve-lines .btn { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.eve-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.95rem; font-weight: 600; }
 .eve-answer .eve-heard { grid-column: 1 / -1; font-size: 0.95rem; font-weight: 400; }
 .eve-mic { grid-column: 1 / -1; display: grid; gap: 6px; }
 .eve-mic .ico { margin-right: 8px; }
@@ -1404,6 +1407,7 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 @media (orientation: landscape) and (max-height: 560px) {
   .eve-answer.is-home { max-width: 640px; max-height: calc(100dvh - var(--tabbar-h) - 60px); }
   .eve-questions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .eve-lines { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .eve-mic .btn { min-height: 52px; }
 }
 @media (prefers-reduced-motion: reduce) { .eve-answer.is-home, .eve-mic .is-listening { animation: none; } }

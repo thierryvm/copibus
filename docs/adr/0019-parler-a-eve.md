@@ -81,6 +81,13 @@ Quand Ève n'est pas sûre, elle le dit et propose les boutons. Pas de « Dis È
 - Ève ne parle plus à l'ouverture du panneau, sauf correspondance proche.
 - Panneau allégé : le micro, quatre questions en vue, les autres derrière « Autres questions », puis le champ écrit.
 
+## Renseigner un collègue sans Copibus (Thierry, 26/12)
+
+- Question : « mon collègue de la 362 attend la 727, est-elle déjà passée ? », pour n'importe quelles lignes et dans les deux sens. Dite, écrite, ou en trois touches (« Un collègue attend », sa ligne, la ligne attendue).
+- Aucune feuille ne nomme la course : l'horaire du TEC donne l'endroit où les deux lignes se croisent autour de maintenant (`colleague.ts`), le direct donne la position du bus attendu. Autres arrêts proposés en une touche.
+- « Déjà passée » seulement si le bus a été vu après l'arrêt. Sans position : l'heure prévue, et Ève dit qu'elle ne sait pas.
+- 20 lignes voisines ajoutées (`neighbours` dans `index.json`, 1,1 Mo en tout), chargées à la demande, jamais avec la journée. Les lignes urbaines de Liège et les lignes « 10/2 » ou « E69 » n'y sont pas : Ève le dit.
+
 ## Conséquences
 
 - Étape 1 : ni droit nouveau, ni téléchargement, ni service externe.

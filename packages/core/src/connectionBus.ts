@@ -11,7 +11,7 @@ import { DEPOT_ROUTES, findCourseTrip } from "./course.ts";
 import { stopsAlong } from "./drive.ts";
 import type { Connection } from "./duty.ts";
 import { haversine, type LatLon } from "./geo.ts";
-import { decodePolyline, type LinePackage, type StopTime } from "./network.ts";
+import { decodePolyline, type LinePackage, type StopTime, type Trip } from "./network.ts";
 import { AT_STOP_M, busMotion, type BusMotion, type LiveFeed, type LiveVehicle, type SeenBus } from "./realtime.ts";
 
 /** Lines met at a connection: the depot's own, and those only its colleagues drive. */
@@ -29,11 +29,11 @@ export const CONNECTION_ROUTES: Readonly<Record<string, string>> = Object.freeze
 const SPLIT_TRIPS: Readonly<Record<string, string>> = Object.freeze({ "727-12": "727-121" });
 
 /** The two buses can stop at two poles of the same place, this far apart at most. */
-const SAME_PLACE_M = 400;
+export const SAME_PLACE_M = 400;
 /** Farther than this from its route, the bus is on a diversion (or badly placed). */
 const ON_ROUTE_M = 80;
 /** A position older than this no longer says where the bus is. */
-const MAX_AGE_S = 300;
+export const MAX_AGE_S = 300;
 /** A bus last seen this close to the end of its trip, then gone from the feed, has ended it. */
 const ENDED_WITHIN_M = 1_000;
 /** How long the last sight of a bus gone from the feed still counts. */
@@ -82,8 +82,13 @@ export function partnerTrip(packages: readonly LinePackage[], c: Connection, ymd
       at = i;
     }
   });
+  return at < 0 ? null : followTrip(pkg, trip, at);
+}
+
+/** A trip to follow in the live feed as far as its stop `at`. */
+export function followTrip(pkg: LinePackage, trip: Trip, at: number): PartnerTrip | null {
   const shape = pkg.patterns[trip.pattern]?.shape;
-  if (at < 0 || shape === undefined) return null;
+  if (shape === undefined || !trip.times[at]) return null;
   const line = decodePolyline(shape);
   return { id: trip.id, line, stops: trip.times, alongs: stopsAlong(line, trip.times), at };
 }

@@ -151,6 +151,7 @@ const DRIVE: readonly GuideStep[] = [
       "Hors conduite, touche Ève au milieu de la barre du bas. Elle ne parle que si tu lui demandes, ou si une correspondance est proche. Touche une question, ou « Autres questions » pour voir les autres.",
       "Pour lui parler, touche « Installer le micro d'Ève » (une seule fois, en wifi de préférence), puis « Parler à Ève », et dis par exemple « Je travaille demain ? ». Ta voix reste sur le téléphone. Tu peux aussi écrire ta question.",
       "Tu peux nommer un jour ou un service : combien de pauses j'ai dimanche, sur le 201. Un jour de repos, elle répond pour ton prochain service. S'il lui manque la feuille ou le planning de ce jour, elle le dit.",
+      "Un collègue sans Copibus attend sa correspondance ? Touche « Un collègue attend », puis sa ligne, puis la ligne qu'il attend. Ou dis-le : mon collègue de la 362 attend la 727. Ève dit où est le bus, et ne dit « déjà passée » que si elle l'a vu après l'arrêt.",
       "L'iPhone redemande l'accès au micro quand tu rouvres Copibus : c'est lui qui décide. Accepte, ou écris ta question.",
       "Si elle ne comprend pas, elle le dit : elle n'invente jamais une réponse.",
     ],

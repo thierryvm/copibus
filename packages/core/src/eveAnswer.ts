@@ -59,7 +59,8 @@ export function nextConnection(all: readonly DayConnection[], nowSec: number, pl
   return ahead ?? null;
 }
 
-function spoken(sec: number): string {
+/** "17 h 10", as Ève says it. */
+export function spoken(sec: number): string {
   const h = Math.floor(sec / 3600) % 24;
   const m = Math.floor((sec % 3600) / 60);
   return m === 0 ? `${h} heures` : `${h} h ${String(m).padStart(2, "0")}`;
@@ -70,7 +71,7 @@ function clockSec(clock: string): number {
   return Number(h) * 3600 + Number(m) * 60;
 }
 
-const count = (n: number) => (n <= 1 ? "une minute" : `${n} minutes`);
+export const count = (n: number) => (n <= 1 ? "une minute" : `${n} minutes`);
 
 const WHO: Record<ReturnType<typeof connectionRole>, string> = {
   driver: "C'est toi qui l'attends.",

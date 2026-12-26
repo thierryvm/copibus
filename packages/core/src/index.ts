@@ -237,3 +237,5 @@ export {
 export type { Place, NavRoute } from "./navRoute.ts";
 export { VEHICLES, DEFAULT_VEHICLE, parseVehicle, vehicleCosting, vehicleLimits } from "./vehicle.ts";
 export type { VehicleKind, Vehicle } from "./vehicle.ts";
+export { readColleague, meetingPlaces, meetingAnswer, lineAnswer } from "./colleague.ts";
+export type { ColleagueQuestion, MeetingPlace, AnswerMoment } from "./colleague.ts";

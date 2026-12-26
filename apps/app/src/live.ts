@@ -60,7 +60,7 @@ export function usePartnerLines(lines: readonly string[]): readonly LinePackage[
     (async () => {
       const index = parseNetworkIndex(await withRetry(() => fetchJson("index.json")));
       const wanted = new Set(key.split(","));
-      const entries = [...index.lines, ...(index.partners ?? [])].filter((l) => wanted.has(l.short_name));
+      const entries = [...index.lines, ...(index.partners ?? []), ...(index.neighbours ?? [])].filter((l) => wanted.has(l.short_name));
       return Promise.all(entries.map(async (l) => parseLinePackage(await withRetry(() => fetchJson(l.file)))));
     })()
       .then((packages) => !stop && setLoaded({ key, packages }))

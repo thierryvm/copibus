@@ -65,6 +65,12 @@ describe("streetViewUrl", () => {
   it("leaves the heading out when unknown", () => {
     expect(streetViewUrl(50.5, 5.7, null)).not.toContain("heading");
   });
+
+  it("names the road view when its ID is known, so that no isolated photo opens instead", () => {
+    expect(streetViewUrl(50.5, 5.7, 90, "EzQXjMzNgYURnRmiWY6sjQ")).toBe(
+      "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=50.500000%2C5.700000&pano=EzQXjMzNgYURnRmiWY6sjQ&heading=90",
+    );
+  });
 });
 
 const stopAt = (name: string, quai: string | null, seconds: number): StopTime => ({

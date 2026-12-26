@@ -76,7 +76,6 @@ import {
   lineAsRoad,
   postedLimitAt,
   splitRoute,
-  streetViewUrl,
   type DayLeg,
   type DriveStep,
   type Depot,
@@ -119,6 +118,7 @@ import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { useRoads } from "./roads.ts";
 import { SpeedNotice, SpeedPickCard, SpeedSign } from "./SpeedSign.tsx";
 import { removeSpeedFix, reportSpeed, useSpeedFixes, useSpeeds } from "./speeds.ts";
+import { stopLinks, useStreetViews } from "./streetViews.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
@@ -504,6 +504,7 @@ export default function Drive({
   const maneuvers = useManeuvers();
   const roads = useRoads();
   const speeds = useSpeeds();
+  const streetViews = useStreetViews();
   const speedFixes = useSpeedFixes();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
   const turnsByLeg = useMemo(() => new Map(legs.map((l) => [l, legTurns(l, maneuvers)])), [legs, maneuvers]);
@@ -1645,6 +1646,7 @@ export default function Drive({
   const pickedAlong = pickedStop && leg && picked ? alongs[picked.stop] : undefined;
   // Face the road as the bus arrives at the stop.
   const pickedHeading = leg && pickedAlong !== undefined ? headingAlong(leg.line, Math.max(0, pickedAlong - 25)) : null;
+  const pickedLinks = pickedStop ? stopLinks(streetViews, pickedStop.stop, pickedHeading) : [];
 
   const mode = before ? { label: "Avant le service", tone: "pause" as const } : modeOf(step, atTerminus);
   const badge = leg?.route ?? null;
@@ -1836,9 +1838,11 @@ export default function Drive({
                 <X className="ico" aria-hidden="true" />
               </button>
             </div>
-            <a className="btn btn-big" href={streetViewUrl(pickedStop.stop.lat, pickedStop.stop.lon, pickedHeading)} target="_blank" rel="noopener noreferrer">
-              Voir l'arrêt (Street View)
-            </a>
+            {pickedLinks.map(({ kind, href }) => (
+              <a key={kind} className="btn btn-big" href={href} target="_blank" rel="noopener noreferrer">
+                {kind === "street" ? "Voir l'arrêt (Street View)" : "Voir sur la carte"}
+              </a>
+            ))}
             <p className="muted small">Google Maps : à regarder à l'arrêt, pas en roulant.</p>
             {leg && (
               <button

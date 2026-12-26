@@ -74,11 +74,17 @@ export function headingAlong(line: readonly LatLon[], distM: number, aheadM = 30
   return bearing(from, to);
 }
 
-/** Google Maps Street View link at a point; with a heading the camera faces the driving direction. */
-export function streetViewUrl(lat: number, lon: number, heading?: number | null): string {
-  const base = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)}%2C${lon.toFixed(6)}`;
-  if (heading === undefined || heading === null || !Number.isFinite(heading)) return base;
-  return `${base}&heading=${Math.round(((heading % 360) + 360) % 360) % 360}`;
+/**
+ * Google Maps Street View link at a point; with a heading the camera faces the
+ * driving direction. Without a panorama ID, Google opens whatever 360° photo is
+ * closest, including a passer-by's isolated one that leads nowhere: pass the ID
+ * of the road view whenever it is known. The point is then only a fallback.
+ */
+export function streetViewUrl(lat: number, lon: number, heading?: number | null, pano?: string): string {
+  let url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)}%2C${lon.toFixed(6)}`;
+  if (pano) url += `&pano=${encodeURIComponent(pano)}`;
+  if (heading === undefined || heading === null || !Number.isFinite(heading)) return url;
+  return `${url}&heading=${Math.round(((heading % 360) + 360) % 360) % 360}`;
 }
 
 const xml = (s: string): string =>

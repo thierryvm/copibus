@@ -9,6 +9,7 @@ import { Map as MapLibre, setWorkerUrl, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { splitLine, type LatLon } from "@copibus/core";
+import { lightenNightMap, routeScale } from "./nightMap.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
 
 setWorkerUrl(workerUrl);
@@ -71,12 +72,14 @@ export function useNavMap(box: RefObject<HTMLDivElement | null>, night: boolean,
     });
     map.on("load", () => {
       loaded = true;
+      if (night) lightenNightMap(map);
+      const k = routeScale(map.getContainer().clientWidth);
       for (const id of ["route-done", "route", "dest", "bus", "reports"]) map.addSource(id, { type: "geojson", data: collection([]) });
-      map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5, "line-opacity": 0.7 } });
-      map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 } });
-      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 } });
-      map.addLayer({ id: "dest", type: "circle", source: "dest", paint: { "circle-radius": 10, "circle-color": ["case", ["get", "last"], END_COLOR, STOP_COLOR], "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
-      map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 } });
+      map.addLayer({ id: "route-done", type: "line", source: "route-done", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": DONE_COLOR, "line-width": 5 * k, "line-opacity": 0.7 } });
+      map.addLayer({ id: "route-halo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 14 * k } });
+      map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_COLOR, "line-width": 8 * k } });
+      map.addLayer({ id: "dest", type: "circle", source: "dest", paint: { "circle-radius": 10 * k, "circle-color": ["case", ["get", "last"], END_COLOR, STOP_COLOR], "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 * k } });
+      map.addLayer({ id: "bus", type: "circle", source: "bus", paint: { "circle-radius": 11 * k, "circle-color": "#ffffff", "circle-stroke-color": ROUTE_COLOR, "circle-stroke-width": 5 * k } });
       setFailed(false);
       setReady(true);
     });

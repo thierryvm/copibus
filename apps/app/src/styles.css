@@ -624,6 +624,11 @@ h2, h3 { font-family: var(--font-display); }
   .drive-actions { grid-column: 2; grid-row: 3; }
   .drive-menu { left: auto; right: 12px; width: min(396px, calc(100% - 24px)); }
 }
+/* PC: a wider column, so that a depot or a terminus holds on one line. */
+@media (min-width: 1400px) and (min-height: 561px) {
+  .drive { grid-template-columns: minmax(0, 1fr) 520px; }
+  .drive-menu { width: 496px; }
+}
 /* Phone held sideways: little height, so map on the left and a compact driver column on the right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .drive {

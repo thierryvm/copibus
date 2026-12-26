@@ -34,6 +34,9 @@ var DEPOT_ROUTES = Object.freeze({
   "265": "gr:tec:L0265-20222",
   "389": "gr:tec:L0389-24121"
 });
+function routeLineCode(routeId) {
+  return routeId.replace(/-[0-9]+$/, "");
+}
 
 // ../core/src/duty.ts
 var DAY_CODES = ["N3", "ME", "VA", "SA", "DI", "FE"];
@@ -441,7 +444,7 @@ function parseVehicleMonitoring(doc) {
 function parseLinesQuery(q) {
   if (!q) return null;
   const lines = [...new Set(q.split(",").map((s) => s.trim().toUpperCase()))];
-  if (lines.length === 0 || lines.length > 6 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
+  if (lines.length === 0 || lines.length > 12 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
   return lines;
 }
 
@@ -452,7 +455,18 @@ var CONNECTION_ROUTES = Object.freeze({
   "727": "gr:tec:L0727-23616"
 });
 var SPLIT_TRIPS = Object.freeze({ "727-12": "727-121" });
-var ENDED_WITHIN_S = 15 * 60;
+var LAST_SEEN_S = 15 * 60;
+function tripKey(id) {
+  return id.replace(/[^A-Za-z0-9]/g, "_");
+}
+
+// ../core/src/eveAnswer.ts
+var STILL_ASKED_S = 5 * 60;
+var CONNECTION_SOON_S = 45 * 60;
+
+// ../core/src/liveMap.ts
+var LIVE_MAP_LINES = Object.keys(CONNECTION_ROUTES);
+var CODES2 = new Set(Object.values(CONNECTION_ROUTES).map((r) => tripKey(routeLineCode(r))));
 
 // ../core/src/alerts.ts
 var OLD_LINE_NOTICE_MS = 90 * 24 * 36e5;

@@ -34,7 +34,7 @@ const START: readonly GuideStep[] = [
   {
     id: "depot",
     title: "Choisir ton dépôt",
-    lines: ["Dans Moi, « Mon dépôt » : « Je pars du dépôt de… ». Banneux par défaut."],
+    lines: ["Copibus te le demande à la première ouverture. Pour en changer : dans Moi, « Mon dépôt », « Je pars du dépôt de… »."],
     go: { href: "#/me?s=depot", label: "Choisir mon dépôt" },
   },
   {
@@ -64,6 +64,7 @@ const START: readonly GuideStep[] = [
     lines: [
       "Dans Scanner, onglet « Feuille de farde », photographie la page du tableau des courses, bien à plat, puis « Choisir mes photos ».",
       "Copibus la lit sur ton téléphone et retrouve chaque course dans les horaires TEC.",
+      "Le service est déjà connu mais ta lecture diffère ? Dans le doute, « Garder la version connue ». « C'est une mise à jour » seulement si ta feuille a vraiment changé.",
       "Ce qui diffère est en ambre. Touche « Corriger » sous la ligne, puis enregistre la version.",
     ],
     go: { href: "#/scan", label: "Aller au Scanner" },
@@ -101,8 +102,8 @@ const DRIVE: readonly GuideStep[] = [
     lines: [
       "Dans Aujourd'hui, touche « C'est parti » : la prochaine étape en grand, la carte qui suit le bus, et Ève qui annonce virages, départs, correspondances et terminus.",
       "En haut : ta ligne, ta destination, ton avance ou ton retard. Le prochain virage s'affiche au-dessus de la carte.",
-      "En bas : « Menu », « Suivant » et le son. L'écran reste allumé tout seul ; branche le téléphone.",
-      "Si un gros bouton « Garder l'écran allumé » apparaît sur la carte, touche-le à l'arrêt : l'iPhone attend un toucher quand l'app s'est rouverte toute seule. Pour l'avoir aussi hors conduite : Moi, « Ève, la voix et l'écran », tout en bas.",
+      "En bas : « Menu », « Suivant » et le son. Dans le menu, « Fermer le menu » ou le retour du téléphone te ramènent à la conduite. Pour quitter la conduite : la flèche en haut à gauche. L'écran reste allumé tout seul ; branche le téléphone.",
+      "Si un gros bouton « Garder l'écran allumé » apparaît au-dessus de la carte, touche-le à l'arrêt : l'iPhone attend un toucher quand l'app s'est rouverte toute seule. Pour l'avoir aussi hors conduite : Moi, « Ève, la voix et l'écran », tout en bas.",
       "Règle et regarde à l'arrêt. En roulant, laisse parler Ève.",
     ],
     go: { href: "#/today", label: "Aller à Aujourd'hui" },
@@ -111,8 +112,8 @@ const DRIVE: readonly GuideStep[] = [
     id: "ahead",
     title: "Regarder plus loin, puis revenir à ta place",
     lines: [
-      "Voir les étapes suivantes : « Suivant », ou « Menu » puis « Étape suivante », autant de fois que tu veux. La carte montre leur tracé et leurs arrêts.",
-      "Revenir à ta place, à tout moment : « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène.",
+      "Voir les étapes suivantes : « Suivant », autant de fois que tu veux (le bouton passe à droite, à la place du son). La carte montre leur tracé et leurs arrêts.",
+      "Revenir à ta place : « Reprendre », au milieu. Ou à tout moment, « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène.",
       "Tant que « Tu regardes une autre étape » est affiché, Ève ne guide plus. Si tu oublies de revenir, elle reprend toute seule quand tu roules sur ta course, après une quinzaine de secondes.",
       "Voir les arrêts plus loin sans quitter ta course : fais glisser la carte et touche un arrêt pour lire son nom et son heure. Ève continue de te guider. Pour revenir : « Recentrer ».",
       "En pause ou au terminus, « Suivant » passe pour de bon à la course d'après. « Revenir à l'étape en cours » te ramène à la pause.",
@@ -147,8 +148,9 @@ const DRIVE: readonly GuideStep[] = [
     lines: [
       "En conduite, touche « Demander à Ève », juste sous le prochain arrêt (à droite de la carte si le téléphone est couché). Elle dit dans combien de temps le bus du collègue arrive, dans combien de temps toi tu y es, et si tu devras l'attendre. Puis ton avance ou ton retard.",
       "Sans correspondance proche, elle dit ton prochain arrêt ou ton prochain départ. Si un virage arrive, la réponse s'écrit tout de suite et la voix attend.",
-      "Hors conduite, touche Ève au milieu de la barre du bas. Touche une question (correspondance, départ, pause, fin, travaux, prochain service) ou écris la tienne avec tes mots.",
-      "Pour lui parler, touche « Installer le micro d'Ève » (une seule fois, en wifi de préférence), puis « Parler à Ève », et dis par exemple « Je travaille demain ? ». Ta voix reste sur le téléphone. Un jour de repos, elle te donne ton prochain service.",
+      "Hors conduite, touche Ève au milieu de la barre du bas. Elle ne parle que si tu lui demandes, ou si une correspondance est proche. Touche une question, ou « Autres questions » pour voir les autres.",
+      "Pour lui parler, touche « Installer le micro d'Ève » (une seule fois, en wifi de préférence), puis « Parler à Ève », et dis par exemple « Je travaille demain ? ». Ta voix reste sur le téléphone. Tu peux aussi écrire ta question.",
+      "Tu peux nommer un jour ou un service : combien de pauses j'ai dimanche, sur le 201. Un jour de repos, elle répond pour ton prochain service. S'il lui manque la feuille ou le planning de ce jour, elle le dit.",
       "L'iPhone redemande l'accès au micro quand tu rouvres Copibus : c'est lui qui décide. Accepte, ou écris ta question.",
       "Si elle ne comprend pas, elle le dit : elle n'invente jamais une réponse.",
     ],
@@ -188,7 +190,7 @@ const DRIVE: readonly GuideStep[] = [
     title: "Rouler sans réseau",
     lines: [
       "Dès que tu ouvres un jour avec du réseau, Copibus garde sa carte, ses tracés et la voix (réglage « Préparer tout seul »). Le mieux : en wifi, avant de partir.",
-      "Pour le faire toi-même : « Préparer ma journée », dans Aujourd'hui ou dans le menu de conduite.",
+      "Pour le faire toi-même : « Préparer ma journée », dans Aujourd'hui, avant de partir.",
     ],
     go: { href: "#/me?s=horsligne", label: "Voir les journées prêtes" },
   },
@@ -212,6 +214,7 @@ const CHANGE: readonly GuideStep[] = [
       "Dans Aujourd'hui, « Aller à une adresse » : tape une rue, une gare ou un arrêt, « Chercher », puis « Guider ». « Simuler » montre la route avant.",
       "L'itinéraire est calculé pour un bus de 12 m, et recalculé si tu en sors. Vérifie toujours les panneaux : la carte peut ignorer un chantier.",
       "Plusieurs arrêts : « Ajouter une étape ». Tu peux enregistrer le trajet pour le relancer plus tard. Il faut du réseau pour chercher et calculer.",
+      "Sorti du trajet sans réseau ? Copibus te le dit : rejoins le trajet prévu, il réessaie tout seul. « Retour » ou « Fin » demandent d'abord si tu veux arrêter le guidage.",
     ],
     go: { href: "#/gps", label: "Aller à une adresse" },
   },
@@ -219,7 +222,7 @@ const CHANGE: readonly GuideStep[] = [
     id: "day",
     title: "Changer le service ou la version d'un jour",
     lines: [
-      "Dans Semaine, touche le jour, choisis le service, puis « Valider ». Copibus prend seul la version de ce type de jour.",
+      "Dans Semaine, touche le jour, choisis le service, puis « Valider ». « Annuler » remet le jour comme avant. Copibus prend seul la version de ce type de jour.",
       "Ta feuille dit autre chose ? Au même endroit : « Forcer une version (d'après ta feuille) ». « Auto » revient au choix normal.",
     ],
     go: { href: "#/week", label: "Aller à Semaine" },

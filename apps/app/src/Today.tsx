@@ -39,10 +39,11 @@ import { sayNow, smile as withSmile } from "./Mascot.tsx";
 import { PrepareDay } from "./PrepareDay.tsx";
 import { Illustration } from "./Illustration.tsx";
 import { useAlerts } from "./alerts.ts";
+import { takeStart } from "./startRequest.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, FreeCourseLink, GoToLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, FreeCourseLink, GoToLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -628,6 +629,14 @@ export function DutySheet({
   const firstLeg = legs[0];
   const first = firstLeg?.stops[0];
   const opening = entries[0];
+  // The welcome's last button is this very start: no second « C'est parti » to find.
+  useEffect(() => {
+    if (discover || legs.length === 0) return;
+    const asked = takeStart();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once, on the touch made in the welcome
+    if (asked) setDriving(asked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the day's sheet opens
+  }, []);
   const start: DayStart | null =
     firstLeg && first
       ? {
@@ -947,8 +956,6 @@ export function Today() {
             </div>
           )}
           {!withSheet && freeCourse}
-          {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
-          {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}

@@ -4,7 +4,7 @@
  * drive it, simulate it or keep it for another day.
  */
 import { useState } from "react";
-import { ArrowUp, Navigation, Play, Plus, Save, X } from "lucide-react";
+import { ArrowUp, Navigation, Play, Plus, Save, TriangleAlert, X } from "lucide-react";
 import { formatDistance, vehicleLimits, type NavRoute, type Place, type VehicleKind, NAV_MAX_STOPS } from "@copibus/core";
 
 export type Plan =
@@ -73,6 +73,10 @@ export function TripPlan({
           </p>
           <p className="muted small">Calculé pour un bus : {vehicleLimits(vehicle)}.</p>
           {plan.from === "depot" && <p className="muted small">Position introuvable : itinéraire calculé depuis le dépôt de Banneux (simulation seulement).</p>}
+          <p className="goto-signs">
+            <TriangleAlert className="ico" aria-hidden="true" />
+            <span>Vérifie toujours la signalisation : la carte peut ignorer un chantier, une hauteur ou une limite récente.</span>
+          </p>
           <div className="free-pair">
             <button type="button" className="btn btn-big btn-go" onClick={() => onGo(false)} disabled={plan.from === "depot"}>
               <Navigation className="ico" aria-hidden="true" /> Guider

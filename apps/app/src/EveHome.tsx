@@ -6,21 +6,18 @@ import {
   alertLabel,
   connectionAnswer,
   connectionState,
-  dayConnections,
   displayStopName,
   dutyServices,
-  feedCovers,
   nextConnection,
   parseServiceTime,
   partnerBus,
   partnerTrip,
-  planDutyDay,
-  questionOf,
+  readQuestion,
   type EveQuestion,
 } from "@copibus/core";
-import { REGION, savedOrPlannedService, savedVersionId, useDayChoices, useDuties, useNetwork } from "./data.ts";
+import { savedOrPlannedService, useDayChoices, useDuties, useNetwork } from "./data.ts";
 import { secondsSinceMidnight } from "./clock.ts";
-import { cachedCourseMatches } from "./dayStatus.ts";
+import { askedDay, dayAnswer, readDay } from "./dayAnswers.ts";
 import { ASK_WAIT_MS, EveAnswerCard } from "./EveAnswer.tsx";
 import { EveMic } from "./EveMic.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
@@ -39,17 +36,35 @@ const WORK_QUESTIONS: readonly Choice[] = [
   { id: "break", label: "Ma pause" },
   { id: "end", label: "Ma fin de service" },
   { id: "roadworks", label: "Travaux sur mes lignes" },
+  { id: "vehicle", label: "Mes bus" },
   { id: "next-duty", label: "Mon prochain service" },
 ];
-const REST_QUESTIONS: readonly Choice[] = [{ id: "next-duty", label: "Mon prochain service" }];
+/** The first ones stay in sight, the others wait behind « Autres questions ». */
+const IN_SIGHT = 4;
+/** On a day off, or once the day is over: the essentials of the next working day. */
+const NEXT_QUESTIONS: readonly Choice[] = [
+  { id: "next-duty", label: "Mon prochain service" },
+  { id: "break", label: "Mes pauses" },
+  { id: "departure", label: "Mon premier départ" },
+  { id: "end", label: "Ma fin de service" },
+  { id: "connection", label: "Mes correspondances" },
+  { id: "vehicle", label: "Mes bus" },
+];
 
 interface Question {
   readonly id: Asked;
   /** When it was asked: tells two identical questions apart, and how long the live data has been awaited. */
   readonly at: number;
   readonly text: string | null;
+  /** The day and the service named in the question. */
+  readonly ymd: string | null;
+  readonly service: string | null;
+  /** All the pauses of the day, not the next one. */
+  readonly all: boolean;
 }
-const newQuestion = (id: Asked, text: string | null = null): Question => ({ id, at: Date.now(), text });
+type About = Pick<Question, "ymd" | "service" | "all">;
+const NOW: About = { ymd: null, service: null, all: false };
+const newQuestion = (id: Asked, about: About = NOW, text: string | null = null): Question => ({ id, at: Date.now(), text, ymd: about.ymd, service: about.service, all: about.all });
 
 /**
  * Ève's button outside the driving screen: one touch tells what comes next,
@@ -72,18 +87,9 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const versions = duties.state === "ok" ? duties.versions : null;
   const service = versions ? savedOrPlannedService(versions, dutyServices(versions), ymd) : null;
   const day = useMemo(() => {
-    if (!versions || service === null || network.state !== "ok") return null;
-    const forced = versions.find((v) => v.service === service && v.id === savedVersionId(ymd))?.id ?? null;
-    const plan = planDutyDay(versions, service, ymd, network.services, REGION, feedCovers(network.source, ymd), forced, network.packages);
-    if (plan.status !== "ready") return null;
-    const { entries } = plan.version;
-    const legs = cachedCourseMatches(plan.version, network.packages, plan.timetableYmd).flatMap((m, i) => {
-      const course = entries[i]?.course;
-      if (m?.status !== "found" || !course) return [];
-      const rank = entries.slice(0, i).filter((e) => e.kind === "COM").length;
-      return [{ course, rank, line: m.pkg.route.short_name, routeId: m.pkg.route.id, tripId: m.trip.id, stops: m.trip.times, connections: entries[i]?.connections }];
-    });
-    return { legs, links: dayConnections(legs), start: entries[0], end: entries.find((e) => e.kind === "end") };
+    if (!versions || service === null) return null;
+    const sheet = readDay(versions, network, ymd, service);
+    return sheet.status === "ready" ? sheet : null;
   }, [versions, service, network, ymd]);
 
   const link = day ? nextConnection(day.links, nowSec, null) : null;
@@ -95,9 +101,13 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const next = day?.legs.find((l) => (l.stops[0]?.departure ?? 0) > nowSec);
   const [question, setQuestion] = useState(() => newQuestion(null));
   const [typed, setTyped] = useState("");
+  const [allShown, setAllShown] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
   const [heard, setHeard] = useState<string | null>(null);
   const left = day?.legs.filter((l) => (l.stops.at(-1)?.arrival ?? 0) > nowSec) ?? [];
   const feed = useAlerts(left.map((l) => l.routeId), question.id === "roadworks");
+
+  const over = day?.end !== undefined && nowSec > parseServiceTime(day.end.start);
 
   const connection = (): string => {
     if (!link) return "Plus de correspondance sur ta feuille aujourd'hui.";
@@ -132,6 +142,13 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   };
   const answer = (): string => {
     if (question.id === "unclear") return "Je n'ai pas compris. Demande-le autrement, ou touche une question ci-dessous.";
+    if (versions && question.id !== null && question.id !== "stop" && question.id !== "delay") {
+      const about = askedDay(versions, ymd, question, service === null || over);
+      const elsewhere = about !== ymd || (question.service !== null && question.service !== service);
+      // "Je travaille demain ?": that day. "Mon prochain service": whichever comes next.
+      if (question.id === "next-duty" ? question.ymd !== null || question.service !== null : elsewhere || question.all || question.id === "vehicle")
+        return dayAnswer(question.id, versions, network, ymd, about, question.service);
+    }
     if (question.id === "next-duty") return nextDuty();
     if (question.id === "stop" || question.id === "delay") return "Ça, je le sais seulement en conduite, quand je suis ton bus. Lance ta course avec « C'est parti ».";
     if (!day) {
@@ -148,7 +165,7 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
     if (question.id === "break") return breakSentence(day.legs, nowSec);
     if (question.id === "roadworks") return roadworks();
     if (question.id === "end") return end();
-    if (day.end && nowSec > parseServiceTime(day.end.start)) return `Ton service est fini. ${nextDuty()}`;
+    if (over) return `Ton service est fini. ${nextDuty()}`;
     // One touch, no choice made: the connection when it is near, else what comes next.
     return soon ? connection() : next ? `${departure()}${link ? ` ${connection()}` : ""}` : end();
   };
@@ -164,15 +181,22 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const saidRef = useRef(0);
   useEffect(() => {
     if (question.text === null || saidRef.current === question.at) return;
+    // Opening the panel asks nothing: she only speaks up for a connection that is near.
+    if (question.id === null && !soon) return;
     if (sayAfter(question.text)) saidRef.current = question.at;
-  }, [question, nowMs]);
+  }, [question, nowMs, soon]);
 
-  const ask = (id: Asked, words: string | null = null) => {
-    setHeard(words);
+  const ask = (id: Asked, about: About = NOW) => {
+    // The answer is at the top of the panel: brought back in sight on a small screen.
+    body.current?.parentElement?.scrollTo({ top: 0 });
     if (id === "hush") return onClose();
     // The same words again, said again.
-    if (id === "repeat") return setQuestion(newQuestion(question.id, question.text));
-    setQuestion(newQuestion(id));
+    if (id === "repeat") return setQuestion(newQuestion(question.id, question, question.text));
+    setQuestion(newQuestion(id, about));
+  };
+  const askInWords = (words: string) => {
+    const read = readQuestion(words, ymd, versions ? dutyServices(versions) : []);
+    ask(read?.id ?? "unclear", read ?? NOW);
   };
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -180,24 +204,52 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
     setTyped("");
     // Closes the phone's keyboard: it hides the answer.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    ask(questionOf(typed) ?? "unclear");
+    setHeard(null);
+    askInWords(typed);
   };
+
+  const choices = day && !over ? WORK_QUESTIONS : NEXT_QUESTIONS;
 
   return (
     <EveAnswerCard text={question.text} onClose={onClose} className="is-home">
       {heard !== null && <p className="eve-heard muted">J'ai entendu : « {heard} »</p>}
-      <EveMic onHeard={(words) => ask(questionOf(words) ?? "unclear", words)} />
+      <EveMic
+        onHeard={(words) => {
+          setHeard(words);
+          askInWords(words);
+        }}
+      />
+      <div className="eve-questions" role="group" aria-label="Demander à Ève" ref={body}>
+        {(allShown ? choices : choices.slice(0, IN_SIGHT)).map((q) => (
+          <button
+            key={q.id}
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setHeard(null);
+              ask(q.id);
+            }}
+          >
+            {q.label}
+          </button>
+        ))}
+        {!allShown && (
+          <button type="button" className="eve-more" onClick={() => setAllShown(true)}>
+            Autres questions
+          </button>
+        )}
+      </div>
       <form className="eve-type" onSubmit={onSubmit}>
-        <label htmlFor="eve-typed">Ou écris ta question</label>
         <div className="eve-type-row">
           <input
             id="eve-typed"
+            aria-label="Écris ta question à Ève"
             type="text"
             lang="fr"
             autoComplete="off"
             enterKeyHint="send"
             maxLength={MAX_QUESTION_LENGTH}
-            placeholder={day ? "Où est ma correspondance ?" : "Je travaille demain ?"}
+            placeholder="Ou écris ta question"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             // Her voice would end up in the dictation.
@@ -208,13 +260,6 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-      <div className="eve-questions" role="group" aria-label="Demander à Ève">
-        {(day ? WORK_QUESTIONS : REST_QUESTIONS).map((q) => (
-          <button key={q.id} type="button" className="btn btn-ghost" onClick={() => ask(q.id)}>
-            {q.label}
-          </button>
-        ))}
-      </div>
     </EveAnswerCard>
   );
 }

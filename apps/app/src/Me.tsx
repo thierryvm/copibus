@@ -9,6 +9,7 @@ import { planningIcs } from "./calendarExport.ts";
 import { HoursCard } from "./Hours.tsx";
 import { dayHours } from "./hours.ts";
 import { cachedCourseMatches, dayStatus, type DayStatus } from "./dayStatus.ts";
+import { DEPOT_LIST } from "./depots.ts";
 import { AUTO_PREPARE_KEY, EVERY_STOP_KEY, SPRIMONT_DEPOT_KEY, useFlag } from "./settings.ts";
 import { useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
@@ -138,17 +139,6 @@ function Toggle({ label, help, on, onChange }: { label: string; help: string; on
     </button>
   );
 }
-
-/**
- * The operator's depots. Only those with services and a known position can be
- * chosen; the others are listed so the choice is ready when their sheets come.
- */
-export const DEPOT_LIST: readonly { id: string; name: string; address: string; ready: boolean }[] = [
-  { id: "Banneux", name: "Banneux", address: "Place du Village 9, 4141 Louveigné", ready: true },
-  { id: "Sprimont", name: "Sprimont (Florzé)", address: "Autobus Liégeois, Grand'Route 77, 4140 Sprimont", ready: true },
-  { id: "Comblain", name: "Comblain-au-Pont", address: "Autobus Liégeois (ex-TCM), Rue du Vicinal 20, 4170 Comblain-au-Pont (à vérifier)", ready: false },
-  { id: "Flemalle", name: "Flémalle", address: "Eurobussing Wallonie, Chemin des Moissons 11, 4400 Flémalle (à vérifier)", ready: false },
-];
 
 function DepotChoice({ current, onChoose }: { current: string; onChoose: (id: string) => void }) {
   return (
@@ -492,7 +482,7 @@ export function Me() {
               />
               <div className="toggle-row toggle-static">
                 <span className="toggle-text">
-                  <span className="toggle-label">Carte en conduite</span>
+                  <span className="toggle-label">Couleur de la carte en conduite</span>
                   <span className="toggle-help">Auto : sombre du coucher au lever du soleil, pour ne pas être ébloui.</span>
                 </span>
               </div>
@@ -619,12 +609,6 @@ export function Me() {
             <span className="toggle-help">{m.id === "depot" ? (fromSprimont ? "Sprimont" : "Banneux") : m.help}</span>
           </a>
         ))}
-        <a className="card me-link" href="#/discover">
-          <span className="toggle-label">Mes services connus</span>
-          <span className="toggle-help">
-            {duties.state === "ok" ? `${dutyServices(duties.versions).join(", ")} : les découvrir en simulation` : "Aucun service chargé"}
-          </span>
-        </a>
       </nav>
       <h2 className="me-title">Copibus</h2>
       <nav className="me-links" aria-label="À propos">

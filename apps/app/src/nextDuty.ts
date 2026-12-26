@@ -19,11 +19,17 @@ export type DayAhead =
     };
 
 /** How far ahead Ève looks: two weeks of planning, as the driver scans it. */
-const HORIZON_DAYS = 14;
-const dayName = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
+export const HORIZON_DAYS = 14;
+export const dayName = new Intl.DateTimeFormat("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 
 /** "06:05" → "6 h 05", as Ève says it. */
 export const saidClock = (sec: number): string => formatClock(sec).replace(/^0/, "").replace(":", " h ");
+
+/** "2 h 14", "9 minutes". */
+export function saidLength(sec: number): string {
+  const minutes = Math.floor(sec / 60);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} minute${minutes > 1 ? "s" : ""}`;
+}
 
 /** One day to come, by the same rules as the week screen. */
 export function dayAhead(versions: readonly DutyVersion[], network: Network, ymd: string): DayAhead {
@@ -84,8 +90,7 @@ export function breakSentence(legs: readonly RankedLeg[], nowSec: number): strin
     }
     if (to - from < BREATHER_MIN_S) continue;
     const under = nowSec >= from;
-    const minutes = Math.floor((to - Math.max(from, nowSec)) / 60);
-    const long = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} minute${minutes > 1 ? "s" : ""}`;
+    const long = saidLength(to - Math.max(from, nowSec));
     return under
       ? `Il te reste ${long} avant ton départ de ${saidClock(to)}, trajet à vide compris s'il y en a un.`
       : `Prochaine pause à ${saidClock(from)} : ${long} avant ton départ de ${saidClock(to)}, trajet à vide compris s'il y en a un.`;

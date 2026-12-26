@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { isoWeekdayOfYmd } from "@copibus/core";
 import { shiftYmd } from "./ServiceCard.tsx";
 import { readPlanDay } from "./planning.ts";
@@ -10,6 +11,11 @@ export interface StripDay {
   readonly service: string | null;
   /** Day off code from the planning (RH, D…), when there is no service. */
   readonly off: string | null;
+}
+
+/** The code as it fits a small cell: « JF38 » means a public holiday, so it says so. */
+export function offLabel(code: string): string {
+  return /^JF\d*$/.test(code) ? "Férié" : code;
 }
 
 /** Monday to Sunday of the week holding `ymd`. */
@@ -57,7 +63,9 @@ export function WeekStrip({
             >
               <span className="ws-letter">{LETTERS[i]}</span>
               <span className="ws-num">{Number(d.ymd.slice(6))}</span>
-              <span className={`ws-what${(d.service ?? d.off ?? "").length > 3 ? " ws-long" : ""}`}>{d.service ?? d.off ?? "?"}</span>
+              <span className={`ws-what${(d.service ?? d.off ?? "").length > 4 ? " ws-long" : ""}`}>
+                {d.service ?? (d.off !== null ? offLabel(d.off) : <Plus className="ico" aria-hidden="true" />)}
+              </span>
             </button>
           </li>
         );

@@ -53,6 +53,14 @@ describe("versionDifferences, edge cases", () => {
     const known: DutyVersion = { ...v203("203-NSA"), entries: [...extra, ...v203("203-NSA").entries] };
     expect(versionDifferences(known, v203("203-NSA"))).toHaveLength(1);
   });
+  it("ignores the short waits Mon planning adds, not a day that starts earlier", () => {
+    const base = v203("203-NSA");
+    const start = { start: "05:40", kind: "other", place: "Banneux Dépôt", vehicle: null } as const;
+    const wait = { start: "07:16", kind: "break", place: "Liège, Gare des Guillemins", vehicle: null } as const;
+    const known: DutyVersion = { ...base, entries: [start, ...base.entries] };
+    expect(versionDifferences(known, { ...base, entries: [start, ...base.entries, wait] })).toEqual([]);
+    expect(versionDifferences(known, { ...base, entries: [{ ...start, start: "05:30" }, ...base.entries] })).toEqual(["Prise de service : 05:40 connue, 05:30 lue."]);
+  });
   it("sees a change of days even with the same tasks", () => {
     const read: DutyVersion = { ...v203("203-NSA"), days: [1, 2, 4] };
     expect(versionDifferences(v203("203-NSA"), read)[0]).toMatch(/^Jours/);

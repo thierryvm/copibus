@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DayCodeResult, DutyVersion } from "@copibus/core";
-import { NO_SERVICE, SERVICE_KEY_PREFIX, VERSION_KEY_PREFIX, saveDayService, saveDayVersion, savedOrPlannedService } from "./data.ts";
+import { NO_SERVICE, SERVICE_KEY_PREFIX, VERSION_KEY_PREFIX, readDayChoice, restoreDayChoice, saveDayService, saveDayVersion, savedOrPlannedService } from "./data.ts";
 import { pickResult } from "./ServiceCard.tsx";
 
 const v = (id: string, days: DutyVersion["days"], dayCode: DutyVersion["dayCode"], date?: string): DutyVersion => ({
@@ -42,6 +42,25 @@ describe("day choices", () => {
     expect(window.localStorage.getItem(VERSION_KEY_PREFIX + "20261213")).toBe("201-NT7");
     saveDayService("20261213", "207");
     expect(window.localStorage.getItem(VERSION_KEY_PREFIX + "20261213")).toBeNull();
+  });
+});
+
+describe("« Annuler » in the service sheet", () => {
+  it("puts back the service and its forced version after a wrong touch", () => {
+    saveDayService("20261213", "201");
+    saveDayVersion("20261213", "201-NT7");
+    const before = readDayChoice("20261213");
+    saveDayService("20261213", "207");
+    saveDayService("20261213", null);
+    restoreDayChoice("20261213", before);
+    expect(readDayChoice("20261213")).toEqual({ service: "201", version: "201-NT7" });
+  });
+  it("leaves no trace on a day nobody had touched", () => {
+    const before = readDayChoice("20261214");
+    saveDayService("20261214", null);
+    restoreDayChoice("20261214", before);
+    expect(window.localStorage.getItem(SERVICE_KEY_PREFIX + "20261214")).toBeNull();
+    expect(savedOrPlannedService(versions, ["203"], "20261214")).toBe("203");
   });
 });
 

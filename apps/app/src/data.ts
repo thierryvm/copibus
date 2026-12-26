@@ -467,6 +467,24 @@ export function saveDayService(ymd: string, service: string | null): boolean {
   return savedService && savedVersion;
 }
 
+/** What the phone holds for a date, as it is, so that a change can be undone. */
+export interface DayChoice {
+  readonly service: string | null;
+  readonly version: string | null;
+}
+
+export function readDayChoice(ymd: string): DayChoice {
+  return { service: readStorage(SERVICE_KEY_PREFIX + ymd), version: readStorage(VERSION_KEY_PREFIX + ymd) };
+}
+
+/** Puts a date back as it was; false when the phone refused to store it. */
+export function restoreDayChoice(ymd: string, choice: DayChoice): boolean {
+  const version = writeStorage(VERSION_KEY_PREFIX + ymd, choice.version);
+  const service = writeStorage(SERVICE_KEY_PREFIX + ymd, choice.service);
+  announceChoice();
+  return version && service;
+}
+
 /** Saves the version forced for a date, by its id; null lets Copibus choose. */
 export function saveDayVersion(ymd: string, id: string | null): boolean {
   const saved = writeStorage(VERSION_KEY_PREFIX + ymd, id);

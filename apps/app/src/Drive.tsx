@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -106,7 +106,7 @@ import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, LIVE_BUSES_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
-import { ASK_WAIT_MS, ANSWER_SHOWN_MS, EveBubble } from "./EveBubble.tsx";
+import { ASK_WAIT_MS, ANSWER_SHOWN_MS } from "./EveAnswer.tsx";
 import { BADGE_RATIO, addMapBusLayers, drawMapBuses, lineBadgeImage } from "./liveBusLayer.ts";
 import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
@@ -643,6 +643,7 @@ export default function Drive({
   const dayLinks = useMemo(() => dayConnections(legs), [legs]);
   const courseAhead = leg ?? steps.slice(idx).flatMap((s) => (s.kind === "course" ? [s.leg] : []))[0];
   const asked = courseAhead ? nextConnection(dayLinks, nowSec, { leg: legs.indexOf(courseAhead), nextStop: leg ? (nextIdx ?? leg.stops.length) : 0 }) : null;
+  const [atRest, setAtRest] = useState(true);
   const [question, setQuestion] = useState<{ at: number; text: string | null } | null>(null);
   const [showBuses, setShowBuses] = useFlag(LIVE_BUSES_KEY);
   // Followed on the map and by the voice: the connections near, and the one coming within the hour.
@@ -1385,7 +1386,8 @@ export default function Drive({
     const next = step?.kind === "course" && nextStop && nextIdx !== null ? `${nextIdx === step.leg.stops.length - 1 ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}, à ${spokenClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}.`
       : step?.kind === "transfer" ? `Prochain départ : ${displayStopName(step.to.stop.name)}, à ${spokenClock(step.to.departure)}.`
       : step ? stepSentence(step, steps[idx + 1]) : "";
-    return [late, next, link ?? "Pas d'autre correspondance sur ta feuille aujourd'hui."].filter(Boolean).join(" ");
+    // Stopped, the stop and the time are written just above: only what the screen does not say.
+    return [late, atRest ? "" : next, link ?? (dayLinks.length > 0 ? "Plus de correspondance sur ta feuille." : "Pas de correspondance sur ta feuille.")].filter(Boolean).join(" ");
   };
   // The first live positions may take a moment: no answer from the sheet alone while they are on their way.
   if (question !== null && question.text === null && (!roadToday || !askedSoon || (live !== null && partnerLines !== null) || nowMs - question.at >= ASK_WAIT_MS))
@@ -1596,7 +1598,6 @@ export default function Drive({
   // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
   // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
   const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
-  const [atRest, setAtRest] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
     return () => clearTimeout(t);
@@ -1608,6 +1609,7 @@ export default function Drive({
   const parked = atRest && (before || step.kind !== "course" || nextIdx === 0);
   const eveNow = liveLayover || waiting ? nowSec : undefined;
   const eveLine = atRest ? (restLine(step, steps[idx + 1], { before, waiting, nowSec: eveNow }) ?? stepSentence(step, steps[idx + 1], eveNow, false, waiting)) : "";
+  const eveText = question ? (question.text ?? "Je regarde…") : atRest ? `«\u00a0${eveLine}\u00a0»` : askedSoon ? "Où est ma correspondance ?" : "Où j'en suis ?";
 
   // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
   const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
@@ -1848,13 +1850,6 @@ export default function Drive({
             <strong>{linkedBus.line}</strong> {linkedBus.side} · {formatDistance(linkedBus.metres)}
           </p>
         )}
-        <EveBubble
-          className="is-drive"
-          open={question !== null}
-          text={question?.text ?? null}
-          onAsk={() => setQuestion({ at: Date.now(), text: null })}
-          onClose={() => setQuestion(null)}
-        />
         {!following && nearHere && !before && !peeking && (
           <button type="button" className="btn drive-recenter" onClick={resumeGuidance}>
             Recentrer
@@ -1933,8 +1928,12 @@ export default function Drive({
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
-        {atRest && <div className={`drive-eve${eveLine.length > LONG_LINE ? " is-long" : ""}`}>
-          {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
+        {/* The one Ève of this screen: she writes what counts, one touch asks where the connection is, another closes the answer. */}
+        <button
+          type="button"
+          className={`drive-eve${eveText.length > LONG_LINE ? " is-long" : ""}${question || atRest ? "" : " is-rolling"}`}
+          onClick={() => setQuestion(question ? null : { at: Date.now(), text: null })}
+        >
           <EveAvatar
             className="drive-eve-face"
             talking={!muted && eveSpeaking !== null}
@@ -1947,8 +1946,15 @@ export default function Drive({
               step: before ? "before" : step.kind,
             })}
           />
-          <p className="drive-eve-line"><strong>Ève :</strong> {`«\u00a0${eveLine}\u00a0»`}</p>
-        </div>}
+          <span className="drive-eve-line">
+            {question || atRest ? <><strong>Ève :</strong> {eveText} </> : null}
+            {/* Says it is a button: without it, only a face on the map was understood as one (test of 2026-12-26). */}
+            <span className="drive-eve-cue">
+              {question ? <><X className="ico" aria-hidden="true" /> Fermer</> : <><MessageCircle className="ico" aria-hidden="true" /> Demander à Ève</>}
+            </span>
+            {question || atRest ? null : <span className="drive-eve-ask">{eveText}</span>}
+          </span>
+        </button>
       </section>
 
       <nav className="drive-actions">

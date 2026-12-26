@@ -17,7 +17,7 @@ import {
 import { REGION, savedOrPlannedService, savedVersionId, useDayChoices, useDuties, useNetwork } from "./data.ts";
 import { secondsSinceMidnight } from "./clock.ts";
 import { cachedCourseMatches } from "./dayStatus.ts";
-import { ASK_WAIT_MS, EveAnswerCard } from "./EveBubble.tsx";
+import { ASK_WAIT_MS, EveAnswerCard } from "./EveAnswer.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { sayAfter } from "./Mascot.tsx";
 import { useServiceDay } from "./serviceDay.ts";

@@ -143,7 +143,7 @@ const DRIVE: readonly GuideStep[] = [
     id: "ask",
     title: "Demander à Ève où en est ta correspondance",
     lines: [
-      "En conduite, touche une fois Ève, juste sous le prochain arrêt. Elle dit dans combien de temps le bus du collègue arrive, dans combien de temps toi tu y es, et si tu devras l'attendre. Puis ton avance ou ton retard.",
+      "En conduite, touche « Demander à Ève », juste sous le prochain arrêt (à droite de la carte si le téléphone est couché). Elle dit dans combien de temps le bus du collègue arrive, dans combien de temps toi tu y es, et si tu devras l'attendre. Puis ton avance ou ton retard.",
       "Sans correspondance proche, elle dit ton prochain arrêt ou ton prochain départ. Si un virage arrive, la réponse s'écrit tout de suite et la voix attend.",
       "Hors conduite, touche Ève au milieu de la barre du bas : « Ma correspondance », « Mon prochain départ » ou « Ma fin de service ».",
       "Elle ne t'écoute pas encore parler : l'iPhone ne le permet pas à une app posée sur l'écran d'accueil.",

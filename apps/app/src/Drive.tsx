@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ArrowLeft, CircleQuestionMark, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -1609,7 +1609,7 @@ export default function Drive({
   const parked = atRest && (before || step.kind !== "course" || nextIdx === 0);
   const eveNow = liveLayover || waiting ? nowSec : undefined;
   const eveLine = atRest ? (restLine(step, steps[idx + 1], { before, waiting, nowSec: eveNow }) ?? stepSentence(step, steps[idx + 1], eveNow, false, waiting)) : "";
-  const eveText = question ? (question.text ?? "Je regarde…") : atRest ? `«\u00a0${eveLine}\u00a0»` : askedSoon ? "Ma correspondance ?" : "Où j'en suis ?";
+  const eveText = question ? (question.text ?? "Je regarde…") : atRest ? `«\u00a0${eveLine}\u00a0»` : askedSoon ? "Où est ma correspondance ?" : "Où j'en suis ?";
 
   // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
   const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
@@ -1947,8 +1947,12 @@ export default function Drive({
             })}
           />
           <span className="drive-eve-line">
-            <strong>Ève :</strong> {eveText}
-            {question ? <X className="ico" aria-label="Fermer la réponse" /> : atRest && <CircleQuestionMark className="ico" aria-label="Demander à Ève où j'en suis" />}
+            {question || atRest ? <><strong>Ève :</strong> {eveText} </> : null}
+            {/* Says it is a button: without it, only a face on the map was understood as one (test of 2026-12-26). */}
+            <span className="drive-eve-cue">
+              {question ? <><X className="ico" aria-hidden="true" /> Fermer</> : <><MessageCircle className="ico" aria-hidden="true" /> Demander à Ève</>}
+            </span>
+            {question || atRest ? null : <span className="drive-eve-ask">{eveText}</span>}
           </span>
         </button>
       </section>

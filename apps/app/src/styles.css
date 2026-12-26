@@ -474,8 +474,9 @@ h2, h3 { font-family: var(--font-display); }
 .drive-time .drive-time-ico { width: 0.6em; height: 0.6em; margin-right: 5px; vertical-align: 0.02em; }
 .drive-dist { display: block; font-size: 1.6rem; line-height: 1.2; color: var(--sub); font-variant-numeric: tabular-nums; }
 .drive-eve {
-  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 10px; padding: 10px 0 0;
-  border: 0; border-top: 1px solid #1a2538; background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation;
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin-top: 10px; padding: 8px 12px 8px 8px;
+  border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 20px; background: var(--surface-2);
+  color: inherit; font: inherit; text-align: left; touch-action: manipulation;
 }
 .drive-eve-face {
   flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; overflow: hidden;
@@ -496,10 +497,13 @@ h2, h3 { font-family: var(--font-display); }
 .drive-eve.is-long .drive-eve-face { float: left; width: 48px; height: 48px; margin: 0 12px 4px 0; }
 .drive-eve.is-long .drive-eve-line { font-size: 1rem; }
 .drive-eve-line strong { color: var(--accent); }
-.drive-eve-line .ico { width: 1.25em; height: 1.25em; margin-left: 4px; vertical-align: -0.25em; color: var(--accent); }
+/* The words that make it a button. */
+.drive-eve-cue { display: block; margin-top: 2px; font-size: 1.1rem; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.drive-eve-cue .ico { width: 1.1em; height: 1.1em; vertical-align: -0.18em; stroke-width: 2.6; }
+.drive-eve-ask { display: block; font-size: 1.05rem; }
 /* Rolling: one low row, the map keeps its height. */
 .drive-eve.is-rolling .drive-eve-face { width: 48px; height: 48px; }
-.drive-eve:active { opacity: 0.8; }
+.drive-eve:active { transform: scale(0.98); background: var(--surface); }
 
 .drive-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; }
 .drive-btn {
@@ -569,7 +573,7 @@ h2, h3 { font-family: var(--font-display); }
   .drive-mode { font-size: 1rem; }
   .drive-dest { font-size: 1.15rem; }
   .drive-gps .clock { font-size: 1.6rem; }
-  .drive-eve { margin-top: 8px; padding-top: 8px; gap: 10px; }
+  .drive-eve { margin-top: 8px; padding: 6px 10px 6px 6px; gap: 10px; }
   .drive-eve-face { width: 44px; height: 44px; }
   .drive-eve-line { font-size: 1.1rem; }
   .drive-view { margin: 6px 8px 0; gap: 6px; }
@@ -627,7 +631,8 @@ h2, h3 { font-family: var(--font-display); }
   .drive-stop { font-size: 1.5rem; }
   .drive-time { font-size: 1.6rem; }
   .drive-dist { font-size: 1.25rem; }
-  .drive-eve { margin-top: 6px; padding-top: 6px; gap: 8px; }
+  .drive-eve { margin-top: 6px; padding: 5px 8px 5px 5px; gap: 8px; min-height: 56px; border-radius: 16px; }
+  .drive-eve-cue { display: inline; font-size: 0.95rem; }
   .drive-eve-face { width: 40px; height: 40px; }
   .drive-eve-line { font-size: 1rem; }
   .drive-actions { grid-column: 2; grid-row: 3; gap: 6px; padding: 6px; }

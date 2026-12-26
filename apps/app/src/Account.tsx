@@ -342,7 +342,7 @@ function SignOutButtons({ userId }: { userId?: string }) {
   async function leave(id: string) {
     const yes = await ask({
       title: "Tout effacer sur cet appareil ?",
-      text: "Copibus vérifie d'abord que ton compte a bien tout, puis te déconnecte et efface tes données d'ici. Tes autres appareils ne changent pas. Seuls les trajets GPS enregistrés ici sont perdus : ils ne sont pas dans la sauvegarde.",
+      text: "Copibus vérifie d'abord que ton compte a bien tout, puis te déconnecte et efface tes données d'ici. Tes autres appareils ne changent pas. Seules tes dernières destinations sont perdues : elles ne sont pas dans la sauvegarde.",
       ok: "Vérifier et effacer",
     });
     if (!yes) return;

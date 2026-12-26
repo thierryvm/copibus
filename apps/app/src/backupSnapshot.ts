@@ -1,4 +1,6 @@
 import { DUTY_ENTRY, joinDuties, joinHistory, settleOverlaps, splitDuties } from "./backupDuties.ts";
+import { TRIP_ENTRY, joinTrips, splitTrips } from "./backupTrips.ts";
+import { TRIPS_KEY } from "./trips.ts";
 
 /**
  * What the account backup (ADR 0018) keeps of the phone: the driver's settings, services, planning,
@@ -26,13 +28,14 @@ const EXACT: ReadonlySet<string> = new Set([
   "copibus.duties.updates",
   "copibus.duties.history",
   "copibus.freeCourse",
+  TRIPS_KEY,
 ]);
 
 /** Stored as one file on the phone, one entry per version in the snapshot (see backupDuties.ts). */
 const DUTIES = "copibus.duties";
 const DUTY_UPDATES = "copibus.duties.updates";
 const DUTY_HISTORY = "copibus.duties.history";
-const DUTY_FILE: ReadonlySet<string> = new Set([DUTIES, DUTY_UPDATES]);
+const DUTY_FILE: ReadonlySet<string> = new Set([DUTIES, DUTY_UPDATES, TRIPS_KEY]);
 
 const PREFIXES: readonly string[] = [
   "copibus.service.",
@@ -54,9 +57,9 @@ export function isBackedUp(key: string): boolean {
   return EXACT.has(key) || PREFIXES.some((p) => key.startsWith(p));
 }
 
-/** Snapshot keys are the storage keys, except the scanned services: one entry per version. */
+/** Snapshot keys are the storage keys, except the scanned services and the saved trips: one entry each. */
 function isSnapKey(key: string): boolean {
-  return key.startsWith(DUTY_ENTRY) || (isBackedUp(key) && !DUTY_FILE.has(key));
+  return key.startsWith(DUTY_ENTRY) || key.startsWith(TRIP_ENTRY) || (isBackedUp(key) && !DUTY_FILE.has(key));
 }
 
 export interface SnapEntry {
@@ -130,8 +133,8 @@ export function writeMeta(store: Store, meta: BackupMeta): void {
   }
 }
 
-/** What the phone holds now, by snapshot key; `unread`: the services file is damaged, nothing is known of it. */
-function readPhone(store: Store): { values: Map<string, string>; unread: boolean } {
+/** What the phone holds now, by snapshot key; `unread`: entries of a damaged file, of which nothing is known. */
+function readPhone(store: Store): { values: Map<string, string>; unread: readonly string[] } {
   const values = new Map<string, string>();
   for (let i = 0; i < store.length; i++) {
     const k = store.key(i);
@@ -140,7 +143,9 @@ function readPhone(store: Store): { values: Map<string, string>; unread: boolean
   }
   const duties = splitDuties(store.getItem(DUTIES), store.getItem(DUTY_UPDATES));
   for (const [k, v] of Object.entries(duties ?? {})) values.set(k, v);
-  return { values, unread: duties === null };
+  const trips = splitTrips(store.getItem(TRIPS_KEY));
+  for (const [k, v] of Object.entries(trips ?? {})) values.set(k, v);
+  return { values, unread: [...(duties ? [] : [DUTY_ENTRY]), ...(trips ? [] : [TRIP_ENTRY])] };
 }
 
 /**
@@ -169,7 +174,7 @@ export function gatherSnapshot(store: Store, meta: BackupMeta, now = Date.now(),
   const lost = values.size === 0 && missing.filter(([, m]) => m.h !== GONE).length > 2;
   if (!restoring && !lost) {
     for (const [k, m] of missing) {
-      if (unread && k.startsWith(DUTY_ENTRY)) continue;
+      if (unread.some((p) => k.startsWith(p))) continue;
       const t = m.h === GONE ? m.t : Math.max(now, m.t + 1);
       snap[k] = { v: null, t };
       keys[k] = { h: GONE, t };
@@ -207,11 +212,12 @@ export function applyRemote(store: Store, meta: BackupMeta, merged: Snapshot, ta
     put(DUTIES, duties);
     put(DUTY_UPDATES, updates);
   }
+  if (take.some((k) => k.startsWith(TRIP_ENTRY))) put(TRIPS_KEY, joinTrips(merged));
   const keys = { ...meta.keys };
   for (const k of take) {
     const e = merged[k];
     if (!e) continue;
-    if (!k.startsWith(DUTY_ENTRY)) put(k, e.v);
+    if (!k.startsWith(DUTY_ENTRY) && !k.startsWith(TRIP_ENTRY)) put(k, e.v);
   }
   for (const [k, e] of Object.entries(merged)) keys[k] = { h: e.v === null ? GONE : hashValue(e.v), t: e.t };
   return { ...meta, keys };

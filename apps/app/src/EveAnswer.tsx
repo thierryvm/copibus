@@ -1,7 +1,5 @@
 import { X } from "lucide-react";
-import { idleMood } from "@copibus/core";
 import type { ReactNode } from "react";
-import { EveAvatar, useEveSpeaking } from "./Mascot.tsx";
 
 /** How long an answer waits for the live position of the buses. */
 export const ASK_WAIT_MS = 4_000;
@@ -20,16 +18,5 @@ export function EveAnswerCard({ text, onClose, children, className = "" }: { tex
       </button>
       {children}
     </div>
-  );
-}
-
-/** On the driving map: Ève's face as one big button; one touch asks, the answer takes its place. */
-export function EveBubble({ open, text, onAsk, onClose, className = "" }: { open: boolean; text: string | null; onAsk: () => void; onClose: () => void; className?: string }) {
-  const voice = useEveSpeaking();
-  if (open) return <EveAnswerCard text={text} onClose={onClose} className={className} />;
-  return (
-    <button type="button" className={`eve-ask ${className}`.trim()} aria-label="Demander à Ève où en est ma correspondance" onClick={onAsk}>
-      <EveAvatar mood={idleMood(voice)} talking={voice !== null} />
-    </button>
   );
 }

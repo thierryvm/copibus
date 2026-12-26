@@ -1,4 +1,4 @@
-// Clock of the driving-mode simulation (discovery, "Simuler cette étape").
+// Clock of the driving-mode simulation ("Visionner le parcours").
 
 /** Simulated time runs this many times faster than the real clock; a tap on the speed takes the next one. */
 export const SIM_SPEEDS = [1, 4, 8, 16, 32] as const;

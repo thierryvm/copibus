@@ -55,7 +55,7 @@ const preparing = new Set<string>();
 
 /**
  * Downloads the map, the routes and the voice of a day, for driving without
- * network. Shared by the day screen and the driving-mode menu.
+ * network. Shared by the day screen and the driving mode (which only runs it on its own).
  */
 export function usePrepareDay(legs: readonly DriveLeg[], ymd: string, slot: string) {
   const online = useOnline();

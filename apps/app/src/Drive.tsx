@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, SkipForward, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -116,7 +116,7 @@ import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
-import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
+import { usePrepareDay } from "./PrepareDay.tsx";
 import { warmVoice } from "./cloudVoice.ts";
 import { GPS_LOST_TIMING, OFF_ROUTE_TIMING, OPEN_LATCH, stepLatch, type Latch } from "./voiceLatch.ts";
 
@@ -524,16 +524,6 @@ export default function Drive({
   const night = mapIsDark(mapTheme, nowMs);
   const [menu, setMenu] = useState(false);
   const prep = usePrepareDay(legs, ymd, prepareSlot);
-  // Ève says when a preparation asked from the menu is over.
-  const prepAsked = useRef(false);
-  useEffect(() => {
-    if (!prepAsked.current || prep.state.status === "running" || prep.state.status === "idle") return;
-    prepAsked.current = false;
-    if (muted) return;
-    if (prep.state.status === "failed") say("La préparation a échoué. Réessaie depuis le menu quand tu as du réseau.");
-    else say(prep.state.complete ? withSmile("pret", "Ta journée est prête, même sans réseau.") : "Journée préparée en partie : garde du réseau en route.", undefined, "detente");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- announce once, when the run ends
-  }, [prep.state]);
   const [follow, setFollow] = useState(true);
   const [gps, setGps] = useState<GpsState>("waiting");
   const [fix, setFix] = useState<Fix | null>(null);
@@ -947,20 +937,12 @@ export default function Drive({
   const lastStepSaidRef = useRef("");
   /** The course at whose end Ève told the pause really left. */
   const arrivalSaidRef = useRef(-1);
-  // Set when a simulation is stopped: the step shown next is taken as said, so
-  // stopping is silence, not the real step read out at once.
-  const quietNextStepRef = useRef(false);
   /** The driver asked where he is ("Revenir à l'étape en cours"). */
   const askedStepRef = useRef(false);
   useEffect(() => {
     if (!step || muteRef.current) return;
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
-    if (quietNextStepRef.current) {
-      quietNextStepRef.current = false;
-      lastStepSaidRef.current = stepKey;
-      return;
-    }
     // Marked as said only once queued: a full queue retries on the next render.
     // Asked for by the driver: the pause left from now, even if it was already told.
     const asked = askedStepRef.current;
@@ -1663,18 +1645,10 @@ export default function Drive({
       setSim(withSpeed(sim, 0, now));
     }
   };
-  // Stopping really stops: the voice is cut at once. A simulation opened on its
-  // own (discovery, "Simuler") closes; one started from the real drive gives it
-  // back, without reading out the real step.
+  // Stopping really stops: the voice is cut at once and the screen closes.
   const stopSim = () => {
     hushEve("simulation stopped");
-    setPausedSpeed(null);
-    if (simulate) {
-      onClose();
-      return;
-    }
-    quietNextStepRef.current = true;
-    setSim(null);
+    onClose();
   };
   // Back from silence: wake both voices inside this tap, and say so.
   const unmute = () => {
@@ -1987,7 +1961,7 @@ export default function Drive({
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
         </button>
-        {/* Same place as "Suivant": a second touch undoes the first. Further steps are in the menu. */}
+        {/* Same place as "Suivant": a second touch undoes the first. "Suivant" then takes the sound's place: Ève is silent anyway. */}
         {peeking ? (
           <button type="button" className="drive-btn drive-btn-main" onClick={resumeGuidance}>
             Reprendre
@@ -1997,23 +1971,30 @@ export default function Drive({
             Suivant
           </button>
         )}
-        <button
-          type="button"
-          className="drive-btn"
-          aria-pressed={muted}
-          aria-label={muted ? "Voix coupée. Toucher pour remettre la voix" : "Son actif. Toucher pour couper la voix"}
-          onClick={() => {
-            if (!muted) {
-              setMuted(true);
-              return;
-            }
-            unmute();
-          }}
-        >
-          {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}
-          {muted ? <VolumeX className="drive-ico" aria-hidden="true" /> : <Volume2 className="drive-ico" aria-hidden="true" />}
-          {muted ? "Muet" : "Son actif"}
-        </button>
+        {peeking ? (
+          <button type="button" className="drive-btn" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
+            <SkipForward className="drive-ico" aria-hidden="true" />
+            Suivant
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="drive-btn"
+            aria-pressed={muted}
+            aria-label={muted ? "Voix coupée. Toucher pour remettre la voix" : "Son actif. Toucher pour couper la voix"}
+            onClick={() => {
+              if (!muted) {
+                setMuted(true);
+                return;
+              }
+              unmute();
+            }}
+          >
+            {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}
+            {muted ? <VolumeX className="drive-ico" aria-hidden="true" /> : <Volume2 className="drive-ico" aria-hidden="true" />}
+            {muted ? "Muet" : "Son actif"}
+          </button>
+        )}
       </nav>
 
       {menu && (
@@ -2027,42 +2008,16 @@ export default function Drive({
               <small>{followIdx === idx ? "Tu y es : " : ""}{stepBrief(steps[followIdx])}</small>
             </button>
           )}
-          <div className="drive-menu-pair">
-            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
-              Étape précédente
-            </button>
-            {!sim && (
-              <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
-                Étape suivante
-              </button>
-            )}
-          </div>
+          {/* "Suivant", the way out and the preparation have their own button elsewhere: never twice (26/12). */}
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+            Étape précédente
+          </button>
           {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {sim && (
             <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>
               Recommencer la journée depuis le début
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="btn btn-ghost"
-            disabled={prep.state.status === "running" || !prep.online}
-            onClick={() => {
-              setMenu(false);
-              prepAsked.current = true;
-              if (!muted) sayNow("Je prépare ta journée : carte, tracés et voix. Reste sur cet écran.");
-              void prep.run();
-            }}
-          >
-            {prep.state.status === "running"
-              ? prepareLabel(prep.state)
-              : prep.state.status === "done" && prep.state.complete
-                ? "Préparer ma journée (prête, refaire)"
-                : !prep.online
-                  ? "Préparer ma journée (pas de réseau)"
-                  : "Préparer ma journée"}
-          </button>
           <button type="button" role="menuitemcheckbox" aria-checked={everyStop} className="btn btn-ghost" onClick={() => { setMenu(false); setEveryStop((v) => !v); }}>
             {everyStop ? "Annoncer seulement l'essentiel" : "Annoncer chaque arrêt"}
           </button>
@@ -2089,14 +2044,6 @@ export default function Drive({
               Rouler une autre course
             </button>
           )}
-          {!sim && (
-            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
-              Simuler cette étape (à l'arrêt)
-            </button>
-          )}
-          <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); void leave(); }}>
-            Quitter le mode conduite
-          </button>
         </div>
       )}
     </div>,

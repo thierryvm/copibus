@@ -510,11 +510,8 @@ export function ServiceSheet({
             Voir le détail de ce jour
           </button>
         )}
-        <a className="sheet-lines" href="#/discover" onClick={() => ref.current?.close()}>
-          Découvrir n'importe quel service, sans changer ce jour
-        </a>
         <a className="sheet-lines" href="#/lines" onClick={() => ref.current?.close()}>
-          Ou lancer une ligne seule, n'importe quel jour
+          Lancer une ligne seule, n'importe quel jour
         </a>
       </div>
     </dialog>

@@ -183,6 +183,14 @@ export function gatherSnapshot(store: Store, meta: BackupMeta, now = Date.now(),
   return { snap, meta: { ...meta, keys } };
 }
 
+/** True when a backed-up value changed on this device since the last round: worth sending now. */
+export function hasUnsent(store: Store): boolean {
+  const meta = readMeta(store);
+  if (meta.lastOkAt === undefined) return false;
+  const { meta: now } = gatherSnapshot(store, meta);
+  return Object.entries(now.keys).some(([k, { t }]) => meta.keys[k]?.t !== t);
+}
+
 /** Key by key, the newest wins; a tie keeps this phone's value. Returns what to write (or erase) here. */
 export function mergeSnapshots(local: Snapshot, remote: Snapshot): { merged: Snapshot; take: string[] } {
   const merged: Snapshot = { ...local };

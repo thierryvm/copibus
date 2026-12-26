@@ -4,8 +4,8 @@ import { getClient, hasStoredSession } from "./authClient.ts";
 import { BACKUP_VERSION, newBackupKey, openBackupKey, openSnapshot, parseBackupBlob, sealSnapshot, type BackupBlob } from "./backupCrypto.ts";
 import { upgradeSnapshot } from "./backupDuties.ts";
 import { loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
-import { applyRemote, covers, gatherSnapshot, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta, type Snapshot, type VaultMatch } from "./backupSnapshot.ts";
-import { announcePulled, announceCare } from "./backupEvents.ts";
+import { applyRemote, covers, gatherSnapshot, hasUnsent, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta, type Snapshot, type VaultMatch } from "./backupSnapshot.ts";
+import { announcePulled, announceCare, isDriving } from "./backupEvents.ts";
 import { exclusive } from "./exclusive.ts";
 import { fetchAccountVault, syncVaultNow } from "./vaultSync.ts";
 import type { Sealed, VaultBlob } from "./vaultCrypto.ts";
@@ -188,6 +188,29 @@ export function backgroundSync(): Promise<void> {
   return running;
 }
 
+/** Sends what the driver has just changed; a round already on its way may have left without it. */
+export async function sendChanges(): Promise<void> {
+  if (!hasUnsent(window.localStorage)) return;
+  await running;
+  if (hasUnsent(window.localStorage)) await backgroundSync();
+}
+
+/** Asks the account only for the date of its copy (a few bytes), and takes the copy when another device wrote it. */
+export async function lookForNews(): Promise<void> {
+  const meta = readMeta(window.localStorage);
+  if (meta.lastOkAt === undefined || running || !hasStoredSession() || navigator.onLine === false) return;
+  try {
+    const sb = await getClient();
+    const { data: s } = await sb.auth.getSession();
+    const userId = s.session?.user.id;
+    if (!userId || userId !== meta.user) return;
+    const { data } = await sb.from("backups").select("updated_at").eq("user_id", userId).maybeSingle();
+    if (data && String(data.updated_at) !== readMeta(window.localStorage).rev) await backgroundSync();
+  } catch {
+    // No answer: the two-minute round tries again.
+  }
+}
+
 function setError(lastError: string): void {
   const meta: BackupMeta = readMeta(window.localStorage);
   writeMeta(window.localStorage, { ...meta, lastError });
@@ -233,8 +256,15 @@ export function noteSignedOut(): void {
 
 /** Coming back to the app asks the account again, but not at every flick between two windows. */
 const RETURN_GAP_MS = 10_000;
+/** After a tap, time for the value to be written and for a second tap to join the same copy. */
+const SEND_AFTER_MS = 1500;
+/** App open on two devices side by side: how long a change may take to show on the other one. */
+const NEWS_EVERY_MS = 15_000;
 
-/** Keeps the devices together while the app is open: at start, every 2 minutes, when it leaves the screen and when it comes back. */
+/**
+ * Keeps the devices together while the app is open: at start, every 2 minutes, when it leaves the
+ * screen and when it comes back. Outside a drive, a change also leaves right after the tap that made it, and news is looked for often.
+ */
 export function useBackupSync(): void {
   useEffect(() => {
     // Signed in later in the same visit: each round looks for the session itself.
@@ -256,9 +286,23 @@ export function useBackupSync(): void {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onReturn);
     window.addEventListener("online", onReturn);
+    let send: number | undefined;
+    const onTouch = () => {
+      window.clearTimeout(send);
+      send = window.setTimeout(() => {
+        if (!isDriving()) void sendChanges();
+      }, SEND_AFTER_MS);
+    };
+    for (const type of ["click", "change"]) document.addEventListener(type, onTouch, true);
+    const news = setInterval(() => {
+      if (document.visibilityState === "visible" && !isDriving()) void lookForNews();
+    }, NEWS_EVERY_MS);
     return () => {
       clearTimeout(start);
       clearInterval(every);
+      clearInterval(news);
+      window.clearTimeout(send);
+      for (const type of ["click", "change"]) document.removeEventListener(type, onTouch, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onReturn);
       window.removeEventListener("online", onReturn);

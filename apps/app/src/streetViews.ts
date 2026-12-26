@@ -1,6 +1,6 @@
 /**
- * The road view of each stop (streetview.json), found by opening every link:
- * see tools/streetview/README.md. A bare position lets Google pick the closest
+ * The road view of each stop (streetview.json), checked with Google's metadata
+ * API: see tools/streetview/README.md. A bare position lets Google pick the closest
  * 360° photo, sometimes a stranger's isolated one.
  */
 import { useEffect, useState } from "react";

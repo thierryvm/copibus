@@ -25,10 +25,9 @@ function distanceToLine(p: LatLon, line: readonly LatLon[]): number {
 }
 
 describe("shipped road views", () => {
-  it("belong to stops a driver can open, and cover all of line 64", () => {
+  it("cover every stop a driver can open, and nothing else", () => {
     expect([...views.keys()].filter((id) => !stops.has(id))).toEqual([]);
-    const line64 = packages.find((p) => p.route.short_name === "64");
-    expect(line64?.stops.filter((s) => !views.has(s.id)).map((s) => s.name)).toEqual([]);
+    expect([...stops.values()].filter((s) => !views.has(s.id)).map((s) => s.name)).toEqual([]);
   });
 
   it("stand near the stop, on a road the bus takes", () => {

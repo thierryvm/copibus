@@ -473,7 +473,10 @@ h2, h3 { font-family: var(--font-display); }
 .drive-time.is-off { color: var(--warn); }
 .drive-time .drive-time-ico { width: 0.6em; height: 0.6em; margin-right: 5px; vertical-align: 0.02em; }
 .drive-dist { display: block; font-size: 1.6rem; line-height: 1.2; color: var(--sub); font-variant-numeric: tabular-nums; }
-.drive-eve { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #1a2538; }
+.drive-eve {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 10px; padding: 10px 0 0;
+  border: 0; border-top: 1px solid #1a2538; background: none; color: inherit; font: inherit; text-align: left; touch-action: manipulation;
+}
 .drive-eve-face {
   flex: none; width: 64px; height: 64px; padding: 0; border-radius: 50%; overflow: hidden;
   border: 2px solid var(--accent); background: var(--surface-2);
@@ -487,12 +490,16 @@ h2, h3 { font-family: var(--font-display); }
 .drive-eve-face .eve-sign > * { animation-iteration-count: 3; }
 .drive-eve-face { transition: border-color 0.4s, box-shadow 0.4s; }
 .drive-eve-face.s-alerte { border-color: var(--warn); box-shadow: 0 0 14px color-mix(in srgb, var(--warn) 45%, transparent); }
-.drive-eve-line { margin: 0; font-size: 1.2rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.drive-eve-line { font-size: 1.2rem; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 /* A long briefing runs under Ève's face, on the whole width: every warning stays readable and the map keeps its place. */
 .drive-eve.is-long { display: block; }
 .drive-eve.is-long .drive-eve-face { float: left; width: 48px; height: 48px; margin: 0 12px 4px 0; }
 .drive-eve.is-long .drive-eve-line { font-size: 1rem; }
 .drive-eve-line strong { color: var(--accent); }
+.drive-eve-line .ico { width: 1.25em; height: 1.25em; margin-left: 4px; vertical-align: -0.25em; color: var(--accent); }
+/* Rolling: one low row, the map keeps its height. */
+.drive-eve.is-rolling .drive-eve-face { width: 48px; height: 48px; }
+.drive-eve:active { opacity: 0.8; }
 
 .drive-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; }
 .drive-btn {
@@ -1329,21 +1336,13 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 .goto-trip .goto-place { flex: 1; }
 .nav-stop { color: #f59e0b; font-weight: 700; }
 
-/* Asking Ève: her face as a button on the driving map, and her answer written over it or above the tab bar. */
-.eve-ask {
-  position: absolute; right: 12px; bottom: 96px; z-index: 1; width: 76px; height: 76px; padding: 0;
-  border-radius: 50%; overflow: hidden; border: 2px solid var(--accent); background: var(--surface-2);
-  box-shadow: 0 4px 18px rgb(0 0 0 / 0.5); touch-action: manipulation;
-}
-.eve-ask .eve-avatar { width: 100%; height: 100%; }
-.eve-ask:active { transform: scale(0.95); }
-.eve-ask .eve-eyes { animation-duration: 14s; }
 .drive-link-bus {
   position: absolute; top: 10px; left: 10px; z-index: 1; margin: 0; padding: 6px 12px; border-radius: 12px;
   display: flex; align-items: center; gap: 6px; background: var(--warn); color: #1a1200; font-size: 1.1rem; font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .drive-link-bus .ico { width: 1.3em; height: 1.3em; stroke-width: 3; }
+/* Ève's answer, over the tab bar. */
 .eve-answer {
   position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start;
@@ -1359,6 +1358,4 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 }
 .eve-questions { grid-column: 1 / -1; display: grid; gap: 8px; }
 .eve-questions .btn { min-height: 52px; }
-/* A short map keeps its middle free: the face goes beside "Recentrer". */
-@media (max-height: 720px) { .eve-ask { width: 60px; height: 60px; } }
 @media (prefers-reduced-motion: reduce) { .eve-answer.is-home { animation: none; } }

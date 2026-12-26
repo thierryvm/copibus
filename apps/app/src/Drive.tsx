@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, CircleQuestionMark, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -106,7 +106,7 @@ import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
 import { EVERY_STOP_KEY, LIVE_BUSES_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
-import { ASK_WAIT_MS, ANSWER_SHOWN_MS, EveBubble } from "./EveBubble.tsx";
+import { ASK_WAIT_MS, ANSWER_SHOWN_MS } from "./EveAnswer.tsx";
 import { BADGE_RATIO, addMapBusLayers, drawMapBuses, lineBadgeImage } from "./liveBusLayer.ts";
 import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
@@ -1608,6 +1608,7 @@ export default function Drive({
   const parked = atRest && (before || step.kind !== "course" || nextIdx === 0);
   const eveNow = liveLayover || waiting ? nowSec : undefined;
   const eveLine = atRest ? (restLine(step, steps[idx + 1], { before, waiting, nowSec: eveNow }) ?? stepSentence(step, steps[idx + 1], eveNow, false, waiting)) : "";
+  const eveText = question ? (question.text ?? "Je regarde…") : atRest ? `«\u00a0${eveLine}\u00a0»` : askedSoon ? "Ma correspondance ?" : "Où j'en suis ?";
 
   // Same silences as the voice: nothing shown off the line, in a diversion or without a position.
   const turnShown = turnAlong !== null && turns?.length && !peeking && !offRoute && !inDetour ? nextTurn(turns, turnAlong) : null;
@@ -1848,13 +1849,6 @@ export default function Drive({
             <strong>{linkedBus.line}</strong> {linkedBus.side} · {formatDistance(linkedBus.metres)}
           </p>
         )}
-        <EveBubble
-          className="is-drive"
-          open={question !== null}
-          text={question?.text ?? null}
-          onAsk={() => setQuestion({ at: Date.now(), text: null })}
-          onClose={() => setQuestion(null)}
-        />
         {!following && nearHere && !before && !peeking && (
           <button type="button" className="btn drive-recenter" onClick={resumeGuidance}>
             Recentrer
@@ -1933,8 +1927,12 @@ export default function Drive({
             <p className="drive-stop">{step.at ? stopLabel(step.at.stop) : "Retour au dépôt"}</p>
           </>
         )}
-        {atRest && <div className={`drive-eve${eveLine.length > LONG_LINE ? " is-long" : ""}`}>
-          {/* Decorative only: touching the phone while driving is not a control (PRD D3). */}
+        {/* The one Ève of this screen: she writes what counts, one touch asks where the connection is, another closes the answer. */}
+        <button
+          type="button"
+          className={`drive-eve${eveText.length > LONG_LINE ? " is-long" : ""}${question || atRest ? "" : " is-rolling"}`}
+          onClick={() => setQuestion(question ? null : { at: Date.now(), text: null })}
+        >
           <EveAvatar
             className="drive-eve-face"
             talking={!muted && eveSpeaking !== null}
@@ -1947,8 +1945,11 @@ export default function Drive({
               step: before ? "before" : step.kind,
             })}
           />
-          <p className="drive-eve-line"><strong>Ève :</strong> {`«\u00a0${eveLine}\u00a0»`}</p>
-        </div>}
+          <span className="drive-eve-line">
+            <strong>Ève :</strong> {eveText}
+            {question ? <X className="ico" aria-label="Fermer la réponse" /> : atRest && <CircleQuestionMark className="ico" aria-label="Demander à Ève où j'en suis" />}
+          </span>
+        </button>
       </section>
 
       <nav className="drive-actions">

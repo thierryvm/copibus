@@ -84,7 +84,9 @@ const START: readonly GuideStep[] = [
     lines: [
       "Si tu supprimes l'app, le téléphone efface tout ce qu'elle garde. Pour tout retrouver : crée ton compte, puis ton coffre (Moi, « Mon coffre »), et touche « Activer la sauvegarde » dans « Mon compte ».",
       "Garde la phrase du coffre et le code de secours sur papier, chez toi : sans l'un des deux, personne ne peut rouvrir la sauvegarde.",
-      "Après une réinstallation : connecte-toi, puis « Retrouver mes réglages ». Tes trajets GPS enregistrés n'y sont pas, ils restent sur le téléphone.",
+      "Sur un autre téléphone, un ordinateur ou après une réinstallation : connecte-toi, puis « Retrouver mes données » avec la phrase du coffre, une seule fois par appareil. Tes trajets GPS enregistrés n'y sont pas, ils restent sur le téléphone.",
+      "Ensuite, tes appareils se suivent : ce que tu changes sur l'un arrive sur l'autre quand tu l'ouvres, avec du réseau.",
+      "Sur l'ordinateur de quelqu'un d'autre, termine par « Se déconnecter et tout effacer ici » dans « Mon compte ».",
       "La sauvegarde part toute seule. « Sauvegarder maintenant » te répond avec l'heure : sauvegardé, ou déjà à jour s'il n'y a rien de nouveau.",
       "Changer le mot de passe déconnecte tes autres appareils : reconnecte-toi sur chacun, la sauvegarde repart toute seule. Une mise à jour, elle, ne te déconnecte pas.",
     ],

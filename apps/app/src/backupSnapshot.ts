@@ -71,6 +71,8 @@ export type VaultMatch = "ok" | "unknown" | "old" | "gone";
 
 /** Hash of an erased key. */
 const GONE = "";
+/** Date of a value nobody dated: any dated one wins over it. */
+const OLDEST = 1;
 
 export interface BackupMeta {
   /** `updated_at` of the account row this phone last saw: a push only replaces that exact version. */
@@ -83,6 +85,8 @@ export interface BackupMeta {
   keys: Record<string, { h: string; t: number }>;
   lastOkAt?: number;
   lastError?: string;
+  /** Signed in, and the account holds a backup this device has not opened yet: « Retrouver » is waiting. */
+  waiting?: boolean;
   /** The driver signed out on purpose: a backup at rest is then no surprise. */
   signedOut?: boolean;
 }
@@ -94,6 +98,7 @@ export function ok(meta: BackupMeta, rev: string | null, at = Date.now()): Backu
   const next: BackupMeta = { ...meta, rev, lastOkAt: at };
   delete next.lastError;
   delete next.signedOut;
+  delete next.waiting;
   return next;
 }
 
@@ -140,9 +145,11 @@ function readPhone(store: Store): { values: Map<string, string>; unread: boolean
 
 /**
  * The phone's current snapshot, and the bookkeeping that goes with it. With `restoring`, what is
- * missing here was never erased by the driver: it is about to come back.
+ * missing here was never erased by the driver: it is about to come back. On a device that never synced,
+ * what was already there has no known date: it must not pass for newer than the account's copy.
  */
 export function gatherSnapshot(store: Store, meta: BackupMeta, now = Date.now(), restoring = false): { snap: Snapshot; meta: BackupMeta } {
+  const undated = restoring && Object.keys(meta.keys).length === 0 ? OLDEST : now;
   const snap: Snapshot = {};
   const keys: BackupMeta["keys"] = {};
   const { values, unread } = readPhone(store);
@@ -153,7 +160,7 @@ export function gatherSnapshot(store: Store, meta: BackupMeta, now = Date.now(),
   for (const [k, v] of values) {
     const h = hashValue(v);
     const known = meta.keys[k];
-    const t = known ? (known.h === h ? known.t : Math.max(now, known.t + 1)) : k.startsWith(DUTY_ENTRY) ? fileTime : now;
+    const t = known ? (known.h === h ? known.t : Math.max(now, known.t + 1)) : k.startsWith(DUTY_ENTRY) ? fileTime : undated;
     snap[k] = { v, t };
     keys[k] = { h, t };
   }

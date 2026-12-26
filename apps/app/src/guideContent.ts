@@ -140,6 +140,25 @@ const DRIVE: readonly GuideStep[] = [
     ],
   },
   {
+    id: "ask",
+    title: "Demander à Ève où en est ta correspondance",
+    lines: [
+      "En conduite, touche une fois le visage d'Ève sur la carte. Elle dit dans combien de temps le bus du collègue arrive, dans combien de temps toi tu y es, et si tu devras l'attendre. Puis ton avance ou ton retard.",
+      "Sans correspondance proche, elle dit ton prochain arrêt ou ton prochain départ. Si un virage arrive, la réponse s'écrit tout de suite et la voix attend.",
+      "Hors conduite, touche Ève au milieu de la barre du bas : « Ma correspondance », « Mon prochain départ » ou « Ma fin de service ».",
+      "Elle ne t'écoute pas encore parler : l'iPhone ne le permet pas à une app posée sur l'écran d'accueil.",
+    ],
+  },
+  {
+    id: "buses",
+    title: "Voir les autres bus sur la carte",
+    lines: [
+      "En conduite, avec du réseau, les bus en route des lignes 64, 65, 265, 362, 389, 465, 165 et 727 apparaissent avec leur numéro. La flèche montre leur direction. Ta correspondance est en orange, et le haut de la carte dit si elle est devant ou derrière toi, et à quelle distance à vol d'oiseau.",
+      "Les positions viennent du TEC et changent environ toutes les 30 secondes : un bus avance par petits sauts, et peut être un peu plus loin que son badge.",
+      "Pour les enlever : « Menu », puis « Cacher les autres bus ». Pour les remettre : « Montrer les autres bus en direct ».",
+    ],
+  },
+  {
     id: "interrupted",
     title: "Après un appel ou une app fermée",
     lines: [

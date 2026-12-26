@@ -1,4 +1,5 @@
-import { type Ref, type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type Ref, type RefObject, Suspense, lazy, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { SMILE_CHANCES, chooseVoice, idleMood, naturalPhrasing, prosody, spokenText, withSmile, type EveMood, type SmileMoment, type Speed, type Tone } from "@copibus/core";
 import { readPresence, readVoiceChoice } from "./settings.ts";
 import { cloudPending, cloudSay, hushCloud, prepareClip, unlockCloudAudio } from "./cloudVoice.ts";
@@ -9,7 +10,7 @@ export type MascotState = EveMood;
 /** Default name of the voice assistant. */
 export const NAME = "EVE";
 
-const GREETING = `Bonjour ! Moi, c'est Ève, ta copilote. Je te guide pendant ton service, étape par étape.`;
+const EveHome = lazy(() => import("./EveHome.tsx"));
 
 /** Mouth opening while idle-talking: closed is 0.25, open is a random value in [0.5, 1). */
 export function nextMouthOpening(open: boolean, random: () => number = Math.random): number {
@@ -389,10 +390,9 @@ export function EveFace({ mouthRef }: { mouthRef?: Ref<SVGEllipseElement> }) {
 
 /**
  * Moves the talking mouth while `active`: quick opens and closes with a short
- * breath every few syllables. Returns the ref to give EveFace, and a `nudge`
- * to open it on a word boundary.
+ * breath every few syllables. Returns the ref to give EveFace.
  */
-function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | null>; nudge: () => void } {
+function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | null> } {
   const mouthRef = useRef<SVGEllipseElement>(null);
   const setMouth = (value: number) => mouthRef.current?.style.setProperty("--o", String(value));
   useEffect(() => {
@@ -418,7 +418,7 @@ function useBabble(active: boolean): { mouthRef: RefObject<SVGEllipseElement | n
       setMouth(0.25);
     };
   }, [active]);
-  return { mouthRef, nudge: () => setMouth(nextMouthOpening(true)) };
+  return { mouthRef };
 }
 
 /**
@@ -440,168 +440,45 @@ export function EveAvatar({ mood, talking = mood === "parle", className = "" }: 
 }
 
 /**
- * Voice-assistant button: Eve's living face (see EveFace); while speaking, the mouth opens
- * and closes, nudged by the speech engine's word boundaries. Whatever screen makes Ève
- * speak, this face talks too.
+ * Ève's button in the tab bar: one touch and she answers (EveHome): the next
+ * connection, the next departure, the end of the day. A second touch stops her.
  */
-/** Longest the greeting may take before the speech engine is assumed stuck. */
-const SPEECH_TIMEOUT_MS = 15000;
-const ALERT_MS = 1500;
-
 export function Mascot() {
-  // Own state: the greeting, the demo and failures. "repos" hands over to the shared voice.
-  const [state, setState] = useState<MascotState>("repos");
-  const [status, setStatus] = useState("");
-  const voice = useEveSpeaking();
-  const shown: MascotState = state === "repos" ? idleMood(voice) : state;
-  // The greeting is said in her happy face; the mouth moves whenever she speaks.
-  const [greeting, setGreeting] = useState(false);
-  const talking = shown === "parle" || greeting || (state === "repos" && voice !== null);
-  const { mouthRef, nudge } = useBabble(talking);
-  const alertRef = useRef<number | undefined>(undefined);
-  const watchdogRef = useRef<number | undefined>(undefined);
-  // The utterance in flight: handlers of an older one must not touch the state.
-  const currentRef = useRef<object | null>(null);
-
-  const showAlert = (message: string) => {
-    setStatus(message);
-    setState("alerte");
-    window.clearTimeout(alertRef.current);
-    alertRef.current = window.setTimeout(() => setState("repos"), ALERT_MS);
-  };
-
-  /** Ends the utterance in flight, if any; `failed` reports it as an error. */
-  const finish = (failed: boolean) => {
-    currentRef.current = null;
-    setGreeting(false);
-    window.clearTimeout(watchdogRef.current);
-    if (failed) showAlert(`${NAME} n'a pas pu parler sur cet appareil.`);
-    else setState("repos");
-  };
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(alertRef.current);
-      window.clearTimeout(watchdogRef.current);
-      currentRef.current = null;
-      hushEve("header closed");
-    },
-    [],
-  );
-
+  const [open, setOpen] = useState(false);
   // Preview aid: `?eve=demo` in the address plays every expression in turn, to check them on a phone.
+  const [demo, setDemo] = useState<MascotState | null>(null);
+  const voice = useEveSpeaking();
+  const shown: MascotState = demo ?? idleMood(voice);
+  const talking = shown === "parle" || (demo === null && voice !== null);
+  const { mouthRef } = useBabble(talking);
+
+  useEffect(() => () => hushEve("header closed"), []);
+
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("eve") !== "demo") return;
     const order: MascotState[] = ["repos", "ecoute", "reflechit", "parle", "encourage", "alerte"];
     let i = 0;
     const id = window.setInterval(() => {
       i = (i + 1) % order.length;
-      setState(order[i] ?? "repos");
+      setDemo(order[i] ?? "repos");
     }, 3500);
     return () => window.clearInterval(id);
   }, []);
 
-  const onClick = () => {
-    // Older browsers lack the Web Speech API: the type says otherwise, so widen it.
-    const synth = window.speechSynthesis as SpeechSynthesis | undefined;
-    // Queued or speaking: a second press stops it (synth.speaking is still false while queued).
-    if (currentRef.current) {
-      hushEve("tap on her face");
-      finish(false);
-      return;
-    }
-    window.clearTimeout(alertRef.current);
-    setStatus("");
-    const text = naturalPhrasing(spokenText(smile("bonjour", GREETING)));
-    const { rate, pitch } = voiceSettings("detente");
+  const close = () => {
     hushEve("tap on her face");
-    unlockCloudAudio();
-    // The cloud voice first; the phone's voice when it cannot or when it fails.
-    const token = {};
-    const mineCloud = () => currentRef.current === token;
-    const inCloud = cloudSay(
-      text,
-      {
-        rate,
-        onStart: () => {
-          if (!mineCloud()) return;
-          setState("encourage");
-          setGreeting(true);
-        },
-        onDone: () => {
-          if (mineCloud()) finish(false);
-        },
-        fallback: () => {
-          if (synth && currentRef.current === null) speakLocally(synth);
-        },
-      },
-      Date.now(),
-    );
-    if (inCloud) {
-      unlockPhoneVoice(synth);
-      currentRef.current = token;
-      watchdogRef.current = window.setTimeout(() => {
-        if (!mineCloud()) return;
-        hushEve();
-        finish(true);
-      }, SPEECH_TIMEOUT_MS);
-      setState("reflechit");
-      return;
-    }
-    if (!synth) {
-      showAlert(`La voix de ${NAME} n'est pas disponible sur cet appareil.`);
-      return;
-    }
-    speakLocally(synth);
-
-    function speakLocally(synth: SpeechSynthesis) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "fr-BE";
-      const voice = pickFrenchVoice(synth);
-      if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-      }
-      utterance.rate = rate;
-      utterance.pitch = pitch;
-      const mine = () => currentRef.current === utterance;
-      utterance.onstart = () => {
-        if (!mine()) return;
-        setState("encourage");
-        setGreeting(true);
-      };
-      utterance.onboundary = () => {
-        if (mine()) nudge();
-      };
-      utterance.onend = () => {
-        if (mine()) finish(false);
-      };
-      utterance.onerror = (event) => {
-        if (!mine()) return;
-        // A cancel we asked for is not a failure.
-        finish(event.error !== "canceled" && event.error !== "interrupted");
-      };
-      currentRef.current = utterance;
-      window.clearTimeout(watchdogRef.current);
-      watchdogRef.current = window.setTimeout(() => {
-        if (!mine()) return;
-        synth.cancel();
-        finish(true);
-      }, SPEECH_TIMEOUT_MS);
-      setState("reflechit");
-      synth.speak(utterance);
-    }
+    setOpen(false);
+  };
+  const onClick = () => {
+    if (open) return close();
+    // Said inside the tap: iOS then lets the answer, a moment later, be heard.
+    sayNow("Je regarde.");
+    setOpen(true);
   };
 
   return (
     <>
-      <button
-        type="button"
-        className={`mascot s-${shown}${talking ? " eve-talking" : ""}`}
-        aria-label={`${NAME}, assistante vocale`}
-        aria-pressed={greeting}
-        onClick={onClick}
-      >
+      <button type="button" className={`mascot s-${shown}${talking ? " eve-talking" : ""}`} aria-label={`${NAME}, poser une question`} aria-expanded={open} onClick={onClick}>
         <span className="frame">
           <img src="/mascotte/repos.jpg" alt="" draggable={false} />
           <span key={shown} className="eve-swap">
@@ -609,9 +486,13 @@ export function Mascot() {
           </span>
         </span>
       </button>
-      <span className="sr-only" role="status" aria-live="polite">
-        {status}
-      </span>
+      {open &&
+        createPortal(
+          <Suspense fallback={null}>
+            <EveHome onClose={close} />
+          </Suspense>,
+          document.body,
+        )}
     </>
   );
 }

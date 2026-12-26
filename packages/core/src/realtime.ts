@@ -109,11 +109,11 @@ export function parseVehicleMonitoring(doc: unknown): LiveFeed {
   return { at, vehicles };
 }
 
-/** Lines asked by the phone: public numbers only, at most six. Null when the query is not valid. */
+/** Lines asked by the phone: public numbers only, at most twelve (the driving map shows every line of the depot). Null when the query is not valid. */
 export function parseLinesQuery(q: string | null): string[] | null {
   if (!q) return null;
   const lines = [...new Set(q.split(",").map((s) => s.trim().toUpperCase()))];
-  if (lines.length === 0 || lines.length > 6 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
+  if (lines.length === 0 || lines.length > 12 || !lines.every((l) => /^[0-9]{1,4}[A-Z]?$/.test(l))) return null;
   return lines;
 }
 

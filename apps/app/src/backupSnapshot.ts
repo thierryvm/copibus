@@ -12,6 +12,7 @@ import { DUTY_ENTRY, joinDuties, joinHistory, settleOverlaps, splitDuties } from
 
 const EXACT: ReadonlySet<string> = new Set([
   "copibus.drive.everyStop",
+  "copibus.drive.liveBuses",
   "copibus.prepare.auto",
   "copibus.depot.sprimont",
   "copibus.voice.name",

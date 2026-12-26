@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { parseLinePackage, parseNetworkIndex, tripKey, type FeedHistory, type LinePackage, type LiveFeed, type LiveVehicle } from "@copibus/core";
 import { fetchJson, withRetry } from "./data.ts";
 
-/** How often the phone asks while a connection is near; the server shares one call for 20 s. */
+/** How often the phone asks while the driving map shows the buses, or a connection is near; the server shares one call for 20 s. */
 export const LIVE_POLL_MS = 30_000;
 
 /**
@@ -19,6 +19,8 @@ export function useLiveBuses(lines: readonly string[]): FeedHistory | null {
     // Kept through failed calls: where each trip was last seen, for a bus that ends its trip and leaves the feed.
     const last = new Map<string, LiveVehicle>();
     const ask = async () => {
+      // Screen off or another app in front: nobody looks, nothing is asked.
+      if (document.hidden) return;
       try {
         const res = await fetch(`/api/realtime?lines=${encodeURIComponent(key)}`, { cache: "no-store" });
         const body: unknown = res.ok ? await res.json() : null;
@@ -32,9 +34,12 @@ export function useLiveBuses(lines: readonly string[]): FeedHistory | null {
     };
     void ask();
     const timer = setInterval(() => void ask(), LIVE_POLL_MS);
+    const back = () => void ask();
+    document.addEventListener("visibilitychange", back);
     return () => {
       stop = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
       setFeed(null);
     };
   }, [key]);

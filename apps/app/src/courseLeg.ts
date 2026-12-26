@@ -22,5 +22,6 @@ export function courseLeg(
     front: extra.front ?? null,
     connections: extra.connections,
     turns: { routeId: pkg.route.id, pattern: trip.pattern },
+    tripId: trip.id,
   };
 }

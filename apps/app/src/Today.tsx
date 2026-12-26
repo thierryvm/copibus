@@ -43,7 +43,7 @@ import { takeStart } from "./startRequest.ts";
 import { TecNotices, courseNotices, noticeFlag } from "./TecNotice.tsx";
 import { FixPanel } from "./FixPanel.tsx";
 import { applyCorrections, readCorrections, useCorrections } from "./corrections.ts";
-import { DayNav, DiscoverLink, FreeCourseLink, GoToLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
+import { DayNav, FreeCourseLink, GoToLink, ServiceCard, type DayStart, ServiceSheet } from "./ServiceCard.tsx";
 import { WeekStrip } from "./WeekStrip.tsx";
 import { cachedCourseMatches, dayStatus } from "./dayStatus.ts";
 import { planHours, readPlanDay } from "./planning.ts";
@@ -956,8 +956,6 @@ export function Today() {
             </div>
           )}
           {!withSheet && freeCourse}
-          {/* The day comes first: discovery is a side tool, below the duty once there is one. */}
-          {(status === "missing" || chosen === null) && <DiscoverLink />}
           {sheetOpen && (
             <ServiceSheet
               ymd={ymd}

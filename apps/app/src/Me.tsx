@@ -607,12 +607,6 @@ export function Me() {
             <span className="toggle-help">{m.id === "depot" ? (fromSprimont ? "Sprimont" : "Banneux") : m.help}</span>
           </a>
         ))}
-        <a className="card me-link" href="#/discover">
-          <span className="toggle-label">Mes services connus</span>
-          <span className="toggle-help">
-            {duties.state === "ok" ? `${dutyServices(duties.versions).join(", ")} : les découvrir en simulation` : "Aucun service chargé"}
-          </span>
-        </a>
       </nav>
       <h2 className="me-title">Copibus</h2>
       <nav className="me-links" aria-label="À propos">

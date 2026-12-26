@@ -518,6 +518,8 @@ h2, h3 { font-family: var(--font-display); }
 }
 .drive-btn-main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 1.45rem; }
 .drive-btn:disabled { opacity: 0.4; }
+/* "Reprendre" stays in one piece on the narrowest phones. */
+@media (max-width: 350px) { .drive .drive-btn-main { font-size: 1.15rem; } }
 .drive-btn[aria-pressed="true"] { background: var(--danger); color: #1a0505; border-color: var(--danger); }
 .drive-btn:active { transform: scale(0.97); }
 /* Simulation controls: a row of its own above the driving buttons, only while simulating. */
@@ -546,9 +548,7 @@ h2, h3 { font-family: var(--font-display); }
 .drive-sync { display: grid; align-content: center; padding: 6px 12px; }
 .drive-sync small { font-size: 0.95rem; font-weight: 600; }
 /* Side by side, so the whole menu fits an upright phone without scrolling. */
-.drive-menu-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.drive-menu-pair .btn { padding: 0 8px; }
-.drive-menu-group { display: grid; gap: 6px; }
+.drive-menu-group { display: grid; gap: 6px; grid-column: 1 / -1; min-width: 0; }
 .drive-menu-label { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .drive-menu .seg { margin: 0; }
 .drive-menu .seg button { min-height: 60px; font-size: 1.1rem; }

@@ -28,6 +28,7 @@ import {
   type Duties,
   type Network,
 } from "./data.ts";
+import { SpeedFixesCard } from "./SpeedSign.tsx";
 import { allCorrections, correctionsCsv, useCorrections } from "./corrections.ts";
 import { accountsEnabled } from "./authClient.ts";
 import { saveFile } from "./saveFile.ts";
@@ -450,7 +451,7 @@ export function Me() {
         © 2026 Thierry Vm. Tous droits réservés : copie et réutilisation interdites sans accord écrit (<a href="#/privacy">détails</a>).
       </p>
       <p className="muted small">Copibus est une application indépendante, non affiliée au TEC ni à Keolis.</p>
-      <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte : © les contributeurs OpenStreetMap.</p>
+      <p className="muted small">Horaires et arrêts : données ouvertes du TEC (GTFS). Fonds de carte et limitations de vitesse : © les contributeurs OpenStreetMap (licence ODbL). Les limitations sont indicatives : seul le panneau sur la route compte.</p>
       {duties.state === "ok" && <p className="muted small">Services préchargés ou importés : {dutyServices(duties.versions).join(", ")}</p>}
     </div>
   );
@@ -526,6 +527,7 @@ export function Me() {
             <CalendarExportCard todayYmd={todayYmd} />
             <PlanningHistoryCard versions={duties.state === "ok" ? duties.versions : []} />
             <CorrectionsCard />
+            <SpeedFixesCard />
             <ImportCard duties={duties} imported={imported} added={added} standalone={standalone} onChange={changeDuties} />
           </>
         )}
@@ -607,12 +609,6 @@ export function Me() {
             <span className="toggle-help">{m.id === "depot" ? (fromSprimont ? "Sprimont" : "Banneux") : m.help}</span>
           </a>
         ))}
-        <a className="card me-link" href="#/discover">
-          <span className="toggle-label">Mes services connus</span>
-          <span className="toggle-help">
-            {duties.state === "ok" ? `${dutyServices(duties.versions).join(", ")} : les découvrir en simulation` : "Aucun service chargé"}
-          </span>
-        </a>
       </nav>
       <h2 className="me-title">Copibus</h2>
       <nav className="me-links" aria-label="À propos">

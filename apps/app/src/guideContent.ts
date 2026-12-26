@@ -102,7 +102,7 @@ const DRIVE: readonly GuideStep[] = [
     lines: [
       "Dans Aujourd'hui, touche « C'est parti » : la prochaine étape en grand, la carte qui suit le bus, et Ève qui annonce virages, départs, correspondances et terminus.",
       "En haut : ta ligne, ta destination, ton avance ou ton retard. Le prochain virage s'affiche au-dessus de la carte.",
-      "En bas : « Menu », « Suivant » et le son. Dans le menu, « Fermer le menu » ou le retour du téléphone te ramènent à la conduite. L'écran reste allumé tout seul ; branche le téléphone.",
+      "En bas : « Menu », « Suivant » et le son. Dans le menu, « Fermer le menu » ou le retour du téléphone te ramènent à la conduite. Pour quitter la conduite : la flèche en haut à gauche. L'écran reste allumé tout seul ; branche le téléphone.",
       "Si un gros bouton « Garder l'écran allumé » apparaît au-dessus de la carte, touche-le à l'arrêt : l'iPhone attend un toucher quand l'app s'est rouverte toute seule. Pour l'avoir aussi hors conduite : Moi, « Ève, la voix et l'écran », tout en bas.",
       "Règle et regarde à l'arrêt. En roulant, laisse parler Ève.",
     ],
@@ -112,8 +112,8 @@ const DRIVE: readonly GuideStep[] = [
     id: "ahead",
     title: "Regarder plus loin, puis revenir à ta place",
     lines: [
-      "Voir les étapes suivantes : « Suivant », ou « Menu » puis « Étape suivante », autant de fois que tu veux. La carte montre leur tracé et leurs arrêts.",
-      "Revenir à ta place, à tout moment : « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène.",
+      "Voir les étapes suivantes : « Suivant », autant de fois que tu veux (le bouton passe à droite, à la place du son). La carte montre leur tracé et leurs arrêts.",
+      "Revenir à ta place : « Reprendre », au milieu. Ou à tout moment, « Menu », puis « Revenir à l'étape en cours ». Sous le bouton, tu lis où il te ramène.",
       "Tant que « Tu regardes une autre étape » est affiché, Ève ne guide plus. Si tu oublies de revenir, elle reprend toute seule quand tu roules sur ta course, après une quinzaine de secondes.",
       "Voir les arrêts plus loin sans quitter ta course : fais glisser la carte et touche un arrêt pour lire son nom et son heure. Ève continue de te guider. Pour revenir : « Recentrer ».",
       "En pause ou au terminus, « Suivant » passe pour de bon à la course d'après. « Revenir à l'étape en cours » te ramène à la pause.",
@@ -166,6 +166,18 @@ const DRIVE: readonly GuideStep[] = [
     ],
   },
   {
+    id: "speed",
+    title: "La limitation de vitesse sur la carte",
+    lines: [
+      "Le rond en bas à gauche de la carte montre la limitation de la route où tu roules, pour un bus : 75 là où le panneau dit 90. Le panneau est alors écrit en dessous.",
+      "C'est à titre indicatif : elle vient d'une carte libre et peut être fausse, dépassée ou changer avec les heures d'école et les travaux. Seul le panneau sur la route compte.",
+      "Un « ? » gris : la carte ne connaît pas cette limitation. Copibus ne devine pas.",
+      "Fausse ou inconnue ? Touche le rond une fois en passant le panneau : « Noté ». Un second appui l'annule. À l'arrêt, touche « vitesses à corriger » et choisis le bon panneau. Il vaut jusqu'au prochain changement de limitation, dans ce sens, sur toutes tes courses.",
+      "Tu les retrouves dans Moi, « Vitesses corrigées ».",
+    ],
+    go: { href: "#/me?s=donnees", label: "Voir mes vitesses corrigées" },
+  },
+  {
     id: "interrupted",
     title: "Après un appel ou une app fermée",
     lines: [
@@ -179,7 +191,7 @@ const DRIVE: readonly GuideStep[] = [
     title: "Rouler sans réseau",
     lines: [
       "Dès que tu ouvres un jour avec du réseau, Copibus garde sa carte, ses tracés et la voix (réglage « Préparer tout seul »). Le mieux : en wifi, avant de partir.",
-      "Pour le faire toi-même : « Préparer ma journée », dans Aujourd'hui ou dans le menu de conduite.",
+      "Pour le faire toi-même : « Préparer ma journée », dans Aujourd'hui, avant de partir.",
     ],
     go: { href: "#/me?s=horsligne", label: "Voir les journées prêtes" },
   },

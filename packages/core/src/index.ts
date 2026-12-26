@@ -239,3 +239,15 @@ export { VEHICLES, DEFAULT_VEHICLE, parseVehicle, vehicleCosting, vehicleLimits 
 export type { VehicleKind, Vehicle } from "./vehicle.ts";
 export { readColleague, meetingPlaces, meetingAnswer, lineAnswer } from "./colleague.ts";
 export type { ColleagueQuestion, MeetingPlace, AnswerMoment } from "./colleague.ts";
+export {
+  BUS_MAX_KMH,
+  BUS_MAX_WIDE_KMH,
+  SPEED_CHOICES,
+  busLimit,
+  fixCovers,
+  fixPath,
+  lineAsRoad,
+  parseSpeedRows,
+  postedLimitAt,
+} from "./speedLimits.ts";
+export type { FixCover, PostedLimit, SpeedFix, SpeedStretch } from "./speedLimits.ts";

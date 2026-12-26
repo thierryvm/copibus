@@ -518,6 +518,8 @@ h2, h3 { font-family: var(--font-display); }
 }
 .drive-btn-main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 1.45rem; }
 .drive-btn:disabled { opacity: 0.4; }
+/* "Reprendre" stays in one piece on the narrowest phones. */
+@media (max-width: 350px) { .drive .drive-btn-main { font-size: 1.15rem; } }
 .drive-btn[aria-pressed="true"] { background: var(--danger); color: #1a0505; border-color: var(--danger); }
 .drive-btn:active { transform: scale(0.97); }
 /* Simulation controls: a row of its own above the driving buttons, only while simulating. */
@@ -546,9 +548,7 @@ h2, h3 { font-family: var(--font-display); }
 .drive-sync { display: grid; align-content: center; padding: 6px 12px; }
 .drive-sync small { font-size: 0.95rem; font-weight: 600; }
 /* Side by side, so the whole menu fits an upright phone without scrolling. */
-.drive-menu-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.drive-menu-pair .btn { padding: 0 8px; }
-.drive-menu-group { display: grid; gap: 6px; }
+.drive-menu-group { display: grid; gap: 6px; grid-column: 1 / -1; min-width: 0; }
 .drive-menu-label { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .drive-menu .seg { margin: 0; }
 .drive-menu .seg button { min-height: 60px; font-size: 1.1rem; }
@@ -1412,6 +1412,58 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
 }
 @media (prefers-reduced-motion: reduce) { .eve-answer.is-home, .eve-mic .is-listening { animation: none; } }
 
+/* Speed limit: a road sign in the corner of the map, one tap to say it is wrong. */
+.speed-sign {
+  display: grid; place-items: center; box-sizing: border-box; width: 68px; height: 68px; border-radius: 50%;
+  background: #ffffff; border: 8px solid #d3121f; color: #0b0f17;
+  font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+}
+.speed {
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: 10px; bottom: 10px; z-index: 1;
+  display: grid; justify-items: start; gap: 4px; -webkit-tap-highlight-color: transparent;
+}
+.speed:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 16px; }
+.speed .speed-sign { box-shadow: 0 2px 10px rgb(0 0 0 / 0.45); }
+.speed:active .speed-sign { transform: scale(0.94); }
+.speed-tag { padding: 2px 8px; border-radius: 8px; background: rgb(5 8 15 / 0.86); color: var(--text); font-size: 0.875rem; font-weight: 600; line-height: 1.3; }
+.speed.is-unknown .speed-sign, .speed-sign.is-unknown { background: #e3e8ef; border-color: #6b7788; color: #2b3442; }
+.speed.is-noted .speed-sign { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.speed-sign .ico { width: 32px; height: 32px; stroke-width: 3; }
+/* « Remettre la voix d'Ève » keeps its place at the bottom of the map: the sign moves above it. */
+.drive-map:has(.drive-voice-back) .speed { bottom: 92px; }
+.drive-map:has(.drive-voice-back) .speed-todo { display: none; }
+.speed-todo { position: absolute; left: 12px; bottom: 12px; z-index: 1; min-height: 52px; max-width: calc(100% - 24px); }
+.speed-todo.is-beside { left: 150px; max-width: calc(100% - 162px); }
+.speed-pick { display: grid; gap: 10px; }
+.speed-pick p { margin: 0; }
+.speed-pick-title { font-weight: 800; font-size: 1.2rem; }
+.speed-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.speed-choice { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; min-height: 72px; border-radius: 16px; }
+.speed-choice:focus-visible { outline: 3px solid var(--accent); }
+.speed-choice[aria-pressed="true"] { background: var(--surface-2); outline: 2px solid var(--accent); }
+.speed-choice:active .speed-sign { transform: scale(0.94); }
+.speed-card {
+  position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 6;
+  max-width: 420px; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain; margin: 0 auto; padding: 16px;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 32px rgb(0 0 0 / 0.6);
+}
+.speed-card-close { position: absolute; top: 8px; right: 8px; }
+.speed-card .speed-pick-title { padding-right: 48px; }
+.speed-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 64px; padding: 8px 0; display: flex; align-items: center; gap: 12px; }
+.speed-row:focus-visible { outline: 2px solid var(--accent); border-radius: 12px; }
+.speed-row small { display: block; }
+.speed-row .speed-sign { flex: none; width: 48px; height: 48px; border-width: 6px; font-size: 1.2rem; }
+/* Three digits stay inside the ring. */
+.speed-sign.is-long, .speed-choice .speed-sign.is-long { font-size: 1.3rem; }
+.speed-row .speed-sign.is-long { font-size: 0.95rem; }
+.speed-row-wrap { border-top: 1px solid var(--line); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .speed .speed-sign { width: 60px; height: 60px; border-width: 7px; font-size: 1.55rem; }
+  .speed-choices { gap: 2px; }
+  .speed-choice { min-height: 60px; }
+  .speed-choice .speed-sign { width: 54px; height: 54px; border-width: 6px; font-size: 1.35rem; }
+  .speed-choice .speed-sign.is-long { font-size: 1.05rem; }
+}
 /* First opening (Welcome.tsx): one question per screen, big touch targets, no tab bar. */
 .welcome-content { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
 .welcome { display: grid; gap: 12px; max-width: 560px; margin: 0 auto; }

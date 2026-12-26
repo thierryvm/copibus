@@ -24,7 +24,7 @@ describe("services kept from the very first visit", () => {
   it("keeps the services, the empty runs, the turns and every line", async () => {
     const { env, kept } = setup();
     await keepDataOffline(env);
-    for (const f of ["index", "duties", "deadheads", "maneuvers"]) expect(kept).toContain(`/data/${f}.json`);
+    for (const f of ["index", "duties", "deadheads", "maneuvers", "speeds"]) expect(kept).toContain(`/data/${f}.json`);
     expect([...kept].filter((u) => u.startsWith("/data/lines/")).length).toBeGreaterThan(5);
   });
   it("keeps the rest when one file fails", async () => {

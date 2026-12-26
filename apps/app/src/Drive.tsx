@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, MessageCircle, Route, RotateCw, SkipForward, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -71,6 +71,10 @@ import {
   routeRevisits,
   nextStretchEnd,
   splitRoad,
+  fixCovers,
+  fixPath,
+  lineAsRoad,
+  postedLimitAt,
   splitRoute,
   streetViewUrl,
   type DayLeg,
@@ -103,7 +107,7 @@ import { arrivedAt, followedStep, movesOn, pullsIn, standing, type Standing } fr
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, LIVE_BUSES_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
+import { EVERY_STOP_KEY, LIVE_BUSES_KEY, SPEED_NOTICE_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
 import { ASK_WAIT_MS, ANSWER_SHOWN_MS } from "./EveAnswer.tsx";
@@ -112,11 +116,13 @@ import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { useRoads } from "./roads.ts";
+import { SpeedNotice, SpeedPickCard, SpeedSign } from "./SpeedSign.tsx";
+import { removeSpeedFix, reportSpeed, useSpeedFixes, useSpeeds } from "./speeds.ts";
 import { useAlerts } from "./alerts.ts";
 import { courseNotices } from "./TecNotice.tsx";
 import { secondsSinceMidnight, wallClock } from "./clock.ts";
 import { STYLE_DAY, STYLE_NIGHT } from "./prefetch.ts";
-import { prepareLabel, usePrepareDay } from "./PrepareDay.tsx";
+import { usePrepareDay } from "./PrepareDay.tsx";
 import { warmVoice } from "./cloudVoice.ts";
 import { GPS_LOST_TIMING, OFF_ROUTE_TIMING, OPEN_LATCH, stepLatch, type Latch } from "./voiceLatch.ts";
 
@@ -496,6 +502,8 @@ export default function Drive({
   const deadheads = useDeadheads();
   const maneuvers = useManeuvers();
   const roads = useRoads();
+  const speeds = useSpeeds();
+  const speedFixes = useSpeedFixes();
   const alongsByLeg = useMemo(() => new Map(legs.map((l) => [l, stopsAlong(l.line, l.stops)])), [legs]);
   const turnsByLeg = useMemo(() => new Map(legs.map((l) => [l, legTurns(l, maneuvers)])), [legs, maneuvers]);
 
@@ -524,16 +532,6 @@ export default function Drive({
   const night = mapIsDark(mapTheme, nowMs);
   const [menu, setMenu] = useState(false);
   const prep = usePrepareDay(legs, ymd, prepareSlot);
-  // Ève says when a preparation asked from the menu is over.
-  const prepAsked = useRef(false);
-  useEffect(() => {
-    if (!prepAsked.current || prep.state.status === "running" || prep.state.status === "idle") return;
-    prepAsked.current = false;
-    if (muted) return;
-    if (prep.state.status === "failed") say("La préparation a échoué. Réessaie depuis le menu quand tu as du réseau.");
-    else say(prep.state.complete ? withSmile("pret", "Ta journée est prête, même sans réseau.") : "Journée préparée en partie : garde du réseau en route.", undefined, "detente");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- announce once, when the run ends
-  }, [prep.state]);
   const [follow, setFollow] = useState(true);
   const [gps, setGps] = useState<GpsState>("waiting");
   const [fix, setFix] = useState<Fix | null>(null);
@@ -947,20 +945,12 @@ export default function Drive({
   const lastStepSaidRef = useRef("");
   /** The course at whose end Ève told the pause really left. */
   const arrivalSaidRef = useRef(-1);
-  // Set when a simulation is stopped: the step shown next is taken as said, so
-  // stopping is silence, not the real step read out at once.
-  const quietNextStepRef = useRef(false);
   /** The driver asked where he is ("Revenir à l'étape en cours"). */
   const askedStepRef = useRef(false);
   useEffect(() => {
     if (!step || muteRef.current) return;
     const stepKey = `${idx}:${step.kind}:${step.kind === "course" ? step.leg.course : ""}`;
     if (lastStepSaidRef.current === stepKey) return;
-    if (quietNextStepRef.current) {
-      quietNextStepRef.current = false;
-      lastStepSaidRef.current = stepKey;
-      return;
-    }
     // Marked as said only once queued: a full queue retries on the next render.
     // Asked for by the driver: the pause left from now, even if it was already told.
     const asked = askedStepRef.current;
@@ -1469,6 +1459,12 @@ export default function Drive({
   // A course is drawn on its matched road (real streets) when there is one;
   // the cut points stay distances along the TEC shape, as everywhere else.
   const road = step?.kind === "course" && step.leg.turns ? roads.get(`${step.leg.turns.routeId}:${step.leg.turns.pattern}`) : undefined;
+  // The posted limit where the bus is, the driver's corrections first (same distances as the turns).
+  const speedKey =
+    step?.kind === "course" ? (step.leg.turns ? `${step.leg.turns.routeId}:${step.leg.turns.pattern}` : null) : step?.kind === "transfer" ? `${step.from.stop.id}>${step.to.stop.id}` : null;
+  const stretches = speedKey === null ? undefined : speeds.get(speedKey);
+  const speedRoad = useMemo(() => road ?? lineAsRoad(line), [road, line]);
+  const speedCovers = useMemo(() => fixCovers(speedRoad, speedFixes), [speedRoad, speedFixes]);
   const parts = useMemo(() => {
     const end = nextStretchEnd(revisits, cutAt);
     return road ? splitRoad(road, cutAt, end) : splitRoute(line, cutAt, end);
@@ -1599,6 +1595,31 @@ export default function Drive({
   // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
   // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
   const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
+
+  // Off the course, in a diversion or on an unsure position, no limit at all rather than the wrong road's.
+  const speedAlong = peeking || inDetour !== null || turnAlong === null || !stretches ? null : turnAlong;
+  const limit = speedAlong !== null && stretches ? postedLimitAt(stretches, speedCovers, speedAlong) : null;
+  const [speedPick, setSpeedPick] = useState<string | null>(null);
+  const [speedNoticed, setSpeedNoticed] = useFlag(SPEED_NOTICE_KEY);
+  // In a simulation nobody is driving: choosing is always allowed.
+  const handsFree = sim !== null || !onTheMove;
+  if (!handsFree && speedPick !== null) setSpeedPick(null);
+  const pickedFix = handsFree && speedPick !== null ? speedFixes.find((f) => f.id === speedPick) : undefined;
+  const toChoose = speedFixes.filter((f) => f.kmh === null);
+  const tapSpeed = () => {
+    if (!limit || speedAlong === null || !stretches) return;
+    if (limit.fix && (handsFree || limit.fix.kmh === null)) {
+      // Rolling, a second tap takes the report back; standing, the choice opens.
+      if (handsFree) setSpeedPick(limit.fix.id);
+      else removeSpeedFix(limit.fix.id);
+      return;
+    }
+    let behind: string | undefined;
+    if (leg) leg.stops.forEach((st, i) => { if ((alongs[i] ?? Infinity) <= speedAlong) behind = displayStopName(st.stop.name); });
+    const place = leg ? `Ligne ${badge?.shortName ?? ""}${behind ? `, après ${behind}` : ""}` : `À vide vers ${step?.kind === "transfer" ? displayStopName(step.to.stop.name) : "le départ"}`;
+    const fix = reportSpeed(fixPath(speedRoad, stretches, speedCovers, speedAlong), place, limit.kmh);
+    if (fix && handsFree) setSpeedPick(fix.id);
+  };
   useEffect(() => {
     const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
     return () => clearTimeout(t);
@@ -1663,18 +1684,10 @@ export default function Drive({
       setSim(withSpeed(sim, 0, now));
     }
   };
-  // Stopping really stops: the voice is cut at once. A simulation opened on its
-  // own (discovery, "Simuler") closes; one started from the real drive gives it
-  // back, without reading out the real step.
+  // Stopping really stops: the voice is cut at once and the screen closes.
   const stopSim = () => {
     hushEve("simulation stopped");
-    setPausedSpeed(null);
-    if (simulate) {
-      onClose();
-      return;
-    }
-    quietNextStepRef.current = true;
-    setSim(null);
+    onClose();
   };
   // Back from silence: wake both voices inside this tap, and say so.
   const unmute = () => {
@@ -1845,6 +1858,14 @@ export default function Drive({
             )}
           </div>
         )}
+        {limit && !pickedStop && !pickedFix && <SpeedSign limit={limit} onTap={tapSpeed} />}
+        {/* Once the bus has stood a while: what was reported on the road, one tap away. */}
+        {!limit?.fix && toChoose[0] && atRest && following && !sim && !pickedStop && !pickedFix && (
+          <button type="button" className={`btn speed-todo${limit ? " is-beside" : ""}`} onClick={() => setSpeedPick(toChoose[0]?.id ?? null)}>
+            {toChoose.length > 1 ? `${toChoose.length} vitesses à corriger` : "1 vitesse à corriger"}
+          </button>
+        )}
+        {!speedNoticed && handsFree && !pickedStop && !pickedFix && !(voiceWaits && muted) && <SpeedNotice onOk={() => setSpeedNoticed(true)} />}
         {linkedBus && (
           <p className="drive-link-bus">
             <ArrowUp className="ico" style={{ rotate: `${Math.round(linkedBus.turn)}deg` }} aria-hidden="true" />
@@ -1987,7 +2008,7 @@ export default function Drive({
           <svg className="drive-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           Menu
         </button>
-        {/* Same place as "Suivant": a second touch undoes the first. Further steps are in the menu. */}
+        {/* Same place as "Suivant": a second touch undoes the first. "Suivant" then takes the sound's place: Ève is silent anyway. */}
         {peeking ? (
           <button type="button" className="drive-btn drive-btn-main" onClick={resumeGuidance}>
             Reprendre
@@ -1997,24 +2018,34 @@ export default function Drive({
             Suivant
           </button>
         )}
-        <button
-          type="button"
-          className="drive-btn"
-          aria-pressed={muted}
-          aria-label={muted ? "Voix coupée. Toucher pour remettre la voix" : "Son actif. Toucher pour couper la voix"}
-          onClick={() => {
-            if (!muted) {
-              setMuted(true);
-              return;
-            }
-            unmute();
-          }}
-        >
-          {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}
-          {muted ? <VolumeX className="drive-ico" aria-hidden="true" /> : <Volume2 className="drive-ico" aria-hidden="true" />}
-          {muted ? "Muet" : "Son actif"}
-        </button>
+        {peeking ? (
+          <button type="button" className="drive-btn" onClick={() => goTo(idx + 1)} disabled={idx >= steps.length - 1}>
+            <SkipForward className="drive-ico" aria-hidden="true" />
+            Suivant
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="drive-btn"
+            aria-pressed={muted}
+            aria-label={muted ? "Voix coupée. Toucher pour remettre la voix" : "Son actif. Toucher pour couper la voix"}
+            onClick={() => {
+              if (!muted) {
+                setMuted(true);
+                return;
+              }
+              unmute();
+            }}
+          >
+            {/* The button shows the state (a muted speaker while Ève still talked read backwards). */}
+            {muted ? <VolumeX className="drive-ico" aria-hidden="true" /> : <Volume2 className="drive-ico" aria-hidden="true" />}
+            {muted ? "Muet" : "Son actif"}
+          </button>
+        )}
       </nav>
+
+      {/* Over the whole screen, not in the map: every choice stays in sight on a phone held upright. */}
+      {pickedFix && <SpeedPickCard fix={pickedFix} onClose={() => setSpeedPick(null)} />}
 
       {menu && (
         <div className="drive-menu" role="menu">
@@ -2027,42 +2058,16 @@ export default function Drive({
               <small>{followIdx === idx ? "Tu y es : " : ""}{stepBrief(steps[followIdx])}</small>
             </button>
           )}
-          <div className="drive-menu-pair">
-            <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
-              Étape précédente
-            </button>
-            {!sim && (
-              <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx >= steps.length - 1} onClick={() => { setMenu(false); goTo(idx + 1); }}>
-                Étape suivante
-              </button>
-            )}
-          </div>
+          {/* "Suivant", the way out and the preparation have their own button elsewhere: never twice (26/12). */}
+          <button type="button" role="menuitem" className="btn btn-ghost" disabled={idx === 0} onClick={() => { setMenu(false); goTo(idx - 1); }}>
+            Étape précédente
+          </button>
           {/* Pause and Arrêter are already in the simulation bar: the menu does not repeat them (test of 2026-12-20). */}
           {sim && (
             <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((steps[0]?.start ?? 0) - 20); }}>
               Recommencer la journée depuis le début
             </button>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="btn btn-ghost"
-            disabled={prep.state.status === "running" || !prep.online}
-            onClick={() => {
-              setMenu(false);
-              prepAsked.current = true;
-              if (!muted) sayNow("Je prépare ta journée : carte, tracés et voix. Reste sur cet écran.");
-              void prep.run();
-            }}
-          >
-            {prep.state.status === "running"
-              ? prepareLabel(prep.state)
-              : prep.state.status === "done" && prep.state.complete
-                ? "Préparer ma journée (prête, refaire)"
-                : !prep.online
-                  ? "Préparer ma journée (pas de réseau)"
-                  : "Préparer ma journée"}
-          </button>
           <button type="button" role="menuitemcheckbox" aria-checked={everyStop} className="btn btn-ghost" onClick={() => { setMenu(false); setEveryStop((v) => !v); }}>
             {everyStop ? "Annoncer seulement l'essentiel" : "Annoncer chaque arrêt"}
           </button>
@@ -2089,14 +2094,6 @@ export default function Drive({
               Rouler une autre course
             </button>
           )}
-          {!sim && (
-            <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); startSim((step.kind === "end" ? (steps[0]?.start ?? 0) : step.start) - 20); }}>
-              Simuler cette étape (à l'arrêt)
-            </button>
-          )}
-          <button type="button" role="menuitem" className="btn btn-ghost" onClick={() => { setMenu(false); void leave(); }}>
-            Quitter le mode conduite
-          </button>
         </div>
       )}
     </div>,

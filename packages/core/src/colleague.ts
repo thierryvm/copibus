@@ -62,8 +62,9 @@ export interface MeetingPlace {
   readonly passes: readonly Pass[];
 }
 
-/** "Liège, Gare des Guillemins", whatever the quay. */
-const placeName = (s: StopTime): string => displayStopName(s.stop.name).replace(/, quai \w+$/i, "");
+/** "Liège, Gare des Guillemins", whatever the quay; no dot at the end ("S.N.C.B."), the sentence has its own. */
+const placeOf = (name: string): string => displayStopName(name).replace(/, quai \w+$/i, "").replace(/\.$/, "");
+const placeName = (s: StopTime): string => placeOf(s.stop.name);
 /** The trip ends there: what is left of it, if anything, is another pole of the same place. */
 function ends(trip: Trip, at: number): boolean {
   const here = trip.times[at]?.stop;
@@ -143,7 +144,7 @@ function tellPass(pkg: LinePackage, place: MeetingPlace, pass: Pass, m: AnswerMo
   const line = pkg.route.short_name;
   const when = timeAt(pass);
   const first = trip.times[0];
-  const who = `La ${line} de ${spoken(when)} ${ends(trip, at) && first ? `qui vient ${from(placeName(first))}` : `vers ${displayStopName(trip.headsign)}`}`;
+  const who = `La ${line} de ${spoken(when)} ${ends(trip, at) && first ? `qui vient ${from(placeName(first))}` : `vers ${placeOf(trip.headsign)}`}`;
   const followed = m.feeds ? followTrip(pkg, trip, at) : null;
   const bus = m.feeds && followed ? partnerBus(m.feeds, followed, m.nowMs, m.nowSec) : null;
   const state = connectionState({ line, at: clock(when), stop: place.name, time: clock(when) }, m.nowSec, bus);
@@ -174,12 +175,11 @@ function tellPass(pkg: LinePackage, place: MeetingPlace, pass: Pass, m: AnswerMo
 /** The answer for one meeting place: a sentence for each direction of the awaited line. */
 export function meetingAnswer(other: LinePackage, place: MeetingPlace, m: AnswerMoment): string {
   const told = place.expected.slice(0, 2).map((p) => tellPass(other, place, p, m));
-  const blind = told.some((t) => t.blind === "passed")
-    ? ["Sans position en direct, je ne peux pas dire si elle est passée."]
-    : told.some((t) => t.blind)
-      ? ["Je n'ai pas sa position en direct."]
-      : [];
-  return [`À ${place.name}.`, ...told.map((t) => t.text), ...blind].join(" ");
+  const unseen = (passed: boolean): string => (passed ? "Sans position en direct, je ne peux pas dire si elle est passée." : "Je n'ai pas sa position en direct.");
+  // Said once when it goes for both buses, else right after the one it is about.
+  const all = told.every((t) => t.blind);
+  const sentences = told.map((t) => (t.blind && !all ? `${t.text} ${unseen(t.blind === "passed")}` : t.text));
+  return [`À ${place.name}.`, ...sentences, ...(all ? [unseen(told.some((t) => t.blind === "passed"))] : [])].join(" ");
 }
 
 /** More buses than this is a list, not an answer. */
@@ -194,7 +194,7 @@ export function lineAnswer(pkg: LinePackage, ymd: string, m: AnswerMoment): stri
     const trip = v.trip === undefined ? undefined : trips.get(tripKey(v.trip));
     const age = (m.nowMs - Date.parse(v.recordedAt)) / 1000;
     if (!trip || !(age <= MAX_AGE_S)) return [];
-    return [`vers ${displayStopName(trip.headsign)}, ${whereIs(trip, v) ?? "entre deux arrêts"}`];
+    return [`vers ${placeOf(trip.headsign)}, ${whereIs(trip, v) ?? "entre deux arrêts"}`];
   });
   if (told.length === 0) return `Aucun bus de la ${line} n'envoie sa position en ce moment.`;
   return `La ${line} en ce moment : ${told.slice(0, MAX_BUSES).join(" ; ")}.${told.length > MAX_BUSES ? ` Et ${told.length - MAX_BUSES} autre${told.length > MAX_BUSES + 1 ? "s" : ""}.` : ""}`;

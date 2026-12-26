@@ -24,7 +24,7 @@ export function bootIphone(name = "iPhone 17") {
     /** Drives along the points at `speed` m/s, one GPS fix a second; returns at once. */
     driveAlong: (points, speed) => simctl("location", udid, "start", `--speed=${speed}`, "--interval=1", ...points.map(([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`)),
     stopDriving: () => simctl("location", udid, "clear"),
-    openHome: () => simctl("launch", udid, "com.apple.Preferences"),
+    openSettings: () => simctl("launch", udid, "com.apple.Preferences"),
     openSafari: () => simctl("launch", udid, "com.apple.mobilesafari"),
   };
 }

@@ -464,117 +464,6 @@ function tripKey(id) {
 var STILL_ASKED_S = 5 * 60;
 var CONNECTION_SOON_S = 45 * 60;
 
-// ../core/src/spokenNumber.ts
-var UNITS = {
-  un: 1,
-  une: 1,
-  deux: 2,
-  trois: 3,
-  quatre: 4,
-  cinq: 5,
-  six: 6,
-  sept: 7,
-  huit: 8,
-  neuf: 9,
-  dix: 10,
-  onze: 11,
-  douze: 12,
-  treize: 13,
-  quatorze: 14,
-  quinze: 15,
-  seize: 16
-};
-var TENS = { vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, octante: 80, nonante: 90 };
-var isNumber = (w) => w !== void 0 && (Object.hasOwn(UNITS, w) || Object.hasOwn(TENS, w) || w === "cent" || w === "cents");
-function valueOf(words) {
-  let hundreds = 0;
-  let rest = 0;
-  for (const w of words) {
-    if (w === "cent" || w === "cents") {
-      hundreds = (rest || 1) * 100;
-      rest = 0;
-    } else if (w.startsWith("vingt") && rest === 4) rest = 80;
-    else rest += UNITS[w] ?? TENS[w] ?? 0;
-  }
-  return hundreds + rest;
-}
-function digitsFor(plain) {
-  const words = plain.split(" ");
-  const out = [];
-  for (let i = 0; i < words.length; ) {
-    let end = i;
-    while (isNumber(words[end]) || end > i && words[end] === "et" && Object.hasOwn(TENS, words[end - 1] ?? "") && /^(?:une?|onze)$/.test(words[end + 1] ?? "")) end += 1;
-    const said = words.slice(i, end);
-    if (said.length === 0 || said.length === 1 && /^une?$/.test(said[0] ?? "")) {
-      out.push(words[i] ?? "");
-      i += 1;
-    } else {
-      out.push(String(valueOf(said)));
-      i = end;
-    }
-  }
-  return out.join(" ");
-}
-
-// ../core/src/askedWhen.ts
-function plainText(text2) {
-  return digitsFor(
-    text2.normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
-  );
-}
-var WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-var MONTHS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
-var LINK = "(?:(?:de|du|le|pour|sur|et|la journee de) )*";
-var TAIL = "(?: prochain)?(?: matin| midi| apres midi| soir)?";
-var DATE = new RegExp(`\\b${LINK}(?:(?:${WEEKDAYS.join("|")}) )?(\\d{1,2}|1er|premier) (${MONTHS.join("|")})\\b`);
-var RELATIVE = new RegExp(`\\b${LINK}(aujourd hui|apres demain|demain)${TAIL}\\b`);
-var WEEKDAY = new RegExp(`\\b${LINK}(${WEEKDAYS.join("|")})(?: \\d{1,2})?${TAIL}\\b`);
-
-// ../core/src/eveQuestion.ts
-var PHRASES = {
-  connection: [
-    "o\xF9 est ma correspondance",
-    "ma correspondance est d\xE9j\xE0 pass\xE9e",
-    "elle est d\xE9j\xE0 pass\xE9e la 65",
-    "o\xF9 est le bus 362",
-    "dans combien de minutes arrive la correspondance",
-    "j'attends la correspondance",
-    "qui attend qui"
-  ],
-  stop: ["c'est quoi mon prochain arr\xEAt", "prochain arr\xEAt", "quel est le prochain arr\xEAt"],
-  end: ["\xE0 quelle heure je finis", "quand est-ce que je finis", "ma fin de service", "je termine \xE0 quelle heure"],
-  departure: ["\xE0 quelle heure je repars", "je pars \xE0 quelle heure", "mon prochain d\xE9part", "mon premier d\xE9part", "quelle est ma prochaine course"],
-  delay: ["je suis en retard de combien", "j'ai combien de retard", "est-ce que je suis \xE0 l'heure"],
-  break: ["combien de temps de pause il me reste", "ma pause dure combien", "j'ai le temps pour une pause", "ma prochaine pause", "j'ai le temps pour un caf\xE9", "combien de pauses j'ai", "mes pauses pr\xE9vues", "quand sont mes pauses", "ma coupure", "j'ai une coupure"],
-  vehicle: ["quel bus j'ai", "c'est quoi mon num\xE9ro de bus", "je change de bus", "mon v\xE9hicule", "quel v\xE9hicule je prends", "la rel\xE8ve"],
-  // The day itself ("demain") is read apart, see readQuestion.
-  "next-duty": [
-    "je travaille",
-    "c'est quoi mon service",
-    "quel service j'ai",
-    "mon prochain service",
-    "je commence \xE0 quelle heure",
-    "je reprends quand",
-    "quand est-ce que je travaille",
-    "mon horaire",
-    "je suis en cong\xE9",
-    "j'ai quoi",
-    "je suis de repos"
-  ],
-  roadworks: ["il y a des travaux sur ma ligne", "des travaux", "il y a une d\xE9viation"],
-  repeat: ["r\xE9p\xE8te", "tu peux r\xE9p\xE9ter"],
-  hush: ["tais-toi", "silence"]
-};
-function grams(text2) {
-  const plain = plainText(text2);
-  const set = /* @__PURE__ */ new Set();
-  for (let i = 0; i + 3 <= plain.length; i += 1) set.add(plain.slice(i, i + 3));
-  return set;
-}
-var KNOWN = Object.entries(PHRASES).map(([id, phrases]) => ({ id, phrases: phrases.map(grams) }));
-var USED_BY = /* @__PURE__ */ new Map();
-for (const { phrases } of KNOWN) for (const g of new Set(phrases.flatMap((p) => [...p]))) USED_BY.set(g, (USED_BY.get(g) ?? 0) + 1);
-
 // ../core/src/liveMap.ts
 var LIVE_MAP_LINES = Object.keys(CONNECTION_ROUTES);
 var CODES2 = new Set(Object.values(CONNECTION_ROUTES).map((r) => tripKey(routeLineCode(r))));
@@ -604,12 +493,6 @@ var BUS_DIMENSIONS = {
   weight: 19.5
 };
 var BUS_COSTING_OPTIONS = { bus: { ...BUS_DIMENSIONS } };
-
-// ../core/src/colleague.ts
-var THERE_S = 30 * 60;
-var AHEAD_S = 60 * 60;
-var GAP_S = 30 * 60;
-var TERMINUS_BONUS_S = 15 * 60;
 
 // src/realtime.ts
 var BMC_VM_URL = "https://api-management-opendata-production.azure-api.net/api/siri/feed/tec/vehicle-monitoring?format=json";

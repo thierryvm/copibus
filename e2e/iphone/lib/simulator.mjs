@@ -20,6 +20,7 @@ export function bootIphone(name = "iPhone 17") {
     simctl,
     screenshot: (file) => simctl("io", udid, "screenshot", file),
     allowLocation: () => simctl("privacy", udid, "grant", "location", "com.apple.mobilesafari"),
+    acceptLocation: async () => undefined,
     placeAt: ([lat, lon]) => simctl("location", udid, "set", `${lat},${lon}`),
     /** Drives along the points at `speed` m/s, one GPS fix a second; returns at once. */
     driveAlong: (points, speed) => simctl("location", udid, "start", `--speed=${speed}`, "--interval=1", ...points.map(([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`)),

@@ -6,8 +6,12 @@ permissions:
   contents: read
 jobs:
   probe:
-    runs-on: macos-26
-    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -19,11 +23,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: sudo safaridriver --enable
+      - run: sudo systemsetup -settimezone Europe/Brussels; sudo safaridriver --enable
       - run: node e2e/iphone/probe.mjs
+        continue-on-error: true
+      - run: node e2e/iphone/run.mjs accueil ecrans simulation sans-reseau
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: probe
+          name: probe-${{ matrix.os }}
           path: e2e-out
           retention-days: 1

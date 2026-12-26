@@ -21,7 +21,21 @@ await step("geo ask", () => page.run(() => { window.g = "none"; navigator.geoloc
 await sleep(5000);
 phone.screenshot("e2e-out/prompt.png");
 await step("geo 5s", () => page.run(() => window.g));
-await step("alert", async () => { const r = await fetch(`http://localhost:4444/session/${page.capabilities ? "" : ""}`); return r.status; });
+sh("open -a Simulator"); await sleep(6000); sh("screencapture -x e2e-out/desktop.png");
+console.log(sh(`osascript -e 'tell application "System Events" to tell process "Simulator" to get {role, name, description} of entire contents of window 1' | tr ',' '\n' | head -200`));
+console.log("click", sh(`osascript -e 'tell application "System Events" to tell process "Simulator"
+repeat with e in (entire contents of window 1)
+try
+if (role of e is "AXButton") and ((description of e is "Allow") or (name of e is "Allow")) then
+click e
+return "clicked"
+end if
+end try
+end repeat
+return "no button"
+end tell'`));
+await sleep(3000); phone.screenshot("e2e-out/after-click.png");
+await step("geo after click", () => page.run(() => window.g));
 const dir = sh(`xcrun simctl get_app_container ${phone.udid} com.apple.mobilesafari data`).trim();
 console.log(dir);
 console.log(sh(`find "${dir}" ~/Library/Developer/CoreSimulator/Devices/${phone.udid}/data/Library/Safari ~/Library/Developer/CoreSimulator/Devices/${phone.udid}/data/Library/WebKit -iname '*pref*' -o -iname '*.db' -o -iname '*geoloc*' | head -60`));

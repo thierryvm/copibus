@@ -6,6 +6,7 @@ import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { Lines } from "./Lines.tsx";
 import { Mascot } from "./Mascot.tsx";
 import { Me } from "./Me.tsx";
+import { NewDevice } from "./NewDevice.tsx";
 import { Today } from "./Today.tsx";
 import { UpdatePrompt } from "./UpdatePrompt.tsx";
 import { Week } from "./Week.tsx";
@@ -116,6 +117,7 @@ export function App() {
       <main className="content">
         {/* Keyed by tab: a crash on one screen must not lock the driver out of the others. */}
         <ErrorBoundary key={tab}>
+          {(tab === "today" || tab === "week") && <NewDevice />}
           {tab === "today" && <Today />}
           {tab === "week" && <Week key={weekKey} />}
           {tab === "lines" && <Lines />}

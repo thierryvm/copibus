@@ -5,6 +5,7 @@ import { BACKUP_VERSION, newBackupKey, openBackupKey, openSnapshot, parseBackupB
 import { upgradeSnapshot } from "./backupDuties.ts";
 import { loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
 import { applyRemote, covers, gatherSnapshot, mergeSnapshots, ok, readMeta, writeMeta, type BackupMeta, type Snapshot, type VaultMatch } from "./backupSnapshot.ts";
+import { announcePulled, announceCare } from "./backupEvents.ts";
 import { exclusive } from "./exclusive.ts";
 import { fetchAccountVault, syncVaultNow } from "./vaultSync.ts";
 import type { Sealed, VaultBlob } from "./vaultCrypto.ts";
@@ -170,9 +171,10 @@ export function backgroundSync(): Promise<void> {
       // On failure the next round tries again, and the vault's screen says where its copy stands.
       await syncVaultNow(sb, userId).catch(() => undefined);
       const key = await loadBackupKey(userId);
-      if (!key) return;
+      if (!key) return setWaiting((await fetchBackupRow(sb, userId)) !== null);
       const res = await syncBackup(sb, userId, key);
       if (res.kind === "wrong-key") return setError("wrong-key");
+      announcePulled(res.pulled);
       if (vaultChecked) return;
       const row = await fetchBackupRow(sb, userId);
       if (row) setVaultMatch(matchVault(row, await fetchAccountVault(sb, userId)));
@@ -189,6 +191,16 @@ export function backgroundSync(): Promise<void> {
 function setError(lastError: string): void {
   const meta: BackupMeta = readMeta(window.localStorage);
   writeMeta(window.localStorage, { ...meta, lastError });
+}
+
+/** Records whether the account holds a backup this device still has to open (« Retrouver »). */
+export function setWaiting(waiting: boolean): void {
+  const meta = readMeta(window.localStorage);
+  if (Boolean(meta.waiting) === waiting) return;
+  const next: BackupMeta = { ...meta, waiting };
+  if (!waiting) delete next.waiting;
+  writeMeta(window.localStorage, next);
+  announceCare();
 }
 
 export function setVaultMatch(vault: VaultMatch): void {
@@ -219,7 +231,10 @@ export function noteSignedOut(): void {
   writeMeta(window.localStorage, { ...readMeta(window.localStorage), signedOut: true });
 }
 
-/** Keeps the backup current while the app is open: at start, every 2 minutes, and when it leaves the screen. */
+/** Coming back to the app asks the account again, but not at every flick between two windows. */
+const RETURN_GAP_MS = 10_000;
+
+/** Keeps the devices together while the app is open: at start, every 2 minutes, when it leaves the screen and when it comes back. */
 export function useBackupSync(): void {
   useEffect(() => {
     // Signed in later in the same visit: each round looks for the session itself.
@@ -227,14 +242,26 @@ export function useBackupSync(): void {
     const every = setInterval(() => {
       if (document.visibilityState === "visible") void backgroundSync();
     }, 120_000);
-    const onHide = () => {
-      if (document.visibilityState === "hidden") void backgroundSync();
+    // A change made on the other device a moment ago must be here when the driver looks.
+    let lastReturn = Date.now();
+    const onReturn = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastReturn < RETURN_GAP_MS) return;
+      lastReturn = Date.now();
+      void backgroundSync();
     };
-    document.addEventListener("visibilitychange", onHide);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void backgroundSync();
+      else onReturn();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onReturn);
     return () => {
       clearTimeout(start);
       clearInterval(every);
-      document.removeEventListener("visibilitychange", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onReturn);
     };
   }, []);
 }

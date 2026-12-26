@@ -34,6 +34,8 @@ Thierry a ouvert Copibus sur son PC et n'y a rien trouvé : la récupération ex
 3. **Premier « Retrouver »** : sur un appareil jamais synchronisé, une valeur déjà présente n'a pas de date connue. Le compte gagne ; avant, un vieux reste du PC pouvait écraser la valeur du téléphone. Les feuilles scannées gardent leur règle (elles s'ajoutent).
 4. **« Se déconnecter et tout effacer ici »** pour un ordinateur prêté : rien n'est effacé tant que le compte n'a pas confirmé qu'il a les mêmes codes et les mêmes données.
 
+5. **Les trajets GPS enregistrés entrent dans la sauvegarde** (demande de Thierry ; révise l'ADR 0017), une entrée par trajet (`backupTrips.ts`) : ceux du PC s'ajoutent à ceux du téléphone, et une suppression suit. Même chiffrement ; le serveur ne lit aucune adresse. Les dernières destinations restent sur l'appareil. Quelques centaines d'octets par trajet avant compression : rien à payer.
+
 ## Limites et risque résiduel
 
 - Pas de copie précédente côté serveur : une suppression confirmée est définitive.

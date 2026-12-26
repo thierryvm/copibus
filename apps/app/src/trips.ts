@@ -1,12 +1,13 @@
 /**
  * Trips the driver saved (a special service along several stations, a way to a
- * garage): kept on this phone only, until the shared backend lets colleagues
- * use them too. Each is its stops in order and the vehicle it was made for.
+ * garage): kept on the phone, and in the encrypted account backup when it is on
+ * (backupTrips.ts). Each is its stops in order and the vehicle it was made for.
  */
 import { NAV_MAX_STOPS, inNavArea, parseVehicle, type Place, type VehicleKind } from "@copibus/core";
 
 export const TRIPS_KEY = "copibus.gps.trips";
-const TRIPS_MAX = 30;
+/** Room for the trips of several devices put together: cutting the list would erase trips everywhere. */
+const TRIPS_MAX = 200;
 
 export interface SavedTrip {
   readonly id: string;

@@ -51,7 +51,7 @@ describe("realtime", () => {
     expect(parseLinesQuery("727, 165,727")).toEqual(["727", "165"]);
     expect(parseLinesQuery("")).toBeNull();
     expect(parseLinesQuery("727;drop")).toBeNull();
-    expect(parseLinesQuery("1,2,3,4,5,6,7")).toBeNull();
+    expect(parseLinesQuery("1,2,3,4,5,6,7,8,9,10,11,12,13")).toBeNull();
   });
 });
 

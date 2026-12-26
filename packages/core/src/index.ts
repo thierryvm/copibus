@@ -117,6 +117,10 @@ export {
 } from "./connections.ts";
 export { CONNECTION_ROUTES, partnerBus, partnerTrip, tripKey } from "./connectionBus.ts";
 export type { FeedHistory, PartnerBus, PartnerTrip } from "./connectionBus.ts";
+export { CONNECTION_SOON_S, connectionAnswer, dayConnections, nextConnection } from "./eveAnswer.ts";
+export type { AnswerLeg, ConnectionQuestion, DayConnection } from "./eveAnswer.ts";
+export { LIVE_MAP_LINES, MAP_BUS_MAX_AGE_S, busWay, mapBuses } from "./liveMap.ts";
+export type { BusWay, MapBus } from "./liveMap.ts";
 export type { ConnectionRole, ConnectionLive, ConnectionState, ConnectionVerdict } from "./connections.ts";
 export {
   parseVehicleMonitoring,

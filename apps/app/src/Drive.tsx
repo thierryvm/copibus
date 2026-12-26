@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
+import { ArrowUp, ArrowLeft, Clock, Flag, MapPinOff, Route, RotateCw, TriangleAlert, Volume2, VolumeX, Warehouse, X } from "lucide-react";
 import { Map as MapLibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -27,6 +27,9 @@ import {
   driveSteps,
   nearRoute,
   formatDistance,
+  CONNECTION_SOON_S,
+  LIVE_MAP_LINES,
+  connectionAnswer,
   connectionLabel,
   connectionSentence,
   connectionStopIndex,
@@ -34,6 +37,11 @@ import {
   connectionState,
   connectionVerdict,
   connectionBusLabel,
+  dayConnections,
+  busWay,
+  mapBuses,
+  nextConnection,
+  tripKey,
   partnerBus,
   partnerTrip,
   formatClock,
@@ -95,9 +103,11 @@ import { arrivedAt, followedStep, movesOn, pullsIn, standing, type Standing } fr
 import { useBackGesture, type DriveProgress } from "./driveSession.ts";
 import { TurnBanner } from "./TurnBanner.tsx";
 import { ScreenOffWarning, useWakeLock } from "./ScreenOn.tsx";
-import { EVERY_STOP_KEY, readFlag, readPresence, writeFlag } from "./settings.ts";
+import { EVERY_STOP_KEY, LIVE_BUSES_KEY, readFlag, readPresence, useFlag, writeFlag } from "./settings.ts";
 import { mapIsDark, useMapTheme } from "./mapTheme.ts";
 import { MapThemeChoice } from "./MapThemeChoice.tsx";
+import { ASK_WAIT_MS, ANSWER_SHOWN_MS, EveBubble } from "./EveBubble.tsx";
+import { BADGE_RATIO, addMapBusLayers, drawMapBuses, lineBadgeImage } from "./liveBusLayer.ts";
 import { setVoiceContext } from "./voiceLog.ts";
 import { EveAvatar, hushEve, lastSpokeAt, prepareLine, sayAfter as say, sayNow, smile as withSmile, useEveSpeaking, wakeEve } from "./Mascot.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
@@ -149,29 +159,6 @@ function arrowImage(): ImageData | null {
   g.stroke();
   return g.getImageData(0, 0, size, size);
 }
-/** An orange badge with a line number, drawn at twice the size for sharp screens: a colleague's bus on the map. */
-function lineBadgeImage(line: string): ImageData | null {
-  const h = 44;
-  const w = Math.max(h, 22 * line.length + 24);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const g = canvas.getContext("2d");
-  if (!g) return null;
-  g.fillStyle = "#ffb547";
-  g.strokeStyle = "#05070d";
-  g.lineWidth = 4;
-  g.beginPath();
-  g.roundRect(2, 2, w - 4, h - 4, 12);
-  g.fill();
-  g.stroke();
-  g.fillStyle = "#05070d";
-  g.font = "bold 26px sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(line, w / 2, h / 2 + 1);
-  return g.getImageData(0, 0, w, h);
-}
 
 /** How often the place of the bus on its course is kept, in case the app is closed. */
 const PROGRESS_MS = 10_000;
@@ -188,6 +175,11 @@ const AT_START_M = 150;
 const DEPARTED_M = 50;
 /** How long Ève holds a connection's first words for the colleague's live position. */
 const LIVE_WAIT_MS = 8_000;
+
+/** Ève's answer takes about ten seconds: not started with a turn this close. */
+const ANSWER_CLEAR_M = 250;
+/** Held that long by a turn (a red light before it), the answer is said anyway. */
+const ANSWER_HELD_MS = 15_000;
 
 /** Beyond this GPS accuracy (metres) a fix is only shown: phones outdoors give 5 to 15 m, Wi-Fi or a PC 50 m and more. */
 const POOR_ACCURACY_M = 30;
@@ -647,21 +639,33 @@ export default function Drive({
           return at !== null && where && at >= nextIdx && at - nextIdx <= 1 ? [{ c, where, key: `${leg.course}:${at}:${c.line}:${c.trip ?? ""}:${c.at}` }] : [];
         })
       : [];
+  // The connection the driver means when he touches Ève: the first one not yet behind the bus.
+  const dayLinks = useMemo(() => dayConnections(legs), [legs]);
+  const courseAhead = leg ?? steps.slice(idx).flatMap((s) => (s.kind === "course" ? [s.leg] : []))[0];
+  const asked = courseAhead ? nextConnection(dayLinks, nowSec, { leg: legs.indexOf(courseAhead), nextStop: leg ? (nextIdx ?? leg.stops.length) : 0 }) : null;
+  const [question, setQuestion] = useState<{ at: number; text: string | null } | null>(null);
+  const [showBuses, setShowBuses] = useFlag(LIVE_BUSES_KEY);
+  // Followed on the map and by the voice: the connections near, and the one coming within the hour.
+  const askedSoon = asked !== null && asked.dueSec - nowSec <= CONNECTION_SOON_S;
+  const followed = askedSoon && !nearConnections.some((n) => n.key === asked.key) ? [...nearConnections, asked] : nearConnections;
   // Where the colleague's bus is, for today's real drive only (another day, or a
   // simulation running on its own clock, has no live bus to compare with).
-  const liveLines = otherDay || sim ? [] : nearConnections.map((n) => n.c.line);
-  const live = useLiveBuses(liveLines);
-  const partnerLines = usePartnerLines(otherDay || sim ? [] : legs.flatMap((l) => l.connections?.map((c) => c.line) ?? []));
+  const roadToday = !otherDay && !sim;
+  // The same list for the whole drive: a new one would forget where each bus was last seen.
+  const dayLines = useMemo(() => [...LIVE_MAP_LINES, ...dayLinks.map((d) => d.c.line)], [dayLinks]);
+  const live = useLiveBuses(!roadToday ? [] : showBuses ? dayLines : (question ? followed : nearConnections).map((n) => n.c.line));
+  const partnerLines = usePartnerLines(roadToday ? legs.flatMap((l) => l.connections?.map((c) => c.line) ?? []) : []);
   // The very trip the sheet names, never "a bus of the line": the next one may be a quarter of an hour behind.
   const nearKey = nearConnections.map((n) => n.key).join("|");
+  const followedKey = followed.map((n) => n.key).join("|");
   const partners = useMemo(
-    () => new Map(partnerLines ? nearConnections.map((n) => [n.key, partnerTrip(partnerLines, n.c, ymd, n.where)] as const) : []),
-    // nearKey says whether the list changed; the list itself is rebuilt each render.
+    () => new Map(partnerLines ? followed.map((n) => [n.key, partnerTrip(partnerLines, n.c, ymd, n.where)] as const) : []),
+    // followedKey says whether the list changed; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [partnerLines, nearKey, ymd],
+    [partnerLines, followedKey, ymd],
   );
   // Do I wait or do I go: from the colleague's live bus and which way it moves, else from the sheet's time.
-  const verdictOf = (n: (typeof nearConnections)[number]) => {
+  const verdictOf = (n: { readonly c: Connection; readonly key: string }) => {
     const partner = partners.get(n.key);
     const bus = live && partner ? partnerBus(live, partner, nowMs, nowSec) : null;
     const state = connectionState(n.c, nowSec, bus);
@@ -1251,6 +1255,8 @@ export default function Drive({
           "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", big, 2.5, 1], 15, 2.5],
         },
       });
+      // Every other bus of the depot's lines, under the connections' orange badges.
+      addMapBusLayers(map);
       // The colleagues' buses of the connections near, as an orange badge with their line number.
       map.addLayer({
         id: "connection-buses",
@@ -1363,6 +1369,37 @@ export default function Drive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turns, turnAlong, idx, otherDay, muted, sim !== null, inDetour, standsAtStart]);
 
+  // The driver touched Ève: the connection when one is coming, how late the bus runs, then what is next.
+  const answerNow = (): string => {
+    const late = livePunct ? spokenPunctuality(livePunct) : "";
+    const link =
+      asked &&
+      connectionAnswer({
+        c: asked.c,
+        state: verdictOf(asked).state,
+        nowSec,
+        mySec: asked.dueSec + (leg !== null && legs.indexOf(leg) === asked.leg ? (delay ?? 0) : 0),
+        there: leg !== null && legs.indexOf(leg) === asked.leg && asked.at === nextIdx && along !== null && (alongs[asked.at] ?? Infinity) - along < AT_START_M,
+      });
+    if (link && askedSoon) return `${link} ${late}`.trim();
+    const next = step?.kind === "course" && nextStop && nextIdx !== null ? `${nextIdx === step.leg.stops.length - 1 ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}, à ${spokenClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}.`
+      : step?.kind === "transfer" ? `Prochain départ : ${displayStopName(step.to.stop.name)}, à ${spokenClock(step.to.departure)}.`
+      : step ? stepSentence(step, steps[idx + 1]) : "";
+    return [late, next, link ?? "Pas d'autre correspondance sur ta feuille aujourd'hui."].filter(Boolean).join(" ");
+  };
+  // The first live positions may take a moment: no answer from the sheet alone while they are on their way.
+  if (question !== null && question.text === null && (!roadToday || !askedSoon || (live !== null && partnerLines !== null) || nowMs - question.at >= ASK_WAIT_MS))
+    setQuestion({ ...question, text: answerNow() });
+  // On screen at once; said when no turn is close, or its call would wait behind the answer.
+  const turnClose = turnAlong !== null && turns?.some((m) => m.along - turnAlong > -10 && m.along - turnAlong < ANSWER_CLEAR_M) === true;
+  const answerSaidRef = useRef(0);
+  useEffect(() => {
+    if (!question?.text || muted || answerSaidRef.current === question.at) return;
+    if (turnClose && nowMs - question.at < ANSWER_HELD_MS) return;
+    if (say(question.text)) answerSaidRef.current = question.at;
+  }, [question, muted, turnClose, nowMs]);
+  if (question !== null && nowMs - question.at > ANSWER_SHOWN_MS) setQuestion(null);
+
   // Ève's small talk: a warm word in the calm stretches, as present as the
   // driver chose (Moi). Never near a stop, a turn or a connection, off route,
   // while she talks, or just before leaving again (see chatMoment).
@@ -1472,9 +1509,9 @@ export default function Drive({
   }, [mapReady, idx, line, lineStops, following, previewLine, preview.routed]);
 
   // The colleagues' buses of the connections near, where the live feed puts them.
-  const connectionBuses = nearConnections.flatMap((n) => {
+  const connectionBuses = followed.flatMap((n) => {
     const { bus } = verdictOf(n);
-    return bus ? [{ line: n.c.line, lat: bus.vehicle.lat, lon: bus.vehicle.lon }] : [];
+    return bus ? [{ line: n.c.line, lat: bus.vehicle.lat, lon: bus.vehicle.lon, bearing: bus.vehicle.bearing, trip: bus.vehicle.trip }] : [];
   });
   const connectionBusesKey = connectionBuses.map((b) => `${b.line}@${b.lat},${b.lon}`).join("|");
   useEffect(() => {
@@ -1484,7 +1521,7 @@ export default function Drive({
       const icon = `connection-bus-${b.line}`;
       if (map.hasImage(icon)) continue;
       const image = lineBadgeImage(b.line);
-      if (image) map.addImage(icon, image, { pixelRatio: 2 });
+      if (image) map.addImage(icon, image, { pixelRatio: BADGE_RATIO });
     }
     (map.getSource("connection-buses") as GeoJSONSource | undefined)?.setData(
       featureCollection(
@@ -1494,6 +1531,15 @@ export default function Drive({
     // The key says whether the buses moved; the list itself is rebuilt each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, connectionBusesKey]);
+  // The driver's own trips are left out: the white dot is already his bus.
+  const hiddenTrips = new Set([...legs.map((l) => l.tripId), ...connectionBuses.map((b) => b.trip)].flatMap((t) => (t ? [tripKey(t)] : [])));
+  const otherBuses = roadToday && showBuses ? mapBuses(live?.now ?? null, hiddenTrips, nowMs) : [];
+  const otherBusesKey = JSON.stringify([otherBuses, connectionBusesKey]);
+  useEffect(() => {
+    if (mapReady && mapRef.current) drawMapBuses(mapRef.current, otherBuses, connectionBuses);
+    // The key says whether the buses moved; the lists themselves are rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, otherBusesKey]);
 
   // The bus and, while following, the camera: bus low on the screen, facing the road.
   useEffect(() => {
@@ -1655,6 +1701,11 @@ export default function Drive({
     }
   };
 
+  // The connection's bus is often off this close-up map: its side and distance are told on it.
+  const linked = connectionBuses[0];
+  const linkedBus =
+    linked && busPos && busHeading !== null && !offRoute && !joining && !peeking ? { line: linked.line, ...busWay(busPos, busHeading, [linked.lat, linked.lon]) } : null;
+
   // Rendered on the body: an animated card around the caller must never trap this full-screen view.
   return createPortal(
     <div className="drive" role="dialog" aria-modal="true" aria-label={`Mode conduite, service ${service}`}>
@@ -1791,6 +1842,19 @@ export default function Drive({
             )}
           </div>
         )}
+        {linkedBus && (
+          <p className="drive-link-bus">
+            <ArrowUp className="ico" style={{ rotate: `${Math.round(linkedBus.turn)}deg` }} aria-hidden="true" />
+            <strong>{linkedBus.line}</strong> {linkedBus.side} · {formatDistance(linkedBus.metres)}
+          </p>
+        )}
+        <EveBubble
+          className="is-drive"
+          open={question !== null}
+          text={question?.text ?? null}
+          onAsk={() => setQuestion({ at: Date.now(), text: null })}
+          onClose={() => setQuestion(null)}
+        />
         {!following && nearHere && !before && !peeking && (
           <button type="button" className="btn drive-recenter" onClick={resumeGuidance}>
             Recentrer
@@ -1995,6 +2059,11 @@ export default function Drive({
           <div className="drive-menu-group" role="group" aria-label="Carte">
             <p className="drive-menu-label">Carte</p>
             <MapThemeChoice value={mapTheme} onChange={(t) => { setMenu(false); setMapTheme(t); }} />
+            {!sim && (
+              <button type="button" role="menuitemcheckbox" aria-checked={showBuses} className="btn btn-ghost" onClick={() => { setMenu(false); setShowBuses(!showBuses); }}>
+                {showBuses ? "Cacher les autres bus" : "Montrer les autres bus en direct"}
+              </button>
+            )}
           </div>
           {!sim && (
             <button

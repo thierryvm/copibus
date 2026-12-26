@@ -6,6 +6,9 @@ export const EVERY_STOP_KEY = "copibus.drive.everyStop";
 /** Remembered on the phone: prepare the day for offline driving as soon as it is opened with network. */
 export const AUTO_PREPARE_KEY = "copibus.prepare.auto";
 
+/** Remembered on the phone: the other buses, live, on the driving map. */
+export const LIVE_BUSES_KEY = "copibus.drive.liveBuses";
+
 /** Remembered on the phone: the driver starts and ends the day at the Sprimont depot, not Banneux. */
 export const SPRIMONT_DEPOT_KEY = "copibus.depot.sprimont";
 
@@ -14,7 +17,7 @@ export const SCREEN_ON_KEY = "copibus.screen.on";
 
 /** A remembered on/off choice; storage can be blocked (private mode, full quota), then the default holds. */
 /** Settings that are on until the driver turns them off. */
-const ON_BY_DEFAULT: ReadonlySet<string> = new Set([AUTO_PREPARE_KEY]);
+const ON_BY_DEFAULT: ReadonlySet<string> = new Set([AUTO_PREPARE_KEY, LIVE_BUSES_KEY]);
 
 export function readFlag(key: string): boolean {
   const fallback = ON_BY_DEFAULT.has(key);

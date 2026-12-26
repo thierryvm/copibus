@@ -87,7 +87,7 @@ export const FETCH_TIMEOUT_MS = 15_000;
  * The app's own data files a drive reads, fetched with the map so the day also works
  * offline. The line packages are listed by the index: see `linePackageUrls`.
  */
-export const DAY_DATA_FILES: readonly string[] = ["/data/index.json", "/data/duties.json", "/data/deadheads.json", "/data/maneuvers.json", "/data/speeds.json"];
+export const DAY_DATA_FILES: readonly string[] = ["/data/index.json", "/data/duties.json", "/data/deadheads.json", "/data/maneuvers.json", "/data/speeds.json", "/data/streetview.json"];
 
 /**
  * The line package files named by the network index, as same-origin data URLs.

@@ -3,6 +3,7 @@ import { chatLine, rankVoices, voiceLabel, type EveMood, type Presence, type Ton
 import { CLOUD_VOICES, cloudVoiceLabel, naturalVoice, unlockCloudAudio } from "./cloudVoice.ts";
 import { EveAvatar, pickFrenchVoice, sayNow, useEveSpeaking } from "./Mascot.tsx";
 import { DEFAULT_PIPER, PIPER_VOICES, downloadPiper, piperDownloadMb, piperLoaded, piperReady, piperSupported, piperVoiceOf, preparePiper, removePiper } from "./piperVoice.ts";
+import { earsReady, removeEars } from "./ears.ts";
 import { VoiceLogCard } from "./VoiceLogCard.tsx";
 import { VOICE_KEY, VOICE_LOUDNESS_KEY, VOICE_SPEED_KEY, readLoudness, readOwnerCode, readPresence, readVoiceChoice, writeOwnerCode, writePresence, writeVoiceChoice } from "./settings.ts";
 
@@ -306,6 +307,17 @@ export function VoiceCard() {
           }}
         >
           Supprimer les voix téléchargées
+        </button>
+      )}
+      {earsReady() && (
+        <button
+          type="button"
+          className="btn btn-ghost small"
+          onClick={() => {
+            void removeEars().then(refresh);
+          }}
+        >
+          Supprimer le micro d'Ève de ce téléphone
         </button>
       )}
       {owner && <OwnerCode onChange={refresh} />}

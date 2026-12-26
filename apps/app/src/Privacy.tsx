@@ -159,6 +159,10 @@ export function Privacy() {
           le son. Ni ton nom ni ton compte ne sont envoyés. Les autres voix sont fabriquées sur le téléphone et n'envoient rien.
         </p>
         <p className="small">
+          <strong>Parler à Ève :</strong> le micro s'ouvre seulement quand tu touches « Parler à Ève » et se ferme dès que tu as fini. Ta voix est transformée
+          en texte sur le téléphone : ni le son ni le texte ne sont envoyés, et rien n'est gardé.
+        </p>
+        <p className="small">
           <strong>Mot de passe déjà fuité ? :</strong> à la création, Copibus vérifie que ton mot de passe ne circule pas déjà sur Internet, auprès du service
           Pwned Passwords. Seuls les 5 premiers caractères d'une empreinte du mot de passe sont envoyés, jamais le mot de passe lui-même.
         </p>
@@ -174,6 +178,10 @@ export function Privacy() {
           Si tu branches <strong>ton propre</strong> compte d'IA sur Ève (par exemple Claude), la conversation se passe chez ce fournisseur, sous ses
           conditions et ton compte. Copibus lui donne seulement les horaires demandés. Les réponses d'une IA peuvent se tromper : les horaires officiels du TEC
           et ta feuille de service font toujours foi.
+        </p>
+        <p className="small">
+          « Parler à Ève » utilise un logiciel de reconnaissance vocale qui tourne sur ton téléphone. Il écrit seulement ce que tu as dit, et te le montre : la
+          réponse vient toujours des horaires et de ta feuille.
         </p>
         <p className="small">
           Le Scanner lit les photos avec un logiciel de reconnaissance de caractères qui tourne sur ton téléphone. Il ne prend aucune décision sur toi : chaque

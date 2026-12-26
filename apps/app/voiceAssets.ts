@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 /** onnxruntime-web exports no package.json: find its folder from one of its files. */
 const pkgDir = (name: string) =>
   name === "onnxruntime-web" ? dirname(dirname(require.resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm"))) : dirname(require.resolve(`${name}/package.json`));
-const version = (name: string) => (JSON.parse(readFileSync(join(pkgDir(name), "package.json"), "utf8")) as { version: string }).version;
+export const version = (name: string) => (JSON.parse(readFileSync(join(pkgDir(name), "package.json"), "utf8")) as { version: string }).version;
 
 /** The voice models, as sherpa-onnx publishes them (tar.bz2), pinned. */
 export const VOICE_MODELS = [
@@ -44,7 +44,7 @@ export function voiceBase(): string {
 }
 
 // fileURLToPath, not URL.pathname: on Windows the latter gives "/C:/…", which join() turns into "C:\C:\…".
-const CACHE = join(dirname(fileURLToPath(import.meta.url)), "node_modules", ".cache", "copibus-voix");
+export const CACHE = join(dirname(fileURLToPath(import.meta.url)), "node_modules", ".cache", "copibus-voix");
 
 /** Reads a (GNU/ustar) tar archive into its regular files. */
 export function untar(buf: Uint8Array): Map<string, Uint8Array> {
@@ -70,19 +70,24 @@ export function untar(buf: Uint8Array): Map<string, Uint8Array> {
   return files;
 }
 
+/** Downloads an archive (tar.bz2) and unpacks it in memory; throws on a bad checksum. */
+export async function fetchPinned(url: string, sha256: string): Promise<Map<string, Uint8Array>> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`copibus-voix: download failed (${res.status}) ${url}`);
+  const packed = new Uint8Array(await res.arrayBuffer());
+  const sum = createHash("sha256").update(packed).digest("hex");
+  if (sum !== sha256) throw new Error(`copibus-voix: checksum mismatch ${url}`);
+  const Bunzip = require("seek-bzip") as { decode: (input: Uint8Array) => Uint8Array };
+  return untar(new Uint8Array(Bunzip.decode(packed)));
+}
+
 /** Downloads (once) and unpacks the pinned models; fails the build on a bad checksum. */
 export async function ensureVoiceModels(log: (line: string) => void = () => {}): Promise<void> {
   for (const m of VOICE_MODELS) {
     const dir = join(CACHE, m.sha256.slice(0, 12));
     if (existsSync(join(dir, `${m.model}.onnx`))) continue;
     log(`copibus-voix: downloading ${m.model}`);
-    const res = await fetch(m.url);
-    if (!res.ok) throw new Error(`copibus-voix: ${m.model} download failed (${res.status})`);
-    const packed = new Uint8Array(await res.arrayBuffer());
-    const sum = createHash("sha256").update(packed).digest("hex");
-    if (sum !== m.sha256) throw new Error(`copibus-voix: ${m.model} checksum mismatch`);
-    const Bunzip = require("seek-bzip") as { decode: (input: Uint8Array) => Uint8Array };
-    const files = untar(new Uint8Array(Bunzip.decode(packed)));
+    const files = await fetchPinned(m.url, m.sha256);
     mkdirSync(dir, { recursive: true });
     for (const suffix of [".onnx", ".onnx.json"]) {
       const entry = [...files].find(([path]) => path.endsWith(`/${m.model}${suffix}`));

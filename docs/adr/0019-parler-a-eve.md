@@ -1,7 +1,7 @@
 # 0019 — Parler à Ève à la voix
 
 - **Date :** 2026-12-26
-- **Statut :** acceptée pour l'étape 1 (livrée avec cette ADR), étape 2 mise de côté (Thierry, 26/12 : télécharger 70 Mo est trop lourd pour l'instant, à revoir selon l'usage), étape 3 proposée
+- **Statut :** acceptée pour les étapes 1 et 2 (Thierry, 26/12 : d'accord pour le modèle, puisqu'il ne se télécharge qu'une fois), étape 3 proposée
 - **Vérification de phase 0 :** hors phase 0 (demande de Thierry du 26/12, suite de la PR 196)
 
 ## Question
@@ -40,7 +40,7 @@ Comment poser une question à Ève en parlant (« Où est ma correspondance ? »
 - Limites : voix de synthèse, bruit artificiel, et phrases d'exemple écrites par la même personne que le test. Une vraie voix dans un vrai bus fera moins bien.
 - Les noms de lieux sont mal entendus (« Louveigné » devient « l'ouvernier », « Aywaille Gare » n'est pas reconnu), constaté dans un premier essai avec bruit moyen, hors du script versionné. Les questions doivent donc porter sur le service en cours, pas sur un arrêt nommé.
 - Kroko en WebAssembly sur le conteneur : 2,5 s de chargement, 0,6 s pour 5 s de parole, environ 340 Mo de mémoire pour tout le processus. **Non mesuré sur un téléphone** : c'est le principal risque, car la voix Piper et la carte occupent déjà de la mémoire.
-- Licence de Kroko : la page actuelle annonce CC BY-SA pour les modèles communautaires, mais une ancienne copie parlait d'usage non commercial. À trancher avec le fichier de licence avant toute mise en ligne.
+- Licence de Kroko : la page officielle (copie du 21/12/2026) annonce CC BY-SA pour les modèles communautaires, usage commercial compris, avec mention de l'auteur (faite dans `/oreille/<version>/LICENCES.txt`). **Risque résiduel :** le fichier `LICENSE` du dépôt officiel est vide et aucune version de la licence n'est nommée. À faire confirmer par Banafo avant une diffusion large.
 
 **Transcription en ligne**
 
@@ -64,10 +64,19 @@ Un seul moteur de réponses dans `packages/core`, sans IA : il reconnaît la que
 
 Quand Ève n'est pas sûre, elle le dit et propose les boutons. Pas de « Dis Ève » en écoute permanente : le micro ouvert abîme le son et le PRD l'exclut en arrière-plan.
 
+## Étape 2 telle que livrée
+
+- Moteur : ONNX Runtime, déjà présent pour la voix Piper, plutôt qu'un second moteur. Le calcul du son (`earsFbank.ts`) et la lecture du modèle (`earsModel.ts`) sont écrits dans l'app. Téléchargement : 82 Mo, moins si une voix d'Ève est déjà là.
+- Mesuré avec ce code sur les mêmes phrases : 66 comprises sur 66 sans bruit, bruit moyen et bruit fort, 0 hors sujet accepté sur 18, environ 0,45 s par question sur le conteneur. Mêmes limites que plus haut.
+- Vérifié dans Chromium avec un faux micro et la politique de sécurité de production : installation, écoute, arrêt tout seul au silence, réponse.
+- **Pas encore vérifié sur un iPhone :** mémoire, délai, son d'Ève après la question. L'installation est volontaire et se supprime dans Moi, le champ écrit reste là : un échec ne bloque rien.
+- La page d'essai séparée est abandonnée : l'essai se fait dans l'app, hors conduite.
+- Le micro n'est demandé qu'au toucher de « Parler à Ève ». L'iPhone redemande l'accord à chaque ouverture de l'app installée. Le rapporteur du ticket WebKit 327237 dit que l'autoriser pour tous les sites dans Safari l'évite ; un autre commentaire dit que l'accord donné à un seul site est ignoré. À essayer sur l'iPhone de Thierry.
+
 ## Conséquences
 
 - Étape 1 : ni droit nouveau, ni téléchargement, ni service externe.
-- Étape 2 : changer `Permissions-Policy`, compléter la page Vie privée (le son reste sur le téléphone et n'est pas gardé), trancher la licence. Si Kroko est écarté, NeMo est le repli, sous réserve de sa propre licence.
+- Étape 2 : `Permissions-Policy` autorise le micro à Copibus seul, la page Vie privée dit que le son reste sur le téléphone et n'est pas gardé. NeMo reste le repli si Kroko devait partir, sous réserve de sa licence.
 - Étape 3 : ajouter le fournisseur à `connect-src` et mettre à jour la page Vie privée.
 - À revérifier à chaque version d'iOS : WebKit 225298 et 327237.
 

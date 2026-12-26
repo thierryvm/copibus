@@ -22,6 +22,7 @@ import { REGION, savedOrPlannedService, savedVersionId, useDayChoices, useDuties
 import { secondsSinceMidnight } from "./clock.ts";
 import { cachedCourseMatches } from "./dayStatus.ts";
 import { ASK_WAIT_MS, EveAnswerCard } from "./EveAnswer.tsx";
+import { EveMic } from "./EveMic.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { hushEve, sayAfter } from "./Mascot.tsx";
 import { breakSentence, dayAhead, daysAhead, nextDutySentence, saidClock } from "./nextDuty.ts";
@@ -94,6 +95,7 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const next = day?.legs.find((l) => (l.stops[0]?.departure ?? 0) > nowSec);
   const [question, setQuestion] = useState(() => newQuestion(null));
   const [typed, setTyped] = useState("");
+  const [heard, setHeard] = useState<string | null>(null);
   const left = day?.legs.filter((l) => (l.stops.at(-1)?.arrival ?? 0) > nowSec) ?? [];
   const feed = useAlerts(left.map((l) => l.routeId), question.id === "roadworks");
 
@@ -165,7 +167,8 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
     if (sayAfter(question.text)) saidRef.current = question.at;
   }, [question, nowMs]);
 
-  const ask = (id: Asked) => {
+  const ask = (id: Asked, words: string | null = null) => {
+    setHeard(words);
     if (id === "hush") return onClose();
     // The same words again, said again.
     if (id === "repeat") return setQuestion(newQuestion(question.id, question.text));
@@ -182,8 +185,10 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
 
   return (
     <EveAnswerCard text={question.text} onClose={onClose} className="is-home">
+      {heard !== null && <p className="eve-heard muted">J'ai entendu : « {heard} »</p>}
+      <EveMic onHeard={(words) => ask(questionOf(words) ?? "unclear", words)} />
       <form className="eve-type" onSubmit={onSubmit}>
-        <label htmlFor="eve-typed">Écris ta question, ou dicte-la avec le micro de ton clavier</label>
+        <label htmlFor="eve-typed">Ou écris ta question</label>
         <div className="eve-type-row">
           <input
             id="eve-typed"

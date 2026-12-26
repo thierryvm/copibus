@@ -32,7 +32,7 @@ export function bootIphone(name = "iPhone 17") {
 
 export async function startSafariDriver(port = 4444) {
   const child = spawn("safaridriver", ["-p", String(port)], { stdio: "inherit" });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 240; i++) {
     try {
       if ((await fetch(`http://localhost:${port}/status`)).ok) return { port, stop: () => child.kill() };
     } catch {

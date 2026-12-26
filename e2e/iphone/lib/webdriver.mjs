@@ -6,15 +6,30 @@ const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
 export async function openSafari({ port, udid }) {
   const base = `http://localhost:${port}`;
-  const call = async (method, path, body) => {
-    const res = await fetch(base + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const call = async (method, path, body, timeoutMs = 60_000) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    }).catch((e) => {
+      throw new Error(`${method} ${path}: no answer from Safari (${e.name})`);
+    });
     const { value } = await res.json();
     if (!res.ok) throw new Error(`${method} ${path}: ${value?.error ?? res.status} ${value?.message ?? ""}`);
     return value;
   };
-  const session = await call("POST", "/session", {
-    capabilities: { alwaysMatch: { platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid } },
-  });
+  // A phone that has just booted often needs a second try before its Safari answers.
+  let session;
+  for (let attempt = 1; !session; attempt++) {
+    try {
+      session = await call("POST", "/session", { capabilities: { alwaysMatch: { platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid } } }, 180_000);
+    } catch (e) {
+      if (attempt === 3) throw e;
+      console.log(`Safari session, attempt ${attempt}: ${e.message}`);
+      await sleep(5000);
+    }
+  }
   const s = `/session/${session.sessionId}`;
   const run = (fn, ...args) => call("POST", `${s}/execute/sync`, { script: `return (${fn}).apply(null, arguments)`, args });
 

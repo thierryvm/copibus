@@ -102,7 +102,7 @@ export function EveMic({ onHeard }: { onHeard: (text: string) => void }) {
           <progress className="me-voice-progress" max={1} value={progress} />
         </p>
       )}
-      {!ready && <p className="muted small">{EARS_MB} Mo, une seule fois, de préférence en wifi. Ensuite, ça marche même sans réseau, et ta voix ne quitte pas le téléphone.</p>}
+      {!ready && <p className="muted small">{EARS_MB} Mo, une seule fois, en wifi de préférence. Ta voix ne quitte pas le téléphone.</p>}
       {state === "listening" && <p className="muted small">Je m'arrête quand tu te tais. Tu peux aussi toucher le bouton.</p>}
       {problem && (
         <p className="small" role="alert">

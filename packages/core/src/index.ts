@@ -119,8 +119,8 @@ export { CONNECTION_ROUTES, partnerBus, partnerTrip, tripKey } from "./connectio
 export type { FeedHistory, PartnerBus, PartnerTrip } from "./connectionBus.ts";
 export { CONNECTION_SOON_S, connectionAnswer, dayConnections, nextConnection } from "./eveAnswer.ts";
 export type { AnswerLeg, ConnectionQuestion, DayConnection } from "./eveAnswer.ts";
-export { MAX_QUESTION_LENGTH, questionOf } from "./eveQuestion.ts";
-export type { EveQuestion } from "./eveQuestion.ts";
+export { MAX_QUESTION_LENGTH, questionOf, readQuestion } from "./eveQuestion.ts";
+export type { EveQuestion, ReadQuestion } from "./eveQuestion.ts";
 export { LIVE_MAP_LINES, MAP_BUS_MAX_AGE_S, busWay, mapBuses } from "./liveMap.ts";
 export type { BusWay, MapBus } from "./liveMap.ts";
 export type { ConnectionRole, ConnectionLive, ConnectionState, ConnectionVerdict } from "./connections.ts";

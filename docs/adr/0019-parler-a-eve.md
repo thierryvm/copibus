@@ -73,6 +73,13 @@ Quand Ève n'est pas sûre, elle le dit et propose les boutons. Pas de « Dis È
 - La page d'essai séparée est abandonnée : l'essai se fait dans l'app, hors conduite.
 - Le micro n'est demandé qu'au toucher de « Parler à Ève ». L'iPhone redemande l'accord à chaque ouverture de l'app installée. Le rapporteur du ticket WebKit 327237 dit que l'autoriser pour tous les sites dans Safari l'évite ; un autre commentaire dit que l'accord donné à un seul site est ignoré. À essayer sur l'iPhone de Thierry.
 
+## Après le premier essai sur iPhone (Thierry, 26/12)
+
+- Constaté : le micro et l'autorisation marchent sur son iPhone. Délai et volume pas encore rapportés.
+- « Combien de pauses j'ai sur mon service de dimanche, sur le service 201 ? » n'était pas comprise. Le jour, le numéro de service et la politesse sont maintenant lus à part (`askedWhen.ts`), et la réponse vient de la feuille de ce jour-là (`dayAnswers.ts`).
+- Ève ne parle plus à l'ouverture du panneau, sauf correspondance proche.
+- Panneau allégé : le micro, quatre questions en vue, les autres derrière « Autres questions », puis le champ écrit.
+
 ## Conséquences
 
 - Étape 1 : ni droit nouveau, ni téléchargement, ni service externe.

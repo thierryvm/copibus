@@ -440,8 +440,8 @@ export function EveAvatar({ mood, talking = mood === "parle", className = "" }: 
 }
 
 /**
- * Ève's button in the tab bar: one touch and she answers (EveHome): the next
- * connection, the next departure, the end of the day. A second touch stops her.
+ * Ève's button in the tab bar: one touch opens her panel (EveHome), where
+ * what comes next is written; she only says it aloud once asked. A second touch stops her.
  */
 export function Mascot() {
   const [open, setOpen] = useState(false);
@@ -472,7 +472,7 @@ export function Mascot() {
   const onClick = () => {
     if (open) return close();
     // Said inside the tap: iOS then lets the answer, a moment later, be heard.
-    sayNow("Je regarde.");
+    sayNow("Je t'écoute.");
     setOpen(true);
   };
 

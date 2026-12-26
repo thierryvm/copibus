@@ -327,6 +327,29 @@ function OptionHint({ hint }: { hint: { text: string; known: boolean } }) {
   );
 }
 
+/** One service number to touch, in the sheet of a day and in the welcome. */
+export function ServiceOption({
+  service,
+  hint,
+  mask = null,
+  pressed,
+  onPick,
+}: {
+  service: string;
+  hint: { text: string; known: boolean };
+  mask?: string | null;
+  pressed?: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button type="button" className="sheet-opt" aria-pressed={pressed} onClick={onPick}>
+      <span>{service}</span>
+      <OptionHint hint={hint} />
+      {mask && <span className="sheet-opt-mask">{mask}</span>}
+    </button>
+  );
+}
+
 export function optionHint(
   versions: readonly DutyVersion[],
   service: string,
@@ -424,17 +447,14 @@ export function ServiceSheet({
         </div>
         <div className="sheet-grid" role="group" aria-label="Services">
           {services.map((s) => (
-            <button
+            <ServiceOption
               key={s}
-              type="button"
-              className="sheet-opt"
-              aria-pressed={chosen === s}
-              onClick={() => onStorageError(!saveDayService(ymd, s))}
-            >
-              <span>{s}</span>
-              <OptionHint hint={optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null, special)} />
-              {optionMask(versions, s, ymd, day, special) && <span className="sheet-opt-mask">{optionMask(versions, s, ymd, day, special)}</span>}
-            </button>
+              service={s}
+              pressed={chosen === s}
+              hint={optionHint(versions, s, ymd, day, planned && "service" in planned ? planned.service : null, special)}
+              mask={optionMask(versions, s, ymd, day, special)}
+              onPick={() => onStorageError(!saveDayService(ymd, s))}
+            />
           ))}
           <button type="button" className="sheet-opt sheet-opt-off" aria-pressed={now.service === NO_SERVICE} onClick={() => onStorageError(!saveDayService(ymd, null))}>
             Aucun

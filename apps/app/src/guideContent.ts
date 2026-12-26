@@ -34,7 +34,7 @@ const START: readonly GuideStep[] = [
   {
     id: "depot",
     title: "Choisir ton dépôt",
-    lines: ["Dans Moi, « Mon dépôt » : « Je pars du dépôt de… ». Banneux par défaut."],
+    lines: ["Copibus te le demande à la première ouverture. Pour en changer : dans Moi, « Mon dépôt », « Je pars du dépôt de… »."],
     go: { href: "#/me?s=depot", label: "Choisir mon dépôt" },
   },
   {

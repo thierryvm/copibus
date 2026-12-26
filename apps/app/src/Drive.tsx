@@ -643,6 +643,7 @@ export default function Drive({
   const dayLinks = useMemo(() => dayConnections(legs), [legs]);
   const courseAhead = leg ?? steps.slice(idx).flatMap((s) => (s.kind === "course" ? [s.leg] : []))[0];
   const asked = courseAhead ? nextConnection(dayLinks, nowSec, { leg: legs.indexOf(courseAhead), nextStop: leg ? (nextIdx ?? leg.stops.length) : 0 }) : null;
+  const [atRest, setAtRest] = useState(true);
   const [question, setQuestion] = useState<{ at: number; text: string | null } | null>(null);
   const [showBuses, setShowBuses] = useFlag(LIVE_BUSES_KEY);
   // Followed on the map and by the voice: the connections near, and the one coming within the hour.
@@ -1385,7 +1386,8 @@ export default function Drive({
     const next = step?.kind === "course" && nextStop && nextIdx !== null ? `${nextIdx === step.leg.stops.length - 1 ? "Terminus" : "Prochain arrêt"} : ${displayStopName(nextStop.stop.name)}, à ${spokenClock(nextIdx === 0 ? nextStop.departure : nextStop.arrival)}.`
       : step?.kind === "transfer" ? `Prochain départ : ${displayStopName(step.to.stop.name)}, à ${spokenClock(step.to.departure)}.`
       : step ? stepSentence(step, steps[idx + 1]) : "";
-    return [late, next, link ?? "Pas d'autre correspondance sur ta feuille aujourd'hui."].filter(Boolean).join(" ");
+    // Stopped, the stop and the time are written just above: only what the screen does not say.
+    return [late, atRest ? "" : next, link ?? (dayLinks.length > 0 ? "Plus de correspondance sur ta feuille." : "Pas de correspondance sur ta feuille.")].filter(Boolean).join(" ");
   };
   // The first live positions may take a moment: no answer from the sheet alone while they are on their way.
   if (question !== null && question.text === null && (!roadToday || !askedSoon || (live !== null && partnerLines !== null) || nowMs - question.at >= ASK_WAIT_MS))
@@ -1596,7 +1598,6 @@ export default function Drive({
   // Rolling, Ève's sentence only takes room: it comes back once the bus has stood still a while
   // (not at every stop, or the map would jump). No GPS speed: it stays, as before.
   const onTheMove = step?.kind === "course" || step?.kind === "transfer" ? (sim ? sim.speed > 0 : fix?.speed != null && fix.speed > ROLLING_MS) : false;
-  const [atRest, setAtRest] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setAtRest(!onTheMove), onTheMove ? 0 : REST_MS);
     return () => clearTimeout(t);

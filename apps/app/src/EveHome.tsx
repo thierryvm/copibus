@@ -117,11 +117,16 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const roadworks = (): string => {
     if (left.length === 0) return "Tu n'as plus de course aujourd'hui.";
     if (!feed) return "Je n'arrive pas à lire les avis du TEC pour l'instant. Regarde sur letec.be.";
-    const touched = left.flatMap((l) => {
-      const labels = [...new Set(courseNotices(feed, l, ymd).map((n) => alertLabel(n).replaceAll(" · ", ", ")))];
-      return labels.length > 0 ? [`Course ${l.course} : ${labels.join(" ; ")}.`] : [];
-    });
-    return touched.length > 0 ? `${touched.join(" ")} Le détail est dans Aujourd'hui.` : "Aucun avis du TEC sur les courses qu'il te reste aujourd'hui.";
+    // The same works usually touch several courses: told once, with all of them.
+    const touched = new Map<string, Set<string>>();
+    for (const l of left) {
+      for (const n of courseNotices(feed, l, ymd)) {
+        const label = alertLabel(n).replaceAll(" · ", ", ");
+        touched.set(label, (touched.get(label) ?? new Set()).add(l.course));
+      }
+    }
+    const told = [...touched].map(([label, courses]) => `${label} : course${courses.size > 1 ? "s" : ""} ${[...courses].join(", ")}.`);
+    return told.length > 0 ? `${told.join(" ")} Le détail est dans Aujourd'hui.` : "Aucun avis du TEC sur les courses qu'il te reste aujourd'hui.";
   };
   const answer = (): string => {
     if (question.id === "unclear") return "Je n'ai pas compris. Demande-le autrement, ou touche une question ci-dessous.";
@@ -177,13 +182,6 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
 
   return (
     <EveAnswerCard text={question.text} onClose={onClose} className="is-home">
-      <div className="eve-questions" role="group" aria-label="Demander à Ève">
-        {(day ? WORK_QUESTIONS : REST_QUESTIONS).map((q) => (
-          <button key={q.id} type="button" className="btn btn-ghost" onClick={() => ask(q.id)}>
-            {q.label}
-          </button>
-        ))}
-      </div>
       <form className="eve-type" onSubmit={onSubmit}>
         <label htmlFor="eve-typed">Écris ta question, ou dicte-la avec le micro de ton clavier</label>
         <div className="eve-type-row">
@@ -205,6 +203,13 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
+      <div className="eve-questions" role="group" aria-label="Demander à Ève">
+        {(day ? WORK_QUESTIONS : REST_QUESTIONS).map((q) => (
+          <button key={q.id} type="button" className="btn btn-ghost" onClick={() => ask(q.id)}>
+            {q.label}
+          </button>
+        ))}
+      </div>
     </EveAnswerCard>
   );
 }

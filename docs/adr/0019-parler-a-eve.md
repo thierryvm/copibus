@@ -1,7 +1,7 @@
 # 0019 — Parler à Ève à la voix
 
 - **Date :** 2026-12-26
-- **Statut :** proposée
+- **Statut :** acceptée pour l'étape 1 (livrée avec cette ADR), étape 2 mise de côté (Thierry, 26/12 : télécharger 70 Mo est trop lourd pour l'instant, à revoir selon l'usage), étape 3 proposée
 - **Vérification de phase 0 :** hors phase 0 (demande de Thierry du 26/12, suite de la PR 196)
 
 ## Question

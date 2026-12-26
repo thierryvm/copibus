@@ -1362,8 +1362,8 @@ a.card:active, button.card:active, .discover-link:active, .wk-day:active { trans
   position: fixed; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 40px); max-width: 520px; margin: 0 auto;
   max-height: calc(100dvh - var(--tabbar-h) - 120px); animation: cb-rise 240ms ease-out both;
 }
-.eve-questions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
-.eve-questions .btn { min-height: 52px; padding-inline: 8px; }
+.eve-questions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
+.eve-questions .btn { min-height: 52px; padding-inline: 4px; font-size: 0.95rem; }
 .eve-type { grid-column: 1 / -1; display: grid; gap: 6px; }
 .eve-type label { font-size: 0.9rem; color: var(--muted); }
 .eve-type-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }

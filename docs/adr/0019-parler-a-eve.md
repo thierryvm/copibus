@@ -38,7 +38,7 @@ Comment poser une question à Ève en parlant (« Où est ma correspondance ? »
 
 - Aucune question utile n'a reçu la réponse d'une autre question ; les ratés sont des « pas compris ».
 - Limites : voix de synthèse, bruit artificiel, et phrases d'exemple écrites par la même personne que le test. Une vraie voix dans un vrai bus fera moins bien.
-- Les noms de lieux sont mal entendus (« Louveigné » devient « l'ouvernier », « Aywaille Gare » n'est jamais reconnu). Les questions doivent donc porter sur le service en cours, pas sur un arrêt nommé.
+- Les noms de lieux sont mal entendus (« Louveigné » devient « l'ouvernier », « Aywaille Gare » n'est pas reconnu), constaté dans un premier essai avec bruit moyen, hors du script versionné. Les questions doivent donc porter sur le service en cours, pas sur un arrêt nommé.
 - Kroko en WebAssembly sur le conteneur : 2,5 s de chargement, 0,6 s pour 5 s de parole, environ 340 Mo de mémoire pour tout le processus. **Non mesuré sur un téléphone** : c'est le principal risque, car la voix Piper et la carte occupent déjà de la mémoire.
 - Licence de Kroko : la page actuelle annonce CC BY-SA pour les modèles communautaires, mais une ancienne copie parlait d'usage non commercial. À trancher avec le fichier de licence avant toute mise en ligne.
 

@@ -108,7 +108,7 @@ export function Privacy() {
       <Part title="La sauvegarde chiffrée">
         <p className="small">
           Elle est facultative : tu l'actives toi-même dans « Mon compte », avec la phrase de ton coffre. Elle sert à retrouver ton application après une
-          réinstallation ou sur un autre téléphone.
+          réinstallation, sur un autre téléphone ou sur un ordinateur, et à garder tes appareils à jour entre eux.
         </p>
         <p className="small">
           <strong>Ce qu'elle contient :</strong> tes réglages, ton code voix si tu en as un, tes services scannés, ton planning et son historique, tes heures,
@@ -121,7 +121,8 @@ export function Privacy() {
         </p>
         <p className="small">
           <strong>Pour l'effacer :</strong> « Arrêter » dans Mon compte › Sauvegarde efface la copie du compte et laisse ton téléphone intact. « Supprimer mon
-          compte » l'efface aussi. Sinon, elle est gardée tant que le compte existe.
+          compte » l'efface aussi. Sinon, elle est gardée tant que le compte existe. « Se déconnecter et tout effacer ici » vide l'appareil où tu es et garde la
+          copie du compte.
         </p>
       </Part>
 

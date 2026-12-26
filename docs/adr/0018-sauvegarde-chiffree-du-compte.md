@@ -25,13 +25,23 @@ Sur iPhone, une PWA installée a son propre stockage : supprimer l'icône efface
 3. **Les suppressions suivent** : une clé effacée laisse une marque datée. Garde-fous : aucune marque pendant « Retrouver », ni si tout le stockage a disparu d'un coup, ni avec le suivi d'un autre compte ; un fichier de services abîmé n'est pas pris pour une suppression.
 4. **Format 2.** Les copies au format 1 sont lues et converties. Une ancienne version de l'app refuse le format 2 au lieu de l'écraser.
 
+## Révision du 2026-12-26 : plusieurs appareils
+
+Thierry a ouvert Copibus sur son PC et n'y a rien trouvé : la récupération existait, mais rien ne la montrait.
+
+1. **« Tes données t'attendent »** s'affiche dans Aujourd'hui, Semaine et Moi dès que le compte est ouvert sur un appareil sans clé. Sur un appareil neuf et déconnecté, une carte propose de se connecter. La phrase du coffre reste demandée **une fois par appareil** : s'en passer rendrait les données lisibles par le serveur.
+2. **Suivi entre appareils** : une synchronisation aussi au retour dans l'app et au retour du réseau. Les écrans ouverts relisent les données reçues, jamais pendant la conduite (un service changé ailleurs ne doit pas fermer le guidage).
+3. **Premier « Retrouver »** : sur un appareil jamais synchronisé, une valeur déjà présente n'a pas de date connue. Le compte gagne ; avant, un vieux reste du PC pouvait écraser la valeur du téléphone. Les feuilles scannées gardent leur règle (elles s'ajoutent).
+4. **« Se déconnecter et tout effacer ici »** pour un ordinateur prêté : rien n'est effacé tant que le compte n'a pas confirmé qu'il a les mêmes codes et les mêmes données.
+
 ## Limites et risque résiduel
 
 - Pas de copie précédente côté serveur : une suppression confirmée est définitive.
 - Tant que le coffre n'a pas été recréé après un effacement, la sauvegarde n'est rouvrable que depuis ce téléphone (dit avant d'effacer et sur la carte).
 
 - Il faut un **compte** et un **coffre** (sa phrase protège aussi la sauvegarde). Phrase et code de secours perdus : sauvegarde illisible, par construction.
-- Les écrans déjà ouverts ne se rafraîchissent pas seuls après une récupération : bouton « Recharger Copibus ».
+- Quelques réglages déjà affichés (voix, volume) ne changent à l'écran qu'à la prochaine ouverture de la page.
+- Sur un ordinateur prêté, la phrase du coffre est tapée sur une machine qu'on ne contrôle pas : un logiciel espion pourrait la lire.
 - Deux téléphones avec des horloges très décalées peuvent départager une clé du mauvais côté.
 - Quelqu'un qui tient le téléphone **déverrouillé** avec l'app ouverte peut déclencher une synchronisation, pas lire le coffre.
 - Taille : au-delà de 2 Mo de données sauvegardées, la copie est refusée (message dans l'écran).

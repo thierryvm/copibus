@@ -6,6 +6,7 @@ import { noteSignedOut } from "./backup.ts";
 import { MAX_PASSWORD, STRENGTH_LABELS, checkPassword, pwnedCount } from "./password.ts";
 import { PRIVACY_VERSION } from "./Privacy.tsx";
 import { BackupCard } from "./Backup.tsx";
+import { leaveDevice } from "./deviceData.ts";
 import { markCopied, readLocalVault, writeLocalVault } from "./vault.ts";
 
 const DEPOTS = [
@@ -334,8 +335,31 @@ function NewPassword({ email }: { email: string }) {
   );
 }
 
-function SignOutButtons() {
+function SignOutButtons({ userId }: { userId?: string }) {
   const [busy, setBusy] = useState(false);
+  const [ask, sheet] = useConfirm();
+  const [error, setError] = useState<string | null>(null);
+  async function leave(id: string) {
+    const yes = await ask({
+      title: "Tout effacer sur cet appareil ?",
+      text: "Copibus vérifie d'abord que ton compte a bien tout, puis te déconnecte et efface tes données d'ici. Tes autres appareils ne changent pas. Seuls les trajets GPS enregistrés ici sont perdus : ils ne sont pas dans la sauvegarde.",
+      ok: "Vérifier et effacer",
+    });
+    if (!yes) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (await leaveDevice(await getClient(), id)) {
+        window.location.hash = "#/today";
+        window.location.reload();
+        return;
+      }
+      setError("Rien n'a été effacé : des données d'ici ne sont pas dans ton compte. Regarde d'abord la carte « Sauvegarde » et ton coffre.");
+    } catch {
+      setError("Rien n'a été effacé : ton compte n'a pas répondu. Vérifie le réseau et réessaie.");
+    }
+    setBusy(false);
+  }
   async function out(scope: "local" | "global") {
     setBusy(true);
     try {
@@ -346,14 +370,24 @@ function SignOutButtons() {
     }
   }
   return (
-    <div className="duty-actions">
+    <>
+      {sheet}
+      <div className="duty-actions">
       <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void out("local")}>
         Se déconnecter
       </button>
       <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void out("global")}>
         Déconnecter tous mes appareils
       </button>
-    </div>
+      {userId && (
+        <button type="button" className="btn btn-ghost danger" disabled={busy} onClick={() => void leave(userId)}>
+          Se déconnecter et tout effacer ici
+        </button>
+      )}
+      </div>
+      {userId && <p className="small muted">Sur l'ordinateur de quelqu'un d'autre, choisis « Se déconnecter et tout effacer ici ».</p>}
+      {error && <Msg tone="error">{error}</Msg>}
+    </>
   );
 }
 
@@ -770,6 +804,9 @@ export function Account() {
       {auth.status === "in" && !auth.needsSecondStep && (
         <>
           {auth.recovering && <NewPassword email={auth.session.user.email ?? ""} />}
+          {/* First: on a new device, this is what the driver signed in for. */}
+          <h2 className="me-title">Sauvegarde</h2>
+          <BackupCard session={auth.session} />
           <h2 className="me-title">Profil</h2>
           <ProfileCard session={auth.session} />
           <h2 className="me-title">Sécurité</h2>
@@ -777,10 +814,8 @@ export function Account() {
           <TwoStepCard />
           <div className="card me-card">
             {!auth.recovering && <ChangePasswordCard session={auth.session} />}
-            <SignOutButtons />
+            <SignOutButtons userId={auth.session.user.id} />
           </div>
-          <h2 className="me-title">Sauvegarde</h2>
-          <BackupCard session={auth.session} />
           <h2 className="me-title">Données</h2>
           <DataCard session={auth.session} />
         </>

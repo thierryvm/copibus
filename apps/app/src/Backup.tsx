@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PassField } from "./PassField.tsx";
 import { useConfirm } from "./Confirm.tsx";
 import { getClient } from "./authClient.ts";
-import { backgroundSync, deleteBackupRow, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
+import { backgroundSync, deleteBackupRow, fetchBackupRow, manualBackupMessage, matchVault, setVaultMatch, setWaiting, syncBackup, type BackupRow, type SyncOptions } from "./backup.ts";
+import { announcePulled } from "./backupEvents.ts";
 import { newBackupKey, openBackupKey } from "./backupCrypto.ts";
 import { exclusive } from "./exclusive.ts";
 import { forgetBackupKey, loadBackupKey, saveBackupKey } from "./backupKeyStore.ts";
@@ -67,6 +68,7 @@ export function BackupCard({ session }: { session: Session }) {
         setView({ s: "active", match, at: m.lastOkAt ?? null, error: m.lastError ? (ERRORS[m.lastError] ?? "Dernière sauvegarde en échec.") : null });
         return true;
       }
+      setWaiting(row !== null);
       const local = readLocalVault();
       const vault = local ?? (await fetchAccountVault(sb, userId));
       setView(row ? { s: "restore", row, vault } : { s: "setup", vault });
@@ -125,6 +127,8 @@ export function BackupCard({ session }: { session: Session }) {
       const res = await exclusive(() => syncBackup(sb, userId, key, options));
       if (res.kind === "wrong-key") throw new Error("wrong-key");
       setVaultMatch("ok");
+      setWaiting(false);
+      announcePulled(res.pulled);
       setPass("");
       setCode("");
       setView({ s: "done", pulled: res.pulled });
@@ -209,9 +213,9 @@ export function BackupCard({ session }: { session: Session }) {
         <p>
           <strong>Sauvegarde active</strong>
         </p>
-        <p className="small muted">{view.pulled > 0 ? `${view.pulled} réglage(s) retrouvé(s). Recharge l'app pour les voir.` : "Tes réglages sont gardés dans ton compte."}</p>
-        <button type="button" className="btn" onClick={() => window.location.reload()}>
-          Recharger Copibus
+        <p className="small muted">{view.pulled > 0 ? "Tes données sont là. À partir de maintenant, ce que tu changes sur un appareil arrive tout seul sur les autres." : "Tes réglages sont gardés dans ton compte."}</p>
+        <button type="button" className="btn" onClick={() => ((window.location.hash = "#/today"), window.location.reload())}>
+          Voir mon service
         </button>
       </div>
     );
@@ -235,7 +239,7 @@ export function BackupCard({ session }: { session: Session }) {
         )}
         <p className="small muted">
           Tes réglages, services, planning et heures sont gardés chiffrés dans ton compte
-          {view.at ? ` (dernière copie : ${when(view.at)})` : ""}. Si tu réinstalles l'app, connecte-toi puis retrouve-les ici.
+          {view.at ? ` (dernière copie : ${when(view.at)})` : ""}. Sur un autre téléphone ou un ordinateur, connecte-toi puis retrouve-les ici.
         </p>
         {answer && (
           <p className={answer.ok ? "small" : "warn-text small"} role={answer.ok ? "status" : "alert"}>
@@ -262,11 +266,11 @@ export function BackupCard({ session }: { session: Session }) {
   return (
     <form className="card me-card" onSubmit={(e) => void unlock(e, view)}>
       <p>
-        <strong>{restoring ? "Retrouver mes réglages" : "Sauvegarder mes réglages"}</strong>
+        <strong>{restoring ? "Retrouver mes données" : "Sauvegarder mes réglages"}</strong>
       </p>
       <p className="small muted">
         {restoring
-          ? "Ton compte garde une sauvegarde chiffrée. Donne la phrase de ton coffre pour la rouvrir sur ce téléphone."
+          ? "Ton planning, tes services, tes heures et tes réglages sont dans ton compte, chiffrés. Donne la phrase de ton coffre : elle n'est demandée qu'une fois sur cet appareil."
           : "Réglages, voix, services, planning et heures : une copie chiffrée dans ton compte, que seule la phrase de ton coffre ouvre. Personne d'autre ne peut la lire, pas même l'éditeur."}
       </p>
       {sheet}

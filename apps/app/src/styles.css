@@ -103,6 +103,7 @@ h2, h3 { font-family: var(--font-display); }
 }
 .me-notices { display: grid; gap: 8px; margin-bottom: 16px; }
 .me-notices .me-title, .me-notices .me-card { margin: 0; }
+.new-device.card { margin-bottom: 16px; }
 .me-card.is-ready { border-color: var(--accent); }
 /* Voice-assistant mascot: the validated picture with a living face drawn over it (EveFace). */
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }

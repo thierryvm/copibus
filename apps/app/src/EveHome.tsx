@@ -12,13 +12,16 @@ import {
   parseServiceTime,
   partnerBus,
   partnerTrip,
+  readColleague,
   readQuestion,
+  type ColleagueQuestion,
   type EveQuestion,
 } from "@copibus/core";
 import { savedOrPlannedService, useDayChoices, useDuties, useNetwork } from "./data.ts";
 import { secondsSinceMidnight } from "./clock.ts";
 import { askedDay, dayAnswer, readDay } from "./dayAnswers.ts";
 import { ASK_WAIT_MS, EveAnswerCard } from "./EveAnswer.tsx";
+import { EveColleague } from "./EveColleague.tsx";
 import { EveMic } from "./EveMic.tsx";
 import { useLiveBuses, usePartnerLines } from "./live.ts";
 import { hushEve, sayAfter } from "./Mascot.tsx";
@@ -102,6 +105,7 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState(() => newQuestion(null));
   const [typed, setTyped] = useState("");
   const [allShown, setAllShown] = useState(false);
+  const [colleague, setColleague] = useState<ColleagueQuestion | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const [heard, setHeard] = useState<string | null>(null);
   const left = day?.legs.filter((l) => (l.stops.at(-1)?.arrival ?? 0) > nowSec) ?? [];
@@ -195,6 +199,8 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
     setQuestion(newQuestion(id, about));
   };
   const askInWords = (words: string) => {
+    const forColleague = readColleague(words);
+    if (forColleague) return setColleague(forColleague);
     const read = readQuestion(words, ymd, versions ? dutyServices(versions) : []);
     ask(read?.id ?? "unclear", read ?? NOW);
   };
@@ -207,6 +213,8 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
     setHeard(null);
     askInWords(typed);
   };
+
+  if (colleague) return <EveColleague asked={colleague} heard={heard} ymd={ymd} nowMs={nowMs} nowSec={nowSec} onBack={() => setColleague(null)} onClose={onClose} />;
 
   const choices = day && !over ? WORK_QUESTIONS : NEXT_QUESTIONS;
 
@@ -233,8 +241,20 @@ export default function EveHome({ onClose }: { onClose: () => void }) {
             {q.label}
           </button>
         ))}
+      </div>
+      <div className="eve-more">
+        <button
+          type="button"
+          onClick={() => {
+            hushEve("the driver asks");
+            setHeard(null);
+            setColleague({ drives: null, awaits: null });
+          }}
+        >
+          Un collègue attend
+        </button>
         {!allShown && (
-          <button type="button" className="eve-more" onClick={() => setAllShown(true)}>
+          <button type="button" onClick={() => setAllShown(true)}>
             Autres questions
           </button>
         )}

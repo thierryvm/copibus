@@ -21,10 +21,12 @@ import {
   type StopTime,
   type TurnManeuver,
 } from "@copibus/core";
+import index from "../public/data/index.json";
 import shippedTurns from "../public/data/maneuvers.json";
 
 /**
- * Replays every shipped TEC pattern with a noisy GPS (up to 12 m off, one fix
+ * Replays every shipped TEC pattern a driver can be guided on (not the
+ * neighbours, which only answer for a colleague) with a noisy GPS (up to 12 m off, one fix
  * a second at 36 km/h), through the same matching driving mode uses, and checks
  * what Ève would say. Service 205 (16/12) and 203 (17/12): the map followed the
  * road but Ève named stops already passed and turns from the way back, around
@@ -32,7 +34,7 @@ import shippedTurns from "../public/data/maneuvers.json";
  */
 const linesDir = join(__dirname, "../public/data/lines");
 const packages = readdirSync(linesDir)
-  .filter((f) => f.endsWith(".json"))
+  .filter((f) => f.endsWith(".json") && !index.neighbours.some((l) => l.file === `lines/${f}`))
   .map((f) => parseLinePackage(JSON.parse(readFileSync(join(linesDir, f), "utf8"))));
 const turnsOf = (shippedTurns as { lines: Record<string, Record<string, { maneuvers: TurnManeuver[] }>> }).lines;
 

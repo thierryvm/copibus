@@ -35,6 +35,7 @@ Thierry a ouvert Copibus sur son PC et n'y a rien trouvé : la récupération ex
 4. **« Se déconnecter et tout effacer ici »** pour un ordinateur prêté : rien n'est effacé tant que le compte n'a pas confirmé qu'il a les mêmes codes et les mêmes données.
 
 5. **Les trajets GPS enregistrés entrent dans la sauvegarde** (demande de Thierry ; révise l'ADR 0017), une entrée par trajet (`backupTrips.ts`) : ceux du PC s'ajoutent à ceux du téléphone, et une suppression suit. Même chiffrement ; le serveur ne lit aucune adresse. Les dernières destinations restent sur l'appareil. Quelques centaines d'octets par trajet avant compression : rien à payer.
+6. **Un changement part tout de suite** (essai de Thierry : un réglage décoché sur le PC restait coché sur l'iPhone, l'envoi et la réception attendaient chacun jusqu'à 2 minutes). Hors conduite, un toucher qui change une valeur l'envoie 1,5 s après ; l'app ouverte demande toutes les 15 s la seule date de la copie du compte, et ne télécharge la copie que si elle a changé.
 
 ## Limites et risque résiduel
 
@@ -42,7 +43,6 @@ Thierry a ouvert Copibus sur son PC et n'y a rien trouvé : la récupération ex
 - Tant que le coffre n'a pas été recréé après un effacement, la sauvegarde n'est rouvrable que depuis ce téléphone (dit avant d'effacer et sur la carte).
 
 - Il faut un **compte** et un **coffre** (sa phrase protège aussi la sauvegarde). Phrase et code de secours perdus : sauvegarde illisible, par construction.
-- Quelques réglages déjà affichés (voix, volume) ne changent à l'écran qu'à la prochaine ouverture de la page.
 - Sur un ordinateur prêté, la phrase du coffre est tapée sur une machine qu'on ne contrôle pas : un logiciel espion pourrait la lire.
 - Deux téléphones avec des horloges très décalées peuvent départager une clé du mauvais côté.
 - Quelqu'un qui tient le téléphone **déverrouillé** avec l'app ouverte peut déclencher une synchronisation, pas lire le coffre.

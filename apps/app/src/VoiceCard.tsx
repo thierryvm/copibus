@@ -162,6 +162,17 @@ export function VoiceCard() {
   const [choice, setChoice] = useState(readVoiceChoice);
   const [loudness, setLoudness] = useState(readLoudness);
   const [presence, setPresence] = useState(readPresence);
+  // Changed on another device while this screen is open.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== null) return;
+      setChoice(readVoiceChoice());
+      setLoudness(readLoudness());
+      setPresence(readPresence());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   // Bumped after a download or a code change: the labels below are read from the phone.
   const [, setTick] = useState(0);
   const refresh = () => setTick((n) => n + 1);

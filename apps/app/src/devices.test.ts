@@ -15,6 +15,7 @@ vi.mock("./backupKeyStore.ts", () => ({
 const { syncBackup } = await import("./backup.ts");
 const { announcePulled } = await import("./backupEvents.ts");
 const { isUnused, leaveDevice } = await import("./deviceData.ts");
+const { hasUnsent } = await import("./backupSnapshot.ts");
 const { deleteTrip, readTrips, saveTrip } = await import("./trips.ts");
 const { writeLocalVault } = await import("./vault.ts");
 
@@ -123,6 +124,22 @@ describe("a second device", () => {
     expect(isUnused(pc)).toBe(true);
     pc.setItem(DAY, "{}");
     expect(isUnused(pc)).toBe(false);
+  });
+});
+
+describe("a setting changed on one device", () => {
+  it("is seen as unsent until a round took it, erased or not", async () => {
+    expect(hasUnsent(phone)).toBe(false);
+    phone.setItem("copibus.drive.everyStop", "0");
+    expect(hasUnsent(phone)).toBe(true);
+    await sync();
+    expect(hasUnsent(phone)).toBe(false);
+    phone.removeItem("copibus.eve.presence");
+    expect(hasUnsent(phone)).toBe(true);
+    await sync();
+    phone.setItem("copibus.tab", "me");
+    expect(hasUnsent(phone)).toBe(false);
+    expect(hasUnsent(new Device())).toBe(false);
   });
 });
 
